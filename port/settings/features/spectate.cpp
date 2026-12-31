@@ -92,7 +92,7 @@ void draw(int pageOpen) {
   float widths[PORT_SPECTATE_CHOICES], total = 0.f;
   for (int i = 0; i < n; i++) {
     portSpectateChoice(i, names[i], PORT_SPECTATE_NAME);
-    sShown[i] = portUiGameFormat("%s", names[i]);
+    sShown[i] = portUiGameTextMade(names[i]);
     shown[i] = sShown[i].c_str();
   }
   for (int pass = 0; pass < 2; pass++) {

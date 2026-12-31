@@ -104,7 +104,9 @@ void portStateSyncMarkLastPause(void);
 void portStateSyncTestPause(int on); /* a test's: this game reads as paused to the others (online hold_pause) */
 /* The host's pick for everyone (the Online screen's lobby): pick 1 the adventure, 10-16 the party games;
    a, b its arguments. Set: the host only (to every guest, and to a guest joining later). Get: 0 none,
-   *version +1 per new pick. */
+   *version +1 per new pick. A Bingo with PORT_PICK_LATE in its b began before this player came: its card alone, the
+   room's pick stays what it was. */
+#define PORT_PICK_LATE 0x100
 void portStateSyncPickSet(int pick, int a, int b);
 int portStateSyncPick(int* a, int* b, unsigned* version);
 /* Seats: 1 Mario (the host's, or a guest's who took it: their controller is then the host's game's
@@ -207,6 +209,9 @@ const char* portStateSyncRuleDiffAt(int i, int* own, int* host);
 /* a co-op guest's game may not keep the world it has as a save of its own now (quick resume, autosave):
    it's the host's (playing together, or just after, until the player chose where to go) */
 int portStateSyncCopyHeld(void);
+/* ... but it's this player's to keep, as a co-op copy: the room was taken over here, and this game hosts it (or did, the
+   session over). What Mario is given there stays with that copy; as a guest it goes with the host's next word */
+int portStateSyncCopyKept(void);
 /* camdrv.c's cutscene bars and statuswindow.c's HUD: 1 when this screen shows a scene now (Mario's keys
    off; a co-op guest's or a watcher's: the host's, as theirs are off all session) */
 int portStateSyncSceneShown(void);
@@ -223,6 +228,12 @@ int portStateSyncRetry(void);
  * connections closed cleanly, its place kept; BACK, in front again: connected again at once, the others told. */
 enum { PORT_SYNC_APP_BACK, PORT_SYNC_APP_AWAY, PORT_SYNC_APP_SUSPEND };
 void portStateSyncBackground(int state);
+/* Each pass of the window's loop (vi_aurora.c), held: 1 while no game frame runs because nothing can be drawn and the app
+ * isn't in the background (iPhone and iPad: Control Centre, a system alert, the app switcher): the connection goes on
+ * being served, and after a few seconds the others are told that this player stepped away. The room stays here: it goes
+ * to a guest only when the app is really put away. Returns 1 in a session (where a computer's window keeps the game
+ * running minimised: aurora_set_keep_running) */
+int portStateSyncHeld(int held);
 /* player 1-4 said they stepped away and hasn't come back (their app in the background) */
 int portStateSyncPlayerAway(int player);
 /* A session that ended without a Leave (a crash, the system ending a phone's app in the background) is
@@ -364,6 +375,10 @@ int portStateSyncBattleSelf(void);
  * in member[k] and worn[k] (k 0 seat 3, 1 seat 4; 0 none; either may be NULL). decideExtras takes it in every game, player 1's too, and
  * applies the battle's own rules to it. -1: no shared battle here (the game decides from its own field) */
 int portStateSyncBattleExtras(int member[2], int worn[2]);
+/* battle_seq_command.c's Change Partner: member m (port/members.h) may be listed. In a shared battle only one every
+ * game in it can bring out (his game linked and on in each: player 1's word, Go.games, the same list in every game);
+ * 1 with no shared battle */
+int portStateSyncBattleMemberOk(int m);
 /* seq_battle.c before battle_init: 1 while a shared battle waits for the other game to get there */
 int portStateSyncBattleGate(void);
 /* The shared battle's hooks in the battle's own code (battle_seq.c, battle_event_cmd.c; each returns
@@ -815,6 +830,7 @@ void portStateSyncPartyLeave(int game);
 unsigned portStateSyncPartyLeft(int game);
 int portStateSyncPlayerInRoom(int player); /* player 1..4 still linked to the room (heard from lately or not) */
 int portStateSyncPlayerCardArenas(int player); /* and their game has the card duels' stages (port/cards_arena.h) */
+int portStateSyncRoundRooms(void); /* every game this one is linked to knows a Bingo round's own lockout room (0.7.1's not) */
 
 /* The raid boss (raid_aurora.c) with each player in their own game: the host starts it, and each
  * guest's game starts the same raid; the boss fight is one shared battle (the host's script's,
@@ -827,6 +843,9 @@ int portStateSyncPlayersLinked(void);
 int portStateSyncPlayerHere(int player); /* player 1-4 playing in this room now (this game's own too; 0 not linked) */
 int portStateSyncOthersAway(void);  /* the others playing with it now not free in this room's field */
 void portStateSyncRaidSend(int week, int players);  /* the host: a raid begun here */
+/* a mode under way paid them into this player's own file: the others' too. starPieces: a raid's piece of that week, one
+   for the room however many are given it; coins: 0 where every player's game pays them */
+void portStateSyncPaid(int starPieces, int week, int coins);
 /* The Pit of 100 Trials (PORT_TOGETHER_PIT) or the Paper Tower (PORT_TOGETHER_TOWER) together: the
    host starts it here and in every guest's game (the tower on the host's seed); then whoever goes
    on to the next floor, the others follow them there. 0 and why when it can't. */
@@ -837,7 +856,8 @@ int portStateSyncTogether(int kind, const char** why);
 /* the Pit's floor pipe (rels/jon floor_inc, before it adds one): from this room's own floor, so a
    player following the others never goes two floors at once */
 int portEvtPitFloorShared(struct EventEntry* event, int isFirstCall);
-int portStateSyncRaidTake(int* week, int* players); /* a guest: the host's start, once (1) */
+/* a guest: the host's start, once (1), when it is free for it; kept 20 s for one that isn't, and that player told */
+int portStateSyncRaidTake(int isFree, int* week, int* players);
 
 #define SS_PLAYERS 4 /* the host (player 1) and up to three guests, by address */
 #define SS_ALL 0     /* a message to every other player */
@@ -894,6 +914,7 @@ void ssNetJoinAdoptBack(const char* why);
 int ssNetJoinAdoptCount(void);
 const char* ssNetJoinAdoptAt(int i, int* own, int* host);
 void ssNetHostSettingsNotice(void);
+void ssNetAdoptPixls(int ownMoves); /* a guest: the Pixls on for the session, their moves the host's (-1 not told) */
 /* 0.7.1's abilities (SS_ABIL_*): what both ends of the link to that player take (a guest's one link is the host's; 0:
    0.7.0, or no link known), what this game offers in this session, and what every game in the room takes (the host's
    word: what needs everyone, as splitting up, asks this one) */
@@ -964,6 +985,9 @@ void ssNetFrameEnd(void); /* the frame's end: a room's batches due (every 3 fram
 void ssNetRemove(int player); /* the host: that player's game turned away for the rest of the session */
 void ssNetBan(int player);    /* the host: that player's game turned away if it comes back (ssNetRemove's first half) */
 int ssNetPlaceHeld(int player); /* a room's host: a game holds that player's relay place (linked or not) */
+/* what this game's hello said of its partners still counts: linked, or (the host) a dropped player's place is kept.
+   Alone for that moment, a host that said its switches anew turned away the player coming back */
+int ssNetWordHeld(void);
 const char* ssNetSummary(void);
 /* a phone's app to the background (bg 1: what waits sent now, a tenth of a second at most; close 1, iOS: its
    connections closed cleanly too, its place kept) and back (bg 0: connected again at once when it was long or
@@ -1062,7 +1086,7 @@ int ssMapNameOk(const char* s, size_t cap);
 /* the room's enemies and objects (statesync_room_pc.c) */
 void ssRoomFrame(unsigned frame, int peerHere, int iOwn);
 void ssRoomMessage(int type, const uint8_t* p, size_t n);
-void ssRoomRel(int type, const uint8_t* p, size_t n);
+void ssRoomRel(int from, int type, const uint8_t* p, size_t n);
 /* SS_R_ROOM_ASK from a guest, SS_R_ROOM_STATE from the host */
 void ssRoomAskRel(int from, const uint8_t* p, size_t n);
 void ssRoomStateRel(const uint8_t* p, size_t n);
@@ -1158,6 +1182,9 @@ void ssBattleSession(int player, int fresh);
 int ssKeysHeld(void); /* 1: one of what holds Mario's keys is the sync's own (statesync_party_pc.inc) */
 int ssRoomOwnScene(void); /* a scene of this game's own plays here, by its own scripts (statesync_room_pc.c) */
 int ssSceneOn(void); /* a scene of this game's own, the others pulled into it */
+int ssSceneStarts(const uint8_t* p, size_t n); /* a scene's message (SS_R_SCENE): one that takes this game into it */
+int ssHostsCross(void); /* another player's scene may take this game along, and this one's theirs (port/progress_share.h) */
+int ssHostsRoom(void);  /* the room plays the host's world; a mode of this game's own may run on here for a moment yet */
 int ssScenePulled(void); /* held in the other player's scene (layer 4) */ /* the progress diff paused (a shared battle's both games alike) */
 
 /* what another player's game says now (statesync_pc.c); ssPeer: the one a shared battle or scene
@@ -1174,7 +1201,7 @@ typedef struct SsPeer {
     unsigned roomFrames; /* frames they've been in that room */
     int watch;      /* they watch (portStateSyncWatcher) */
     uint32_t battleId; /* the shared battle they're player 1 of, 0 none */
-    int modeFloor;     /* the Pit's (1000 + floor) or the Paper Tower's (2000 + floor) floor they're on, 0 */
+    int modeFloor;     /* the Pit's (1000 + floor) or the Paper Tower's floor they're on (statesync_modes_pc.inc), 0 */
     int coop;          /* a co-op guest: it follows the host's world (statesync_coop_pc.inc) */
 } SsPeer;
 /* lists chosen from together (statesync_party_pc.inc; winmgr.c): each frame a list of the game's is up and takes the
@@ -1243,6 +1270,12 @@ int ssBattlePeer(void);   /* that player's number */
 int ssBattleLinked(void); /* linked to it */
 const SsPeer* ssPeerOf(int player); /* any other player's (not playing with this game now: !valid) */
 int ssPlayerHere(int player);       /* that player in this game's room, in the field */
+/* The Pit's floors, the tower's and a run's share their maps' names: a room is the same one only on the same floor. The
+   floor player p stands on (0 a room that has none); the one the sender of the reliable message being taken now stood on as
+   it came; 1 when that floor isn't this player's */
+int ssFloorOf(int player);
+int ssRelFloor(void);
+int ssFloorApart(int floor);
 /* another player in this room nearer (on the ground's plane) to x, z than this game's Mario: 1 and
    where they are now */
 int ssNearestOther(float x, float y, float z, float* ox, float* oy, float* oz);

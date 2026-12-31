@@ -96,11 +96,25 @@ static int marioPartner(const PartyEntry* entry) {
            entry->currentMemberId >= 1 && entry->currentMemberId <= 7;
 }
 
+/* the one still out, not the one picked: a pick waits for the partner out to go, and his move to end, with the new
+   worn word written already. Read as the new one's, Vivian's hide was "Screamy's own move" to the switch, which left
+   Mario in the floor for good */
 int portFieldPartnerRealId(const PartyEntry* entry) {
+    const PortSlFriend* f;
+    int engine, m;
     if (entry == NULL) {
         return 0;
     }
-    return marioPartner(entry) ? portMemberWorn(entry->currentMemberId) : entry->currentMemberId;
+    engine = entry->currentMemberId;
+    if (!marioPartner(entry)) {
+        return engine;
+    }
+    m = portMemberWorn(engine);
+    if (portMemberSceneHeld(engine)) {
+        return m;
+    }
+    f = portSlFriendOut(engine);
+    return f != NULL ? portMemberOfLuigi(f->id) : portMemberLuigi(m) != 0 ? engine : m;
 }
 
 int portFieldPartnerIsHost(const PartyEntry* entry) {
@@ -109,7 +123,7 @@ int portFieldPartnerIsHost(const PartyEntry* entry) {
 }
 
 int portFieldPartnerIsLuigi(const PartyEntry* entry) {
-    return marioPartner(entry) && portMemberLuigi(portMemberWorn(entry->currentMemberId)) != 0;
+    return marioPartner(entry) && portMemberLuigi(portFieldPartnerRealId(entry)) != 0;
 }
 
 int portFieldHostJobRunning(const PartyEntry* entry) {
@@ -120,7 +134,7 @@ int portFieldHostJobRunning(const PartyEntry* entry) {
     if (entry->flags & PARTY_FLAG_IS_EVT_USE) {
         return 1; /* a script's use is always the host's job (portSlHostJobGo never holds it) */
     }
-    f = portSlFriendInSlot(entry->currentMemberId);
+    f = portSlFriendOut(entry->currentMemberId);
     return f != NULL && f->hostJob != NULL && f->hostJob(entry);
 }
 
@@ -203,9 +217,9 @@ static void facing(float* dx, float* dz) {
 
 /* ---------------------------------------------------------------- Bobbery */
 
-static PartyEntry* sHeld;     /* the entry whose hitobjAction a blast set, cleared after two frames */
-static HitEntry* sHeldHit;
-static int sHeldFrames;
+static PartyEntry* sHeld PORT_STATE_DATA;     /* the entry whose hitobjAction a blast set, cleared after two frames */
+static HitEntry* sHeldHit PORT_STATE_DATA;
+static int sHeldFrames PORT_STATE_DATA;
 
 int portHostBlast(PartyEntry* p, int playGameEffect) {
     int broke;
@@ -254,8 +268,8 @@ int portHostRideUse(PartyEntry* p) {
 
 /* ---------------------------------------------------------------- Flurrie */
 
-static PartyEntry* sGust; /* the entry blowing (portHostGustFrame), its work in useStruct */
-static int sGustFrames;
+static PartyEntry* sGust PORT_STATE_DATA; /* the entry blowing (portHostGustFrame), its work in useStruct */
+static int sGustFrames PORT_STATE_DATA;
 
 /* sGust still one of the party's entries: a swap or a leave (partyKill) frees it with no word to us */
 static int gustLive(void) {
@@ -741,8 +755,8 @@ static void frameHook(void) {
     if (gustLive() && --sGustFrames <= 0) {
         gustEnd(sGust, 0.0f); /* (not fed: the caller's move ended without saying so) */
     }
-    party = portHostWornEntry(PARTY_MEMBER_VIVIAN);
-    if (party != NULL && portMemberLuigi(portMemberWorn(PARTY_MEMBER_VIVIAN)) != 0) {
+    party = partyGetPtr(marioGetPartyId());
+    if (party != NULL && party->currentMemberId == PARTY_MEMBER_VIVIAN && portFieldPartnerIsLuigi(party)) {
         noTail(party);
     }
     engineStateFrame();

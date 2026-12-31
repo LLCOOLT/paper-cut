@@ -213,7 +213,7 @@ static void homeSet(int from, const Row* r); /* pause_online_pages.inc */
 static int pagesOn(void);
 static void homeSync(void);
 
-#define MAX_ROWS 40
+#define MAX_ROWS 300 /* (the Rules page: a row for each rule that differs, a hundred and more between Classic and the remake's) */
 /* (Large text and a phone's floor, port/include/port/text_scale.h: bigger letters, taller rows, fewer a view) */
 #define GROW portUiPageGrow()
 /* (an upright phone's floor grows the letters by a fifth: six rows of them still fit the box, a step of 22 apart) */
@@ -3665,6 +3665,8 @@ int portOnlinePictureAt(int i, float* gx, float* gy) {
 
 s32 portPauseOnlineMain(WindowWork* wp) {
     const s32 wasRow = sRow;
+    s32 builtRow;
+    int answerWas;
     const int wasPage = sKb.open * 2 + sList.open;
     sMainAt = VIGetRetraceCount();
     logView();
@@ -3764,6 +3766,8 @@ s32 portPauseOnlineMain(WindowWork* wp) {
         return 0;
     }
     build(); /* the lobby moves on by itself */
+    builtRow = sRow;
+    answerWas = sAnswerN;
     if (wp->buttonTrg & PAD_BUTTON_B) {
         psndSFXOn((const char*)0x20013);
         sAnswer = NULL;
@@ -3862,9 +3866,17 @@ s32 portPauseOnlineMain(WindowWork* wp) {
         }
     }
     if (sRow != wasRow) {
-        sAnswer = NULL;
+        /* (an answer goes as the player moves on. Not as its own action goes to another page, or the rows change under
+           the hand: "Removed", as that player's row goes, was never seen) */
+        if (sConfirm || sRemoveStep > 0 || (sRow != builtRow && sAnswerN == answerWas)) {
+            sAnswer = NULL;
+        }
         sConfirm = 0;
         sRemoveStep = 0;
+    }
+    if (sAnswerN != answerWas && sAnswer != NULL && getenv("TTYD_INPUT") != NULL) { /* (scripted runs: what is said) */
+        printf("[online] answer: %s\n", sAnswer);
+        fflush(stdout);
     }
     (void)wasPage;
     build();
@@ -4411,6 +4423,7 @@ void portPauseOnlineDisp(s32 camId, WindowWork* wp, s32 idx) {
                         (set != NULL && settingLocked(set) != NULL);
         const GXColor c = off && (!inside || i != sRow) ? kGrey : kBlack;
         char value[64];
+        f32 nameW, valueW = 200.0f;
         winFontInit();
         if (r->kind == ROW_HEADING) {
             fitText(x + ROW_X - 8.0f, ry, 240.0f, 0.75f * GROW, kHeading, portTrGame(r->label), 0);
@@ -4435,7 +4448,12 @@ void portPauseOnlineDisp(s32 camId, WindowWork* wp, s32 idx) {
                 portUiTag(x + ROW_X + lw + PORT_UI_TAG_GAP, ry, 0.8f * GROW, 0xFF);
                 winFontInit();
             } else {
-                fitText(x + ROW_X, ry, 250.0f, 0.8f * GROW, c, name, 0);
+                nameW = fitText(x + ROW_X, ry, 250.0f, 0.8f * GROW, c, name, 0);
+                if (r->kind == ROW_PLAYER && VALUE_X - ROW_X - nameW - 16.0f > valueW) {
+                    /* (a player's seat, computer, connection and way: all the room their name leaves, or it was squeezed
+                       to letters too small to read) */
+                    valueW = VALUE_X - ROW_X - nameW - 16.0f;
+                }
             }
             valueText(r, value, sizeof(value));
             if (value[0] != '\0') {
@@ -4443,7 +4461,7 @@ void portPauseOnlineDisp(s32 camId, WindowWork* wp, s32 idx) {
                 char who[64];
                 const int unused = (r->kind == ROW_SEAT || r->kind == ROW_DM_SEAT) &&
                                    !portTogetherSeatWho(r->arg, who, sizeof(who));
-                fitText(x + VALUE_X - (opens ? ONLINE_OPENS_W : 0.0f), ry, 200.0f, 0.8f * GROW,
+                fitText(x + VALUE_X - (opens ? ONLINE_OPENS_W : 0.0f), ry, valueW, 0.8f * GROW,
                         unused && (!inside || i != sRow) ? kGrey : c, value, 1);
             }
         }

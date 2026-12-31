@@ -34,6 +34,9 @@ typedef struct OwnTail {
     int64_t now;     /* its file's play time (the CLOCK rows' stamps are on that clock) */
 } OwnTail;
 WIRE_SIZE(OwnTail, 16);
+/* after the tail, from 1.0: a player's own file or the host's world, never the title's no-save file (progressOut). An
+   older game says nothing of it and reads no further than the tail */
+static const char kOwnFile[4] = {'F', 'I', 'L', 'E'};
 
 static int shareRuleOf(const ShareRow* t, int n, int i, int other) {
     int k;
@@ -52,32 +55,84 @@ static int shareOwnWord(int i) {
         int k;
         for (k = 0; k < 0x800; k++) {
             const int r = shareRuleOf(kShareGsw, SHARE_ROWS(kShareGsw), k, SHARE_HIGH);
-            sOwn[k] = r == SHARE_OWN || r == SHARE_FILE || r == SHARE_TRACK || r == SHARE_AWAY || r == SHARE_CLOCK;
+            sOwn[k] = r == SHARE_OWN || r == SHARE_FILE || r == SHARE_MARK || r == SHARE_TRACK || r == SHARE_AWAY ||
+                      r == SHARE_CLOCK;
         }
         sMade = 1;
     }
     return i >= 0 && i < 0x800 && sOwn[i];
 }
 
-/* word i of p as another game is told it: 0 for a player's own (a stamp as it is, for 0.7.0) */
+/* word i of p as another game is told it: 0 for a player's own and for a file's marks (a stamp as it is, for 0.7.0) */
 static uint8_t ownOut(const Progress* p, int i) {
-    return shareRuleOf(kShareGsw, SHARE_ROWS(kShareGsw), i, SHARE_HIGH) == SHARE_OWN ? 0 : p->gsw[i];
+    const int r = shareRuleOf(kShareGsw, SHARE_ROWS(kShareGsw), i, SHARE_HIGH);
+    return r == SHARE_OWN || r == SHARE_MARK ? 0 : p->gsw[i];
 }
 
-static uint32_t shareOwnFlagBits(int w) {
-    static uint32_t sOwn[0x100];
+/* a flag word's bits by the table: those that never cross; with marks only a file's marks; bare, those with no row,
+   which the game never clears again */
+enum { BITS_OWN, BITS_MARKS, BITS_BARE, BITS_KINDS };
+static uint32_t shareFlagBits(int w, int kind) {
+    static uint32_t sBits[BITS_KINDS][0x100];
     static int sMade;
     if (!sMade) {
         int k;
         for (k = 0; k < 0x2000; k++) {
-            const int r = shareRuleOf(kShareGswf, SHARE_ROWS(kShareGswf), k, SHARE_UNION);
-            if (r == SHARE_OWN || r == SHARE_FILE) {
-                sOwn[k >> 5] |= 1u << (k & 31);
-            }
+            const int r = shareRuleOf(kShareGswf, SHARE_ROWS(kShareGswf), k, -1);
+            const uint32_t bit = 1u << (k & 31);
+            sBits[BITS_OWN][k >> 5] |= r == SHARE_OWN || r == SHARE_FILE || r == SHARE_MARK ? bit : 0;
+            sBits[BITS_MARKS][k >> 5] |= r == SHARE_MARK ? bit : 0;
+            sBits[BITS_BARE][k >> 5] |= r == -1 ? bit : 0;
         }
         sMade = 1;
     }
-    return sOwn[w & 0xFF];
+    return sBits[kind][w & 0xFF];
+}
+static uint32_t shareOwnFlagBits(int w) {
+    return shareFlagBits(w, BITS_OWN);
+}
+
+/* ---- the marks in a 0.7.1 player's file ----
+ * A file that 1.0 played has its marks there too when 0.7.1 plays it again, and to that game they are values as any: its
+ * digest has them, and they are in what it sends. This game takes none, so it keeps what that player's file has and makes
+ * the digest they compare with those. (Without it each called it a drift at every digest, and the two files were made one
+ * again every ten seconds: an item just used came back.) A 1.0 game sends its marks as 0, and has them so in its digests */
+typedef struct FileMarks {
+    uint8_t gsw[0x800];
+    uint32_t gswf[0x100];
+} FileMarks;
+static FileMarks sMarks[SS_PLAYERS + 1];
+
+static int markWord(int i) {
+    return shareRuleOf(kShareGsw, SHARE_ROWS(kShareGsw), i, SHARE_HIGH) == SHARE_MARK;
+}
+
+/* a whole progress of player p's came */
+static void marksLook(int p, const Progress* r) {
+    int i;
+    if (p < 1 || p > SS_PLAYERS) {
+        return;
+    }
+    for (i = 0; i < 0x800; i++) {
+        sMarks[p].gsw[i] = markWord(i) ? r->gsw[i] : 0;
+    }
+    for (i = 0; i < 0x100; i++) {
+        sMarks[p].gswf[i] = r->gswf[i] & shareFlagBits(i, BITS_MARKS);
+    }
+}
+
+/* the words and flags of a digest for player p, its own values out of them by now */
+static void marksPut(int p, uint8_t* gsw, uint32_t* gswf) {
+    int i;
+    if (p < 1 || p > SS_PLAYERS || coopTogether()) {
+        return;
+    }
+    for (i = 0; i < 0x800; i++) {
+        gsw[i] |= sMarks[p].gsw[i];
+    }
+    for (i = 0; i < 0x100; i++) {
+        gswf[i] |= sMarks[p].gswf[i];
+    }
 }
 
 /* ---- the files that can't be played together this way ---- */
@@ -138,7 +193,7 @@ static void ownRefusalFrame(void) {
         return;
     }
     for (p = 1; p <= SS_PLAYERS; p++) {
-        if (p != ssNetMe() && ssNetLinked(p) && !G.pl[p].info.watch) {
+        if (p != ssNetMe() && ssNetLinked(p) && !G.pl[p].info.watch && progressCrosses(p)) {
             ssLog("merge: this file plays an Archipelago slot now: not shared with player %d", p);
             sFileRefuseFrom = p;
             sFileRefuseWhy = kOwnApWhy;
@@ -261,6 +316,7 @@ static void ownJoinWords(const Progress* a, const Progress* b, Progress* out) {
                 break;
             case SHARE_OWN:
             case SHARE_FILE:
+            case SHARE_MARK:
             case SHARE_TRACK: /* (ownTracks) */
             case SHARE_AWAY:
             case SHARE_CLOCK: /* (ownClocksJoin) */
@@ -575,7 +631,7 @@ static void ownCorrect(int to, const Progress* a, const Progress* b, const Progr
         }
     }
     if (n) {
-        ssNetSendRelTo(to, SS_R_GSWF, buf, n);
+        progressOut(to, SS_R_GSWF, buf, n);
     }
     for (i = 1, n = 0; i < 0x800; i++) {
         const uint8_t was = a->gsw[i] > b->gsw[i] ? a->gsw[i] : b->gsw[i];
@@ -587,7 +643,7 @@ static void ownCorrect(int to, const Progress* a, const Progress* b, const Progr
         }
     }
     if (n) {
-        ssNetSendRelTo(to, SS_R_GSW, buf, n);
+        progressOut(to, SS_R_GSW, buf, n);
     }
     for (l = 0, n = 0; l < LISTS; l++) {
         for (i = 1; i < IDS; i++) {
@@ -603,13 +659,13 @@ static void ownCorrect(int to, const Progress* a, const Progress* b, const Progr
         }
     }
     if (n) {
-        ssNetSendRelTo(to, SS_R_ITEMS, buf, n);
+        progressOut(to, SS_R_ITEMS, buf, n);
     }
     d[0] = 0;
     d[1] = (int16_t)(out->starPieces - (a->starPieces > b->starPieces ? a->starPieces : b->starPieces));
     d[2] = (int16_t)(out->shines - (a->shines > b->shines ? a->shines : b->shines));
     if (d[1] != 0 || d[2] != 0) {
-        ssNetSendRelTo(to, SS_R_COUNTS, d, sizeof(d));
+        progressOut(to, SS_R_COUNTS, d, sizeof(d));
     }
     ssLog("merge: player %d's game is from before 0.7.1: told what came out otherwise here", to);
 }
@@ -620,9 +676,11 @@ static void ownJoin(const Progress* r, const OwnTail* tail) {
     static Progress mine, out; /* (large) */
     PouchData* pd = pouchGetPtr();
     const PortPlaceItem* list;
+    const unsigned back = partyBack(); /* (by this file's own story) */
     unsigned key = 0, flags = 0, words = 0, items = 0, tracks;
     int i, l, id, places;
     portMemberMendNow(); /* (by this file's own counts, before the other's are in them) */
+    marksLook(sRelFrom, r);
     readProgress(&mine);
     out = mine;
     places = portPlaceItems(&list, &key) > 0 && (tail == NULL || tail->places == key);
@@ -679,7 +737,7 @@ static void ownJoin(const Progress* r, const OwnTail* tail) {
     if (ssNetIsHost() && (out.coins != mine.coins || out.starPieces != mine.starPieces || out.shines != mine.shines)) {
         sCountsAbs = 1; /* (every guest gets the counts as they are now, not the older ones) */
     }
-    applyStats(&r->stats, 1, peerParty(&r->stats, 0));
+    applyStats(&r->stats, 1, peerParty(&r->stats, 0), back);
     if (pd->starPowersObtained != mine.stats.starPowers) {
         portOpenStarStone(); /* (a randomizer file: the Star Power is by how many stars, in any order) */
     }
@@ -702,10 +760,11 @@ static void ownJoin(const Progress* r, const OwnTail* tail) {
     }
 }
 
-/* the whole progress as it is sent: with its tail, and (each their own game) without what is this player's alone. A
-   game from before 0.7.1 would take it: the marks of a file looked at, a run's own rules */
+/* the whole progress as it is sent: with its tail, and (each their own game) without what is this player's alone and what
+   this file alone was given. An older game would take it: a run's own rules (0.7.0), the gifts and payments a file had
+   (0.7.1), which its player then never got */
 static void ownSnapshotSend(int to, Progress* p) {
-    static uint8_t sOut[sizeof(Progress) + sizeof(OwnTail)];
+    static uint8_t sOut[sizeof(Progress) + sizeof(OwnTail) + sizeof(kOwnFile)];
     const PortPlaceItem* list;
     OwnTail t;
     unsigned key = 0;
@@ -716,7 +775,9 @@ static void ownSnapshotSend(int to, Progress* p) {
                 p->gsw[i] = ownOut(p, i);
             }
         }
-        bitPut(p->gswf, PORT_GSWF_RANK_MEND_FIRST, 0);
+        for (i = 0; i < 0x100; i++) {
+            p->gswf[i] &= ~shareFlagBits(i, BITS_MARKS);
+        }
     }
     memcpy(sOut, p, sizeof(*p));
     memcpy(t.magic, "OWN1", 4);
@@ -724,8 +785,9 @@ static void ownSnapshotSend(int to, Progress* p) {
     t.places = key;
     t.now = gp->retraceLocalTime;
     memcpy(sOut + sizeof(*p), &t, sizeof(t));
+    memcpy(sOut + sizeof(*p) + sizeof(t), kOwnFile, sizeof(kOwnFile));
     /* (tests: as a game from before this) */
-    ssNetSendRelTo(to, SS_R_SNAPSHOT, sOut, getenv("TTYD_SYNC_OLD_JOIN") != NULL ? sizeof(*p) : sizeof(sOut));
+    progressOut(to, SS_R_SNAPSHOT, sOut, getenv("TTYD_SYNC_OLD_JOIN") != NULL ? sizeof(*p) : sizeof(sOut));
 }
 
 static const OwnTail* ownTailOf(const uint8_t* p, size_t n) {
@@ -735,6 +797,11 @@ static const OwnTail* ownTailOf(const uint8_t* p, size_t n) {
     }
     memcpy(&t, p + sizeof(Progress), sizeof(t));
     return &t;
+}
+
+static int ownFileSaid(const uint8_t* p, size_t n) {
+    return ownTailOf(p, n) != NULL && n >= sizeof(Progress) + sizeof(OwnTail) + sizeof(kOwnFile) &&
+           !memcmp(p + sizeof(Progress) + sizeof(OwnTail), kOwnFile, sizeof(kOwnFile));
 }
 
 /* ---- live: the chapters' stories ---- */
@@ -893,4 +960,48 @@ static void ownTwiceFrame(void) {
         }
     }
     sTakeBacks = 0;
+}
+
+/* ---- live: the week's Star Piece ----
+ * A raid pays each file its Star Piece of the week in that player's own game, but where the file was given the week's
+ * before (raid_aurora.c). Whoever is given it says so, as a file that wasn't would lose it to the host's counts; with two
+ * or more given it, each had one from every other as well. It's one piece for the room: said with its week, it is added
+ * where this raid hasn't paid it, once. An older game doesn't say it, and adds each one said (the host's counts put that
+ * right). To an older host nobody says it before its counts show that its own file wasn't given it. */
+
+/* another player's file was given the week's piece: 1 when this one has it from the same raid */
+static int weekPieceSame(int week) {
+    if (G.pieceWeek == week + 1) {
+        G.pieceOwed = 0; /* (the host has theirs) */
+        return 1;
+    }
+    G.pieceWeek = (int16_t)(week + 1);
+    raidWeekTaken(week); /* (this file's of that week, then: no other) */
+    return 0;
+}
+
+/* the raid is over here, and paid this file its piece: with an older host it isn't said yet */
+static void weekPieceWaits(void) {
+    if (G.paidPieces != 0 && !ssNetIsHost() && !(G.pl[1].caps & PLAYER_CAP_ROUNDS)) {
+        G.pieceOwed = G.paidPieces;
+        G.pieceAsked = 0;
+        G.paidPieces = 0;
+    }
+}
+
+/* an older host's counts, with s Star Pieces: how many more this file has, and whether they are told now. The guests one
+   after another, so that the second hears of the first's */
+static int weekPieceOwed(int s, int* told) {
+    const int owed = G.pieceOwed;
+    *told = 0;
+    if (owed == 0 || s >= pouchGetPtr()->starPieceCount) {
+        G.pieceOwed = 0; /* (its file was given it too) */
+        return 0;
+    }
+    if (!sFlushing && ++G.pieceAsked >= ssNetMe() - 1) { /* (counts that waited here may be from before the raid) */
+        G.pieceOwed = 0;
+        G.paidPieces = (int16_t)owed;
+        *told = 1;
+    }
+    return owed;
 }

@@ -49,6 +49,7 @@ void portCoopCopyKept(void); /* Done, and it is in one of the player's files */
 
 /* the host's pick (sent to every guest: portStateSyncPickSet) */
 enum {
+    PORT_PICK_OWN = -1, /* each in their own game (the Online page's row): the files' progress is shared */
     PORT_PICK_NONE = 0,
     PORT_PICK_TOGETHER = 1, /* the adventure: picked by itself once a host is in a file (no button) */
     PORT_PICK_VERSUS = 10,  /* the party games, in the picture menu's order */
@@ -146,8 +147,13 @@ int portCoopCopyLaterAsked(void);
    (English) when it can't */
 int portSaveFilesPutImage(const unsigned char* image, int file, char* why, int cap);
 
-/* bingo.cpp: the lockout card in the online room (its code), under this player's name, on seed */
+/* bingo.cpp: the lockout card in a relay room (its code), under this player's name, on seed */
 void portBingoJoinOnline(const char* room, const char* name, const char* seed);
+/* ... or a card with no lockout: one for the whole team where the room plays the host's adventure (team 1: in a guest's
+   game the host's world marks it), or this game's own (everyone at this computer; a room with no code) */
+void portBingoTeam(const char* seed, int team);
+/* the card in play is the one that pick's argument makes (the host: a player who comes in later is still told of it) */
+int portTogetherBingoIs(int arg);
 
 #ifdef __cplusplus
 }

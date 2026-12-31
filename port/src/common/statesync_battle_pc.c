@@ -73,6 +73,7 @@
 #include "port/directors_cut.h"
 #include "port/scene_text.h"
 #include "port/together.h"
+#include "driver/animdrv.h"
 #include "driver/camdrv.h"
 #include "driver/msgdrv.h"
 #include "driver/npcdrv.h"
@@ -101,10 +102,13 @@
 #include "port/members.h"
 #include "port/pm64.h"
 #include "port/spm.h"
+#include "port/pixl.h" /* (whose moves the Pixls have here) */
 #include "port/pm64_spirits.h" /* the Star Beam, found by what it is */
 #ifdef TTYD_BACKEND_AURORA
+#include "port/postgame.h" /* portTowerActive */
 #include "port/raid.h"
 #endif
+#include "port/replay.h"
 #include "port/settings.h"
 #include "port/rules.h"
 #include "port/statesync.h"
@@ -166,7 +170,8 @@ enum {
     B_ACK,        /* a follower: what it waits for from A (Hdr: its step; sub R_EXEC or 0 the next gate) */
     B_CMD,        /* a unit's player: the command menu's outcome (Cmd) */
     B_RES,        /* a unit's player: an outcome measured on their screen (Res: sub its kind) */
-    B_TAKE,       /* A: who plays now (Hdr k: the places present; the absent's units A's player's) */
+    B_TAKE,       /* A: who plays from here on in this step (Hdr k: the places present; the absent's units A's
+                     player's), the next steps' in their own words (B_STEP) */
     B_AT = 41,    /* a follower catching up: the step it has got to (Hdr step), so A knows it's coming; sub 1: its
                      beat (where it is, the outcomes it has passed: a late one is a miss) */
     B_CROWD = 40, /* the idle players in the audience: a request to A, A's event to all (crowd_seats_pc.c) */
@@ -278,7 +283,8 @@ typedef struct Invite {
     uint8_t memberRecs[21]; /* A's worn member records (rank, hp, max per engine) */
     uint8_t lent; /* what A's mode lends its partners by (port/members.h PORT_LEND_*, 0 none): B reads the ranks so too */
     uint8_t lentWithTop; /* lentWith's top byte (0: not told, or nothing lent) */
-    uint8_t games; /* the games A's friends in the places are from (portMembersGamesWorn; 0 not told: an older game) */
+    uint8_t games; /* the games A's friends in the places are from (portMembersGamesWorn; 0 not told: an older game), and
+                      how A's Pixls fight: GAMES_PIXL_TTYD, with GAMES_PIXL_TOLD (0.7.1 says nothing of it) */
     /* the entry manifest (protocol 9): what B must build exactly, checked before it builds anything
        (manifestBad): A's story follower (its member id, 0 none; a companion's follower form isn't one), and
        the enemies as A's game resolved them (their unit types, by place) */
@@ -736,7 +742,10 @@ typedef struct Go {
        it, never its own (the battle's own rules, its flags and bosses, each game applies alike to it): bit 0 seat 3
        has one, bit 1 seat 4; each one's partner (1-7) and the member it wears (portMemberWorn) */
     uint8_t extras;
-    uint8_t pad8[3];
+    uint8_t games; /* the games whose friends Change Partner may bring out in this battle: those every game in it can
+                      (gamesHere; 0 not told: an older game). Narrowed when one without them joins under way
+                      (B_WATCHERS) */
+    uint8_t pad8[2];
     int16_t extraMember[2];
     int16_t extraWorn[2];
     int32_t pad9[2]; /* (the size a multiple of 8 on every compiler: clock) */
@@ -794,6 +803,8 @@ static struct {
     int partnerOf[SS_PLAYERS + 1];             /* A: each player who came: the partner they had out */
     int aPlayer;                               /* B: the player who asked (the battle's player 1) */
     int ownPartner;                            /* B: its partner before it took A's */
+    unsigned gamesOf[SS_PLAYERS + 1];          /* A: each player who came: what their game can bring out (B_READY) */
+    unsigned gamesUsed;                        /* A: whose friends stood in a place in this battle so far */
     Go goMsg;
     Go gateTheirs;
     int gateSent, gateGot;
@@ -821,9 +832,11 @@ static struct {
                                   back the next frame, A's menu for its unit closed, 20 s more: for ever) */
     uint8_t idle[SLOTS];       /* A: that place's player let a whole choice go by: their next ones are waited for only
                                   STALL_MS, until they touch their menu or choose */
-    uint32_t takeAt[SLOTS];    /* a follower: the step (+1) A's latest B_TAKE took that place over at (kept even
-                                  while this game is behind), else 0: in that step A's choices for its units
-                                  count, never the place's own coming late (A ignores those) */
+    unsigned back;             /* A: the places whose game has caught up: their players' again from the next gate on */
+    uint32_t gaveStep;         /* A: the step (+1) a place was last given back in the middle of, at A's open menu */
+    uint32_t takeAt[SLOTS];    /* a follower: the step (+1) A's B_TAKE took that place over in (its bit in `present`
+                                  stays), else 0: in that step A's choices for its units count, never the place's
+                                  own coming late (A ignores those) */
     int boundary;                          /* A: a phase began this frame: a player back takes their units */
     unsigned long long aGoneSince;          /* a follower: since when A can't be reached */
     unsigned long long aOutSince;           /* a follower: since when A is out of the battle */
@@ -953,6 +966,10 @@ int ssSceneOn(void) {
     return B.sceneOn;
 }
 
+int ssSceneStarts(const uint8_t* p, size_t n) {
+    return n > 0 && p[0] == S_PULL;
+}
+
 int ssBattleHeld(void) {
     return B.state != ST_NONE || B.pulled || B.pullWant || B.warpWait || B.sceneOn || B.flee;
 }
@@ -1022,8 +1039,9 @@ static unsigned othersMask(void) {
 
 /* a session with another game began again (statesync_pc.c): a new one with a battle's player
    (their game started again, or ours) loses what was on the way: theirs ends (the host tells the
-   others; A plays their units from there); the host's own new session ends a guest's. A new player
-   gets the host's settings. */
+   others; A plays their units from there); the host's own new session ends a guest's. Where it was the only other
+   player's, the host's own battle stays shared for them to come back into (gone): ended there, they stood in its room
+   till the fight was over. A new player gets the host's settings. */
 static void sceneDone(uint32_t id);
 static void battlePaceBack(void); /* (this game was out of the battle a while: paceFrame) */
 
@@ -1069,7 +1087,7 @@ void ssBattleSession(int player, int fresh) {
     if (s < 0 || s == B.mySlot || (B.leftMask & (1u << s))) {
         return;
     }
-    if (s == 0 || B.parts <= 2) {
+    if (s == 0 || (B.parts <= 2 && (!B.iAmA || B.versus))) {
         ssLog("battle %u: the other game started a new session: this battle alone", B.id);
         leaveShared("a new session");
         return;
@@ -1355,7 +1373,9 @@ int portStateSyncRuleValue(const char* key, int own) {
  * (its settings.txt keeps the player's own meanwhile: portSettingsExtraSaveAs), and has its own back
  * once it's over: off line, or no host for a minute (a dropped connection that comes back keeps
  * them: a bag shrinking and growing again would be worse than a short wait). */
-#define RULES_MAX 64
+/* (more than there are rules: a guest on Classic in a room on the remake's differs in far more than the 64 there was room
+   for, and played the rest on their own, without a word) */
+#define RULES_MAX 1024
 #define RULES_GONE_MS 60000ull
 
 static struct {
@@ -1417,6 +1437,7 @@ static void rulesTake(void) {
         }
         if ((r = ruleAt(line)) < 0) {
             if (sRuleN >= RULES_MAX) {
+                ssLog("settings: no room for the host's rule %s: this game plays it on its own", line);
                 continue;
             }
             r = sRuleN++;
@@ -1619,7 +1640,7 @@ static void swapOne(const char* key, const char* value) {
    Every setting the host sends (those that change play: never display, sound or controls) whose value
    differs from the player's own: the field rules' own is the one kept aside (sRule), a battle's swap's
    its own (sSwap), else the setting as it is here. */
-#define DIFF_MAX 64
+#define DIFF_MAX 1024 /* (the Rules page counts and lists them all) */
 static struct {
     char key[48];
     int own, host;
@@ -1793,6 +1814,8 @@ static int takePlaces(const Go* g) {
     memset(B.stallStep, 0, sizeof(B.stallStep));
     memset(B.idle, 0, sizeof(B.idle));
     memset(B.takeAt, 0, sizeof(B.takeAt));
+    B.gaveStep = 0;
+    B.back = 0;
     memset(B.ackStep, 0, sizeof(B.ackStep));
     memset(B.beatAt, 0, sizeof(B.beatAt));
     memset(B.beatStep, 0, sizeof(B.beatStep));
@@ -1908,13 +1931,23 @@ static void relayFrame(void) {
     }
 }
 
+/* the game's clock on player 1's from here. The play time and the scripts' timed waits go on by one frame over it
+   (mariost.c viPostCallback adds the step since the last frame): the step from this game's clock to the other's, hours
+   when its app had been put away or its computer's clock is another, went into the saved play time */
+static void clockShared(long long clock) {
+    portLockstepShare(clock);
+    if (gp != NULL) {
+        gp->retraceTime = portGameClockPeek();
+    }
+}
+
 /* every game is in the battle sequence: each loads the battle (its own pace: files, fades), up to
    battle_init, where they wait for each other (portStateSyncBattleGate) */
 static void beginLoading(const Go* g) {
     int companions[2];
     settingsBattleBegin();
     B.overSent = 0;
-    portLockstepBegin(g->clock);
+    clockShared(g->clock);
     portRandSetState(g->rand);
     neutralKeys();
     B.state = ST_LOADING;
@@ -1943,7 +1976,7 @@ static void stageReset(void);
 
 static void beginShared(const Go* g) {
     stageReset(); /* (the stage's events' own numbers: none yet) */
-    portLockstepBegin(g->clock);
+    clockShared(g->clock);
     portRandSetState(g->rand);
     neutralKeys();
     B.state = ST_SHARED;
@@ -2129,6 +2162,9 @@ static void endBattle(const char* why) {
     B.late = 0;
     B.aOutSince = 0;
     B.state = ST_NONE;
+    if (!portReplayRecording() && !portReplayApart()) {
+        portLockstepEnd(); /* (this game's own clock again; a replay being recorded, played or raced keeps its own) */
+    }
     portCoopBattleCompanions(0, NULL);
     settingsBattleEnd();
     const int wasB = !B.iAmA && B.haveOwn;
@@ -2663,6 +2699,15 @@ static void lentLogged(const Invite* v) {
     }
 }
 
+/* Whose friends this game could bring out in a battle (Change Partner), whoever stands in the places now: their game
+   linked here and on (PORT_MEMBERS_PM64, PORT_MEMBERS_SPM; always told), and GAMES_PIXL_TTYD with the Pixls' moves
+   their partner's TTYD ones here. GAMES_PIXL_TOLD: only in an invitation, which says how A's Pixls fight */
+enum { GAMES_PIXL_TTYD = 0x40, GAMES_PIXL_TOLD = 0x20 };
+static unsigned gamesHere(void) {
+    return PORT_MEMBERS_TOLD | (portPm64PartnersActive() ? PORT_MEMBERS_PM64 : 0u) |
+           (portSpmPixlPartyOn() ? PORT_MEMBERS_SPM : 0u) | (pixlOwnMoves() ? 0u : GAMES_PIXL_TTYD);
+}
+
 /* A: players 3 and 4's own fighters as this game's field has them now (Invite.extraKind, the entry manifest): each
    seat's companion's partner, its unit kind with the member it wears (a Paper Mario 64 partner, a Pixl or one of Luigi's partners: 8-34) in
    the high byte; 0 none. The battle's own choice comes with Go (goExtras), from the battle's companions */
@@ -2724,7 +2769,7 @@ static void invite(unsigned to) {
     v->pouch = *pouchGetPtr();
     portPm64WornGet(v->pm64);
     portMemberPackWornRecords(v->memberRecs);
-    v->games = (uint8_t)portMembersGamesWorn();
+    v->games = (uint8_t)(portMembersGamesWorn() | (gamesHere() & GAMES_PIXL_TTYD) | GAMES_PIXL_TOLD);
     v->lent = (uint8_t)portMembersLent();
     {
         const unsigned with = portMembersLentWith();
@@ -2868,6 +2913,49 @@ int portStateSyncBattleExtras(int member[2], int worn[2]) {
         }
     }
     return B.goMsg.extras & 3;
+}
+
+/* ---- whose friends a shared battle's Change Partner lists ----
+ * Every game of the battle builds the partner that comes in itself: a Pixl picked in one whose others have no Super
+ * Paper Mario linked (or the Pixls off) came in there alone, and the rest fought on beside the place's own partner:
+ * two different fights. Those standing in a place as the battle begins are the manifest's (manifestBad); this is for
+ * the ones picked during it. Every game says at its yes what it can bring out (gamesHere: data[1] of B_READY and
+ * B_LATE), A keeps what all of them can and says so in Go: the same list in every game, whoever's menu it is. */
+
+/* of the games in `have`, those the other game can bring out too (theirs: its word). One that says nothing (0.7.1):
+   the Paper Mario 64 partners, agreed as it joined; no Pixl. The Pixls' moves differ: none of them */
+static unsigned gamesShared(unsigned have, unsigned theirs) {
+    if (!(theirs & PORT_MEMBERS_TOLD)) {
+        return have & ~(unsigned)PORT_MEMBERS_SPM;
+    }
+    if ((have ^ theirs) & GAMES_PIXL_TTYD) {
+        theirs &= ~(unsigned)PORT_MEMBERS_SPM;
+    }
+    return have & (theirs | PORT_MEMBERS_TOLD | GAMES_PIXL_TTYD);
+}
+
+/* A: for Go, with the players who came */
+static uint8_t goGames(unsigned came) {
+    const unsigned own = gamesHere();
+    unsigned games = own;
+    int p;
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        if (came & bitOf(p)) {
+            games = gamesShared(games, B.gamesOf[p]);
+        }
+    }
+    ssLog("battle %u: Change Partner's friends here: Paper Mario 64 %s, Pixls %s%s", B.id,
+          games & PORT_MEMBERS_PM64 ? "yes" : "no", games & PORT_MEMBERS_SPM ? "yes" : "no",
+          games != own ? " (not every game here can bring them out)" : "");
+    return (uint8_t)games;
+}
+
+int portStateSyncBattleMemberOk(int m) {
+    const int game = portMembersGameOf(m);
+    if (game == 0 || !sharing() || !(B.goMsg.games & PORT_MEMBERS_TOLD)) {
+        return 1;
+    }
+    return (B.goMsg.games & game) != 0;
 }
 
 static int inviteFrame(void) {
@@ -3032,6 +3120,8 @@ static int inviteFrame(void) {
             }
         }
         goExtras(&g, n);
+        g.games = goGames(came);
+        B.gamesUsed = 0;
         sendTo(came, &g, sizeof(g));
         B.goMsg = g;
         takePlaces(&g);
@@ -3136,6 +3226,36 @@ static int hostsToStart(int from, const char* what) {
     return 0;
 }
 
+/* The Paper Tower's battles: the enemy fought is a stand-in the climb's own script makes in their room, hidden below it
+   (paper_tower_aurora.c tower_battle_evt; the battle itself comes with the invitation). Who plays along in the host's
+   world, or watches it, has no climb and no such script: "that enemy isn't here", so they stood out every battle of the
+   climb, the host waiting for them at each one's start. Theirs is made as the invitation names it (a boss rush's guest
+   gets one from the room's script: modes_aurora.c mode_fight_evt) */
+#define TOWER_ROOM "jon_tw"
+#define TOWER_FOE "tower_foe"
+#define TOWER_FOE_MODEL "c_kuribo"
+static void towerFoeMake(const char* name) {
+    NpcEntry* npc;
+    if (strcmp(name, TOWER_FOE) != 0 || strcmp(gp->currentMapName, TOWER_ROOM) != 0) {
+        return;
+    }
+#ifdef TTYD_BACKEND_AURORA
+    if (portTowerActive()) {
+        return; /* (a climb for everyone: its script makes this game's own) */
+    }
+#endif
+    if (!animGroupBaseAsync(TOWER_FOE_MODEL, 0, NULL)) {
+        return; /* (loading: the invitation is tried again, or asked for again) */
+    }
+    npcEntry(TOWER_FOE, TOWER_FOE_MODEL);
+    npc = npcNameToPtr_NoAssert(TOWER_FOE);
+    if (npc != NULL) {
+        npc->flags |= NPC_FLAG_HIDDEN | NPC_FLAG_INTANGIBLE | NPC_FLAG_NO_SHADOW;
+        npc->position = npc->prevPosition = (Vec){0.0f, -1000.0f, 0.0f};
+        ssLog("battle: the host's fight in the tower: its enemy stood in here");
+    }
+}
+
 static void takeInvite(int from, const Invite* v) {
     FieldBattleData* fb;
     afterFrame(); /* (the last battle's field part first: its own partner is the one kept for after this one) */
@@ -3166,9 +3286,10 @@ static void takeInvite(int from, const Invite* v) {
        the other player's, which the battle about to start here becomes. Declined as "not in the field", this game
        then started its own as well, "nobody else free in the room", the computer playing everyone's units
        (mp_online_goons_leave3: two guests' copies of the goons' scene) */
+    const int sameRoom = strncmp(v->map, gp->currentMapName, 16) == 0 && !ssFloorApart(ssFloorOf(from));
     const int ownStart = v->route == 1 && B.state == ST_NONE && !B.pulled && !gp->inBattle &&
                          seqGetSeq() == SEQ_GAME && seqCheckSeq() && seqGetNextSeq() == SEQ_BATTLE && fb != NULL &&
-                         fb->target != NULL && fb->mode != 5 && strncmp(v->map, gp->currentMapName, 16) == 0 &&
+                         fb->target != NULL && fb->mode != 5 && sameRoom &&
                          strncmp(fb->target->description, v->npc, sizeof(v->npc) - 1) == 0;
     if (B.state != ST_NONE || B.pulled) {
         why = B.state != ST_NONE ? "busy with another" : "held in another player's scene";
@@ -3191,7 +3312,7 @@ static void takeInvite(int from, const Invite* v) {
         }
     } else if (gp->inBattle || seqGetSeq() != SEQ_GAME || seqCheckSeq()) {
         why = "not in the field";
-    } else if (strncmp(v->map, gp->currentMapName, 16) != 0) {
+    } else if (!sameRoom) {
         why = "in another room";
     } else if ((v->route == 0 && !marioChkKey() && !portStateSyncWatcher() && !coop) || winCheck() || fb == NULL ||
                !fieldMode(fb->mode, v->route)) { /* (a watcher's keys are off: it's watching) */
@@ -3199,6 +3320,9 @@ static void takeInvite(int from, const Invite* v) {
     } else if ((npc = npcNameToPtr_NoAssert(v->npc)) == NULL || (npc->jumpFlags & NPC_STATUS_DEAD) ||
                !(npc->flags & NPC_FLAG_ACTIVE)) {
         why = "that enemy isn't here";
+        if (npc == NULL && from == 1 && (coop || portStateSyncWatcher())) {
+            towerFoeMake(v->npc);
+        }
     } else {
         /* (the battle as it would come here, tried on a copy: no stage or no group, no battle) */
         NpcBattleInfo test = npc->battleInfo;
@@ -3226,6 +3350,12 @@ static void takeInvite(int from, const Invite* v) {
         return;
     }
     if (!B.versus) {
+        if ((v->games & PORT_MEMBERS_TOLD) && (v->games & PORT_MEMBERS_SPM) && from == 1 && !ssNetIsHost()) {
+            /* (a Pixl of the host's in a place, put there since this game joined: with Super Paper Mario linked here
+               too, the Pixls on for the session, with the host's moves, as joinAdopt takes them at the join. A host of
+               0.7.1 doesn't say which moves: this player's own stay, not taken for "their own") */
+            ssNetAdoptPixls(v->games & GAMES_PIXL_TOLD ? !(v->games & GAMES_PIXL_TTYD) : -1);
+        }
         /* the entry manifest: exactly A's battle, or none here (watched from the field). Checked before anything of it
            is taken or built: A's pouch, partner and enemies stay out of this game */
         NpcBattleInfo test = npc->battleInfo;
@@ -3334,6 +3464,7 @@ static void readyNow(void) {
     }
     memset(d, 0, sizeof(d));
     d[0] = (uint8_t)(B.ownPartner > 0 && B.ownPartner < 256 ? B.ownPartner : 0); /* (for a companion's) */
+    d[1] = (uint8_t)gamesHere();
     if (!B.late) {
         sendSmall(bitOf(B.aPlayer), B_READY, 0, d, 0); /* (one joining under way has its start: LATE_GO) */
     }
@@ -3420,7 +3551,7 @@ int portStateSyncBattleGate(void) {
         Go g = B.goMsg; /* (the places with it) */
         g.kind = B_GATE;
         g.id = B.id;
-        g.clock = portLockstepClock();
+        g.clock = portGameClockPeek(); /* (the shared clock as it is here; portLockstepClock is this computer's) */
         g.rand = portRandState();
         g.delay = 0;
         sendTo(B.iAmA ? othersMask() : bitOf(B.slotPlayer[0]), &g, sizeof(g));
@@ -3514,6 +3645,7 @@ static struct {
     uint32_t id; /* the battle it is of */
     int speed;   /* this frame's */
     int back;    /* out of the battle, and not where player 1 is again yet */
+    unsigned long long hiddenAt; /* the curtain closed then, 0 open */
 } sPace;
 
 int portStateSyncCatchUp(void) {
@@ -3574,7 +3706,7 @@ static void paceFrame(void) {
     in.behind = B.topStep > B.step + 1 ? (int)(B.topStep - B.step - 1) : 0;
     if (in.behind == 0) {
         sPace.back = 0;
-    } else if (B.watching ? B.step == 0 : B.mySlot > 0 && !(B.present & (1u << B.mySlot))) {
+    } else if (B.watching ? B.step == 0 : B.mySlot > 0 && !mine(B.mySlot)) {
         sPace.back = 1;
     }
     in.back = sPace.back;
@@ -3590,6 +3722,12 @@ static void paceFrame(void) {
         ssLog("battle %u: step %u: %d steps behind player 1: at %dx%s", B.id, B.step, in.behind, speed,
               speed == PORT_PACE_HIDDEN ? ", the curtain closed" : "");
         sPace.speed = speed;
+        if (speed == PORT_PACE_HIDDEN && sPace.hiddenAt == 0) {
+            sPace.hiddenAt = ssNetMs();
+        } else if (speed == 1 && sPace.hiddenAt != 0) {
+            ssLog("battle %u: caught up behind the curtain in %llu ms", B.id, ssNetMs() - sPace.hiddenAt);
+            sPace.hiddenAt = 0;
+        }
     }
 #ifdef TTYD_BACKEND_AURORA
     if (sPace.s.shade > 0) {
@@ -3620,8 +3758,8 @@ static void lateFrame(void) {
         o = ssPeerOf(p);
         /* (a battle this game sits out, watched from the field: joined under way it would be built here after all) */
         if (!o->valid || !o->inBattle || o->battleId == 0 || o->battleId == B.endedId || o->battleId == B.sitOutId ||
-            strncmp(o->map, gp->currentMapName, 16) != 0) {
-            continue;
+            strncmp(o->map, gp->currentMapName, 16) != 0 || ssFloorApart(ssFloorOf(p))) {
+            continue; /* (nor one on another floor of the Pit, whose rooms have the same map) */
         }
         /* (six times, 3 s apart: A may still be at its start's gate, its answers and the others' loading, when
            a game that couldn't come asks) */
@@ -3638,6 +3776,7 @@ static void lateFrame(void) {
         memset(&m, 0, sizeof(m));
         m.kind = B_LATE;
         m.id = o->battleId;
+        m.data[1] = (uint8_t)gamesHere();
         sendTo(bitOf(p), &m, sizeof(m));
         ssLog("battle %u: player %d's battle is under way here: asked to join it", o->battleId, p);
         return;
@@ -3648,11 +3787,17 @@ static void lateFrame(void) {
 static void sendLog(int to);
 static int logFull(void);
 
-static void takeLate(int from, uint32_t id) {
+/* A: the players let in at the next step gate (lateAtGate): the battle each asked for (0 none), with its word */
+static struct {
+    uint32_t id;
+    unsigned theirs;
+} sLateWait[SS_PLAYERS + 1];
+
+static void takeLate(int from, uint32_t id, unsigned theirs, int atGate) {
     static Invite v;
     LateGo lg;
     Small w;
-    
+
     /* (one of the battle's players that left it, its seat played by A since: back in the room, it comes in again
        as a watcher. Refused as already in it, a guest back after leaving mid-battle was never let in while its own
        copy of the room's script came to the fight: mp_online_goons_leave3) */
@@ -3662,6 +3807,7 @@ static void takeLate(int from, uint32_t id) {
        the whole battle: online_story_85c, las_02. Invited again, as the first time) */
     const int again = (B.watchers & bitOf(from)) != 0;
     if (!B.iAmA || B.state != ST_SHARED || id != B.id || B.versus || (s >= 0 && !(B.leftMask & (1u << s))) ||
+        ssFloorApart(ssFloorOf(from)) || /* (an older game's, from another floor of the Pit) */
         logFull()) { /* (the log full: what it missed isn't all here) */
         ssLog("battle %u: player %d asked to join it: not now", id, from);
         return;
@@ -3671,6 +3817,29 @@ static void takeLate(int from, uint32_t id) {
     }
     v = B.invite;
     v.kind = B_LATE_INVITE;
+    if (B.goMsg.games & PORT_MEMBERS_TOLD) {
+        /* (it plays the battle from its start: a friend its game can't bring out who stood in a place at any time of it,
+           and it watches from the field, as the manifest has it; none so far, and none comes in from here on) */
+        const unsigned both = gamesShared(B.goMsg.games, theirs);
+        if (both != B.goMsg.games && (B.gamesUsed & B.goMsg.games & ~both) == 0 && !atGate) {
+            /* (the list gets shorter for this player: at a step gate alone. Between two a list may stand open in any
+               game, or one picked from it is on his way in, whom gamesUsed doesn't know yet; at the gate every choice
+               before it is taken, and the others have the shorter list before A's step, so before the next is open) */
+            if (sLateWait[from].id != id) {
+                ssLog("battle %u: player %d asked to join it: let in at the next step (its game lacks friends listed here)",
+                      id, from);
+            }
+            sLateWait[from].id = id;
+            sLateWait[from].theirs = theirs;
+            return;
+        }
+        v.games |= (uint8_t)(B.gamesUsed & (PORT_MEMBERS_PM64 | PORT_MEMBERS_SPM));
+        if (both != B.goMsg.games && (B.gamesUsed & B.goMsg.games & ~both) == 0) {
+            B.goMsg.games = (uint8_t)both;
+            ssLog("battle %u: Change Partner's friends from now on: Paper Mario 64 %s, Pixls %s (player %d's game)", B.id,
+                  both & PORT_MEMBERS_PM64 ? "yes" : "no", both & PORT_MEMBERS_SPM ? "yes" : "no", from);
+        }
+    }
     sendTo(bitOf(from), &v, sizeof(v));
     memset(&lg, 0, sizeof(lg));
     lg.g = B.goMsg; /* (at the gate: its clock and random numbers) */
@@ -3686,8 +3855,30 @@ static void takeLate(int from, uint32_t id) {
     w.kind = B_WATCHERS;
     w.id = B.id;
     w.data[0] = (uint8_t)B.watchers;
+    w.data[1] = B.goMsg.games;
     sendTo(othersMask() & ~bitOf(from), &w, sizeof(w));
     ssLog("battle %u: player %d joins it under way at frame %u, as a watcher", B.id, from, B.frame);
+}
+
+/* A at a step gate, before its step goes out: those who waited for it (takeLate), if they still stand in this room */
+static void lateAtGate(void) {
+    int p;
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        const SsPeer* o;
+        if (sLateWait[p].id == 0) {
+            continue;
+        }
+        if (sLateWait[p].id != B.id) {
+            sLateWait[p].id = 0; /* (another battle's) */
+            continue;
+        }
+        o = ssPeerOf(p);
+        if (reach(p) && o->valid && !o->inBattle && strncmp(o->map, gp->currentMapName, 16) == 0 &&
+            !ssFloorApart(ssFloorOf(p))) {
+            sLateWait[p].id = 0;
+            takeLate(p, B.id, sLateWait[p].theirs, 1);
+        }
+    }
 }
 
 /* ---- scenes (layer 4) ---- */
@@ -3954,10 +4145,14 @@ static int inScene(void) {
 }
 
 /* A: every other player (not a watcher) free in the field in another room: they're pulled into this
-   game's scene, up to three (a player already in this room isn't held for it) */
+   game's scene, up to three (a player already in this room isn't held for it). Playing together only: with each in
+   their own place one player's item, chest or sign took everybody else out of theirs and left them there */
 static unsigned scenePullable(void) {
     unsigned m = 0;
     int p;
+    if (!ssHostsCross()) {
+        return 0;
+    }
     for (p = 1; p <= SS_PLAYERS; p++) {
         const SsPeer* o = ssPeerOf(p);
         if (p != ssNetMe() && o->valid && !o->watch && o->seq == SEQ_GAME &&
@@ -4126,10 +4321,9 @@ static void sceneFrame(void) {
             B.camHeld = 1;
         }
     }
-    /* B: pulled in, once free */
-    if (B.pullWant && !B.pulled && !B.warpWait && seqGetSeq() == SEQ_GAME && !seqCheckSeq() &&
+    /* B: pulled in, once free (and out of a mode of its own that runs on here: ssHostsCross) */
+    if (B.pullWant && !B.pulled && !B.warpWait && ssHostsCross() && seqGetSeq() == SEQ_GAME && !seqCheckSeq() &&
         (marioChkKey() || portStateSyncCoopGuest()) && !winCheck() && !gp->inBattle) {
-        B.pulledPouch = *pouchGetPtr();
         B.backWant = 0;
         B.backMap[0] = '\0';
         if (strncmp(B.pull.map, gp->currentMapName, 16) != 0) {
@@ -4170,6 +4364,8 @@ static void sceneFrame(void) {
         mario->position.y = B.pull.y;
         mario->position.z = B.pull.z + 20.0f;
         marioKeyOff();
+        B.pulledPouch = *pouchGetPtr(); /* (as it came here, not as it left: what the others sent on the way is in it.
+                                           From here on their messages wait: ssBattleBusy) */
         B.pulled = 1;
         B.noticeAt = gp->retraceCount;
         if (!portStateSyncCoopGuest()) {
@@ -4513,6 +4709,7 @@ static void takeVersus(int from, const uint8_t* p, size_t n) {
         /* (the yes at once: the host's fight waits for it, versusHeldFrame; readyNow says it again at the start) */
         uint8_t d[16];
         memset(d, 0, sizeof(d));
+        d[1] = (uint8_t)gamesHere();
         sendSmall(bitOf(from), B_READY, 0, d, 0);
     }
     portCoopNotice("The other player started a versus fight: you're Luigi's side.");
@@ -4527,6 +4724,15 @@ static void pullWatch(void) {
     const SsPeer* o;
     if (!(B.pulled || B.pullWant || B.warpWait) || B.pullFrom == 0) {
         B.pullGoneSince = B.pullFreeSince = B.pullElsewhereSince = 0;
+        return;
+    }
+    if (!ssHostsRoom()) {
+        /* (the room plays something else by now, each in their own place: nobody is held for another's scene. One on
+           its way there stays where it arrives, as below) */
+        ssLog("scene %u: not playing together any more: let go", B.pull.id);
+        B.pullGoneSince = B.pullFreeSince = B.pullElsewhereSince = 0;
+        B.warpWait = 0;
+        sceneDone(B.pull.id);
         return;
     }
     o = ssPeerOf(B.pullFrom);
@@ -4944,6 +5150,7 @@ void ssBattleRel(int from, int type, const uint8_t* p, size_t n) {
                 if (kind == B_READY) {
                     B.readyMask |= bitOf(from);
                     B.partnerOf[from] = s.data[0];
+                    B.gamesOf[from] = s.data[1];
                 } else {
                     B.declinedMask |= bitOf(from);
                     B.readyMask &= ~bitOf(from); /* (ready, then gave up before the start: not one that came) */
@@ -5008,7 +5215,7 @@ void ssBattleRel(int from, int type, const uint8_t* p, size_t n) {
             if (n >= sizeof(Small)) {
                 Small m;
                 memcpy(&m, p, sizeof(m));
-                takeLate(from, m.id);
+                takeLate(from, m.id, m.data[1], 0);
             }
             break;
         case B_ENCOUNTER:
@@ -5084,6 +5291,9 @@ void ssBattleRel(int from, int type, const uint8_t* p, size_t n) {
                 memcpy(&m, p, sizeof(m));
                 if (m.id == B.id) {
                     B.watchers |= m.data[0];
+                    if (m.data[1] & B.goMsg.games & PORT_MEMBERS_TOLD) {
+                        B.goMsg.games &= m.data[1]; /* (one without a game joined: its friends off every list) */
+                    }
                 }
             }
             break;
@@ -5149,7 +5359,8 @@ void ssBattleRel(int from, int type, const uint8_t* p, size_t n) {
  * A game waits only when what it needs hasn't come (another player's turn, their outcome, A's next
  * step): the picture runs, and after half a second "Waiting for <name>..." says who for. A player
  * whose link drops is played by A's player meanwhile (B_TAKE: their units A's, with A's controller,
- * as single-player plays both), and plays again once their game has caught up. A leaving, the others
+ * as single-player plays both), and plays again once their game has caught up: from the next step on, or at A's
+ * open menu for their unit, nothing chosen in it yet (never in the middle of a turn: giveBack). A leaving, the others
  * finish the battle alone, as run away (each gets their own pouch back after a shared battle anyway;
  * A's game shares its own outcome as its progress). The design in prose: docs/STATE_SYNC.md, "Layer 3: battles together". */
 
@@ -5745,14 +5956,14 @@ static void logKeep(const void* p, size_t n, int from) {
     sLogBytes += n;
 }
 
-/* the message of that kind (B_STEP, B_EXEC, B_CMD, B_RES's sub) at step and k from that place (the
+/* the message of that kind (B_STEP, B_TAKE, B_EXEC, B_CMD, B_RES's sub) at step and k from that place (the
    one who plays it now; a taken-over player's late one isn't it), NULL not here */
 static const Got* gotFind(int kind, int sub, uint32_t step, uint32_t k, int place) {
     int i;
     for (i = 0; i < sGotN; i++) {
         const Hdr* h = (const Hdr*)sGot[i].p;
         if (h->kind == kind && (kind != B_RES || h->sub == sub) && h->step == step &&
-            (kind == B_STEP || h->k == k) && h->place == place) {
+            (kind == B_STEP || kind == B_TAKE || h->k == k) && h->place == place) {
             return &sGot[i];
         }
     }
@@ -5966,8 +6177,8 @@ static void tellWaiting(int what, uint32_t k) {
 /* A: that place's game waits on A for something A hasn't sent yet: it won't send more this step */
 static int blockedOnA(int place) {
     const uint32_t s = B.ackStep[place];
-    if (s != B.step + 1) {
-        return 0;
+    if (s != B.step + 1 || B.gaveStep == s) {
+        return 0; /* (a place given back in this step: what any game waited on A for before may be that player's now) */
     }
     if (B.ackWhat[place] == 0) {
         return 1; /* (the next gate: A hasn't passed it) */
@@ -6051,8 +6262,53 @@ static void sendTake(void) {
     sendAll(&h, sizeof(h));
 }
 
-/* who decides for a place's unit in this step: on a follower, A once A's B_TAKE took the place over in this
-   step, even if this step's header still had it present (behind, or the place's late choice came first) */
+/* A plays place s's units from here on, in the middle of a step maybe: what it has used of theirs in this step is
+   said again as its own, so a game that comes to the step later finds every decision that counts as A's
+   (decisionOf), none to wait for in vain */
+static void takeOver(int s) {
+    int i, j;
+    B.present &= ~(1u << s);
+    B.back &= ~(1u << s);
+    for (i = 0; i < sGotN; i++) {
+        Hdr* h = (Hdr*)sGot[i].p;
+        const Hdr was = *h;
+        const int kind = h->kind == B_CMD ? R_CMD : h->kind == B_EXEC ? R_EXEC : h->kind == B_RES ? h->sub : 0;
+        int used = h->place == s && h->step == B.step && kind > 0 && kind < R_KINDS && h->k < B.kCount[kind] &&
+                   kind != R_DUO; /* (a duo half: said again as it was taken, putVerdict) */
+        for (j = 0; j < PEND_MAX; j++) {
+            /* (a script here still waits for it: A's own from now on) */
+            used &= !(sPend[j].e != NULL && sPend[j].kind == kind && sPend[j].step == B.step + 1 && sPend[j].k == h->k);
+        }
+        if (used) {
+            h->place = 0;
+            h->pad = h->kind == B_RES ? (uint8_t)(0x40 | s) : 0;
+            sentNote(kind, h->k);
+            sendAll(sGot[i].p, sGot[i].n);
+            *h = was;
+        }
+    }
+    sendTake();
+}
+
+/* A: place s is its player's again from that step on */
+static void giveBack(int s, uint32_t from) {
+    B.present |= 1u << s;
+    B.back &= ~(1u << s);
+    ssLog("battle %u: player %d is back: their units are theirs again from step %u", B.id, s + 1, from);
+}
+
+/* a follower in the step A's B_TAKE is of: who plays from here on. A place taken over keeps its bit: what it decided
+   earlier in this step counts (decisionOf) */
+static void takeNow(const Hdr* h) {
+    int s;
+    B.present |= h->k;
+    for (s = 1; s < SLOTS; s++) {
+        B.takeAt[s] = h->k & (1u << s) ? 0 : h->step + 1;
+    }
+}
+
+/* who decides for a place's unit now: on a follower, A once A's B_TAKE took the place over in this step, though the
+   step's own word (from before) had it present */
 static int deciderOf(int place) {
     const int c = controller(place);
     if (!B.iAmA && c != 0 && B.takeAt[c] == B.step + 1) {
@@ -6065,9 +6321,10 @@ static int deciderOf(int place) {
    sends one for another place's unit only when it took that place over, and then ignores the place's own
    (a stall that ended just as the place chose: its choice comes late): a follower takes A's whenever it's
    there, and waits for A's once A's B_TAKE said so, so every game acts on the same choice. But A takes a
-   place over mid-step, and that step's decisions from before the takeover were the place's own (A used
-   them and sent no copy): once A has finished the step (its B_STEP, sent after all its decisions) with no
-   copy of its own at k, A used the place's, so a follower behind takes the place's too */
+   place over mid-step, and that step's decisions from before the takeover were the place's own (takeOver says
+   them again as A's; a 0.7.1 game used them and sent no copy): once A has finished the step (its B_STEP, sent
+   after all its decisions) with no copy of its own at k, A used the place's, so a follower behind takes the
+   place's too */
 static const Got* decisionOf(int kind, int sub, uint32_t k, int place) {
     const int c = controller(place);
     const Got* a;
@@ -6082,6 +6339,18 @@ static const Got* decisionOf(int kind, int sub, uint32_t k, int place) {
         return NULL; /* (A may still send its own: wait for it) */
     }
     return gotFind(kind, sub, B.step, k, c);
+}
+
+/* this game decides the one of that kind at k: its player's unit now, and A made no decision of its own for it earlier
+   in this step, which counts then. (A 0.7.1 game gives a place back at any frame, its turn chosen or a foe's first
+   blow judged already. A miss of A's is no decision: this game's own stands, resultLate) */
+static int mineAt(int kind, int sub, uint32_t k, int place) {
+    const Got* g;
+    if (!mine(place) || B.iAmA) {
+        return mine(place);
+    }
+    g = gotFind(kind, sub, B.step, k, 0);
+    return g == NULL || (((const Hdr*)g->p)->pad & 0x80);
 }
 
 /* player 1's game out of this battle, as its reports say: neither in a battle nor in the battle sequence, or player 1
@@ -6100,20 +6369,18 @@ static int aOutOfBattle(const SsPeer* a) {
    comes from player 1 for that step, so nothing ends the wait. Healed: the action's scripts here are ended, and the
    step's gate then takes player 1's verdict and snapshot (its HP, statuses and the rest), as for any drift. Only in
    the action's wait for its scripts (btlseqAct 0x6000007 and 0x6000008), never while this game waits on a word
-   (a decision, a gate: those have their own time-outs), and only after FOLLOW_STILL_FRAMES of this battle's frames
-   and FOLLOW_STILL_MS (an action runs at most a few hundred frames; a catching-up game, which is what a follower
-   with player 1's later steps here is, runs several to each of this battle's frames and as fast as it can: 1500 of
-   them were never reached before the story watch's 3600 game frames, Cortez again) */
-#define FOLLOW_STILL_FRAMES 240u /* (pad reads: a follower catching up runs several game frames to each) */
+   (a decision, a gate: those have their own time-outs), and only after FOLLOW_STILL_LONG_FRAMES of this battle's
+   frames: no action runs that long, a plain Jump some 390. (At 240 and 3 s, a follower two steps behind had its
+   Jumps and Headbonks cut in the middle, the foe taken off the stage.) With player 1 out of the battle, after
+   FOLLOW_STILL_FRAMES and FOLLOW_STILL_MS already: 8 s from there this battle ends as run away (presenceFrame) */
+#define FOLLOW_STILL_FRAMES 240u
 #define FOLLOW_STILL_MS 3000ull
-/* (or this many battle frames, however short the wall time: no action runs that long, and a catching-up game
-   (TTYD_FAST, or a fast computer at catch-up speed) passed the story watch's 3600 frames in 2.6 s, under
-   FOLLOW_STILL_MS, its heal never came: Cortez's Rapier in muj_12, os1210r 69b) */
 #define FOLLOW_STILL_LONG_FRAMES 900u
 
 static void followStillFrame(const SsPeer* a) {
     BattleWork* wp = _battleWorkPointer;
     const unsigned long long now = ssNetMs();
+    const int out = aOutOfBattle(a);
     int act, i, n = 0;
     if (B.watching || wp == NULL || gp == NULL || !gp->inBattle) {
         B.stillStep = 0;
@@ -6126,13 +6393,13 @@ static void followStillFrame(const SsPeer* a) {
         return;
     }
     act = (int)BattleGetSeq(wp, SEQ_ACT);
-    if ((act != 0x6000007 && act != 0x6000008) || !(B.topStep > B.step + 1 || aOutOfBattle(a))) {
+    if ((act != 0x6000007 && act != 0x6000008) || !(B.topStep > B.step + 1 || out)) {
         B.stillFrame = B.frame;
         B.stillFromMs = now;
         return;
     }
-    if (B.frame - B.stillFrame < FOLLOW_STILL_FRAMES ||
-        (now - B.stillFromMs < FOLLOW_STILL_MS && B.frame - B.stillFrame < FOLLOW_STILL_LONG_FRAMES)) {
+    if (B.frame - B.stillFrame < FOLLOW_STILL_LONG_FRAMES &&
+        (!out || B.frame - B.stillFrame < FOLLOW_STILL_FRAMES || now - B.stillFromMs < FOLLOW_STILL_MS)) {
         return;
     }
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
@@ -6141,6 +6408,7 @@ static void followStillFrame(const SsPeer* a) {
             continue;
         }
         if (u->attackEventId != 0 && evtCheckID(u->attackEventId)) {
+            portPartnerMoveCut(u); /* (a port partner's move never plays its own end: not left tipped or faded) */
             evtDeleteID(u->attackEventId);
             n++;
         }
@@ -6155,13 +6423,32 @@ static void followStillFrame(const SsPeer* a) {
     ssLog("battle %u: step %u: heal: this game stood still in an action (act %x) for %u frames, %llu ms, while player "
           "1's game went on (%s): its %d action scripts here ended, player 1's step taken at the gate",
           B.id, B.step, (unsigned)act, B.frame - B.stillFrame, now - B.stillFromMs,
-          aOutOfBattle(a) ? "out of the battle" : "its later steps here", n);
+          out ? "out of the battle" : "its later steps here", n);
     B.stillFrame = B.frame;
     B.stillFromMs = now;
 }
 
 static unsigned long long mirrorMovedAt(int place, uint32_t k, int* seen); /* (statesync_battle_mirror_pc.inc) */
 static int mirrorTouched(int place, uint32_t k);
+
+/* A, its own menu open for a fighter of place s's, nothing chosen yet: 2 that player's choice for this very turn has
+   come (made while their link was down), 1 their game stands at this step too, else 0. The one moment in a step
+   the place can be given back at: nothing of the turn is decided, and every game comes to the choice after this word
+   of it. Anywhere else (A has chosen, a foe's first blow is judged) it waits for the step's gate */
+static int menuToGive(int s) {
+    BattleWork* wp = _battleWorkPointer;
+    const Got* g;
+    if (wp == NULL || BattleGetSeq(wp, SEQ_ACT) != 0x6000002 ||
+        unitPlace(BattleGetUnitPtr(wp, wp->activeUnitId)) != s) {
+        return 0;
+    }
+    g = gotFind(B_CMD, 0, B.step, B.kCount[R_CMD], s);
+    if (g != NULL && g->n >= sizeof(Cmd)) { /* (one cut short is never taken: given back for it, and taken over
+                                               again as nothing came, for ever) */
+        return 2;
+    }
+    return B.ackStep[s] == B.step + 1 || B.atStep[s] == B.step + 1 || B.beatStep[s] == B.step + 1;
+}
 
 /* A, waiting on place s: since when its player's silence counts, and how long is too long (above, CHOICE_IDLE_MS) */
 static int choiceStalled(int s, unsigned long long now) {
@@ -6201,7 +6488,7 @@ static int choiceStalled(int s, unsigned long long now) {
 
 static void presenceFrame(void) {
     const unsigned long long now = ssNetMs();
-    int s;
+    int s, menu;
     if (!B.iAmA) {
         followStillFrame(ssPeerOf(B.slotPlayer[0]));
         /* A gone: this game finishes the battle alone, as run away (A's game keeps the outcome) */
@@ -6256,8 +6543,7 @@ static void presenceFrame(void) {
         }
         if (B.leftMask & bit) {
             if (B.present & bit) {
-                B.present &= ~bit;
-                sendTake();
+                takeOver(s);
             }
             continue;
         }
@@ -6284,23 +6570,35 @@ static void presenceFrame(void) {
                so, so no 5 seconds' wait on a game that's held) */
             const int away = ssPlayerAway(p);
             if ((B.unreachSince[s] != 0 && now - B.unreachSince[s] > TAKEOVER_MS + netSlack(p)) || stalled || away) {
-                B.present &= ~bit;
                 B.takeovers++;
                 B.stallStep[s] = stalled ? B.step + 1 : 0;
                 B.idle[s] = (uint8_t)(stalled && !away && B.waitChoice != 0 && B.waitChoice + 4 >= B.frame);
                 ssLog("battle %u: player %d's game %s: their units are this player's until they're back", B.id,
                       s + 1, away ? "stepped away" : stalled ? "says nothing" : "can't be reached");
-                sendTake();
+                takeOver(s);
             }
-        } else if (B.unreachSince[s] == 0 && !ssPlayerAway(p) && (B.stallStep[s] == 0 || B.step + 1 > B.stallStep[s]) &&
-                   (B.ackStep[s] + 2 >= B.step + 1 ||
-                    (B.atAt[s] != 0 && now - B.atAt[s] < 3000 && (B.boundary || B.atStep[s] + 2 >= B.step + 1)))) {
-            /* back: caught up; or, still catching up but heard from, at the next phase's start: their units
-               theirs from this step (each step's word says so), A waiting for their choices as for anyone's */
-            B.present |= bit;
-            ssLog("battle %u: player %d is back: their units are theirs again from step %u", B.id, s + 1, B.step);
+            continue;
+        }
+        if (B.unreachSince[s] != 0 || ssPlayerAway(p)) {
+            B.back &= ~bit;
+            continue;
+        }
+        if ((B.stallStep[s] == 0 || B.step + 1 > B.stallStep[s]) &&
+            (B.ackStep[s] + 2 >= B.step + 1 ||
+             (B.atAt[s] != 0 && now - B.atAt[s] < 3000 && (B.boundary || B.atStep[s] + 2 >= B.step + 1)))) {
+            /* back: caught up; or, still catching up but heard from, at the next phase's start. Their units theirs
+               from the next gate, whose word says so (battleStep), A waiting for their choices as for anyone's.
+               Never at any frame of a step: a game a step behind took the word for the wrong one and waited for A's
+               choice while A waited for theirs, and a turn A had chosen in was half theirs */
+            B.back |= bit;
+        }
+        menu = menuToGive(s);
+        if (menu == 2 || (menu && (B.back & bit))) {
+            /* (this turn already: A's menu closes and theirs opens, or the choice they made is taken) */
+            giveBack(s, B.step);
+            B.gaveStep = B.step + 1;
             sendTake();
-        } else if (B.unreachSince[s] == 0 && !ssPlayerAway(p) && B.step + 1 != B.notBackStep[s]) {
+        } else if (!(B.back & bit) && B.step + 1 != B.notBackStep[s]) {
             /* (reachable and not away, yet still played here: why, once a step, for the logs) */
             B.notBackStep[s] = B.step + 1;
             ssLog("battle %u: player %d reachable, not back yet at step %u: acked %u, stalled at %u, heard %lld ms ago%s",
@@ -7056,6 +7354,27 @@ int portStateSyncBattleStep(void* work, int gate, int ours) {
     return any; /* (none at all: no battle to act in; btlseqMove's own -1 as before) */
 }
 
+#ifdef TTYD_BACKEND_AURORA
+/* a raid's words, after the snapshot's units (port/raid.h PortRaidWords; a game without them takes the units alone):
+   A's into its step's message (its new length), and here from A's */
+static size_t raidTail(Step* m, size_t n, const PortRaidWords* w) {
+    if (n + sizeof(*w) > sizeof(*m)) {
+        return n;
+    }
+    memcpy((uint8_t*)m + n, w, sizeof(*w));
+    return n + sizeof(*w);
+}
+
+static void raidFromTail(const Got* g, const Step* m) {
+    const size_t at = offsetof(Step, u) + (size_t)m->nUnits * sizeof(SnapUnit);
+    PortRaidWords w;
+    if (g->n >= at + sizeof(w)) {
+        memcpy(&w, g->p + at, sizeof(w));
+        portRaidWordsTake(&w);
+    }
+}
+#endif
+
 static int battleStep(void* work, int gate, int ours) {
     static Step m;
     BattleWork* wp = (BattleWork*)work;
@@ -7065,9 +7384,21 @@ static int battleStep(void* work, int gate, int ours) {
     actStop(); /* (an action over: the next starts from the step's numbers, B_EXEC) */
     if (B.iAmA) {
         size_t n;
+        int s;
+#ifdef TTYD_BACKEND_AURORA
+        PortRaidWords raid;
+        const int raidOn = portRaidWordsMake(&raid); /* (first: its ovation's Star Power and Life Shroom in the bag) */
+#endif
+        B.gamesUsed |= portMembersGamesWorn();
+        lateAtGate(); /* (their list, and the others', before this step) */
         if (gate == 3) {
             teamEval(); /* (a phase begins: the players' turn before it judged) */
             B.boundary = 1;
+        }
+        for (s = 1; s < SLOTS; s++) {
+            if (B.back & ~B.leftMask & (1u << s)) {
+                giveBack(s, B.step + 1);
+            }
         }
         memset(&m, 0, offsetof(Step, u));
         hdr(&m.h, B_STEP, gate, B.step, B.present);
@@ -7075,6 +7406,9 @@ static int battleStep(void* work, int gate, int ours) {
         m.rand = portRandState();
         sStepRand = m.rand;
         n = snapTake(&m);
+#ifdef TTYD_BACKEND_AURORA
+        n = raidOn ? raidTail(&m, n, &raid) : n;
+#endif
         sendAll(&m, n);
         B.snapBytes += (unsigned)n;
         B.step++;
@@ -7102,6 +7436,9 @@ static int battleStep(void* work, int gate, int ours) {
             ssLog("battle %u: step %u is player 1's gate %d, this game's %d", B.id, B.step, m.h.sub, gate);
         }
         B.present = m.h.k;
+#ifdef TTYD_BACKEND_AURORA
+        raidFromTail(g, &m); /* (before the snapshot: an ovation's gifts here too, no correction) */
+#endif
         portRandSetState(m.rand);
         sStepRand = m.rand;
         snapApply(&m);
@@ -7135,10 +7472,14 @@ static int battleStep(void* work, int gate, int ours) {
         }
         B.step++;
         memset(B.kCount, 0, sizeof(B.kCount));
+        g = gotFind(B_TAKE, 0, B.step, 0, 0);
+        if (g != NULL) {
+            takeNow((const Hdr*)g->p); /* (A's word in the middle of this step, come while this game was behind it) */
+        }
         bingoTest();
         portNetFaultsBattleStep(B.step); /* (tests: a drop at a battle's step) */
         ssLifecycleBattleStep(B.step);   /* (tests: the app to the background at a battle's step) */
-        if (B.mySlot > 0 && ((B.topStep > B.step + 1 && B.step % 2 == 0) || !(B.present & (1u << B.mySlot)))) {
+        if (B.mySlot > 0 && ((B.topStep > B.step + 1 && B.step % 2 == 0) || !mine(B.mySlot))) {
             /* (catching up after a drop: A hears how far this game has got, so it waits for it. And each step
                while A plays this player's units: a game back and caught up, a step or less behind A, never
                waits at a gate (A's step is always there already), so it never said so, and A played its units
@@ -7177,7 +7518,7 @@ static int execGate(BattleWork* wp) {
         execSend();
         return 0;
     }
-    if (c != 0 && c == B.mySlot && mine(place)) {
+    if (c != 0 && c == B.mySlot && mineAt(B_EXEC, 0, k, place)) {
         /* (this game's player's own unit: the action starts here now, the others take these numbers) */
         execSend();
         B.ownStarts++;
@@ -7256,7 +7597,7 @@ int portStateSyncBattleCommand(void* work) {
     }
     unit = BattleGetUnitPtr(wp, wp->activeUnitId);
     place = unitPlace(unit);
-    if (unit == NULL || mine(place)) {
+    if (unit == NULL || mineAt(B_CMD, 0, B.kCount[R_CMD], place)) {
         if (sMirror.open) {
             /* (another player's menu shown here, and this game plays the unit now: a takeover. Its own menu
                opens from the start) */
@@ -7270,7 +7611,7 @@ int portStateSyncBattleCommand(void* work) {
     if (!sMirror.open && portBtlcmdCloseMenus(wp)) {
         /* (this game's menu for the unit was open: player 1 took the turn over, its choice comes from there) */
         ssLog("battle %u: step %u: unit %d is player %d's to play now: this game's menu for it closed", B.id, B.step,
-              wp->activeUnitId, controller(place) + 1);
+              wp->activeUnitId, deciderOf(place) + 1);
     }
     /* (A took the place over in this step: A's choice, never the place's own coming late) */
     g = decisionOf(B_CMD, 0, B.kCount[R_CMD], place);
@@ -7664,6 +8005,57 @@ static int missWhy(unsigned long long now, unsigned long long since, unsigned lo
     return portBattleMiss(&in);
 }
 
+/* Bobbery's Bomb Squad is under way: three throws, each shown to its script as it is made (outputParams[0]), and the
+   script waits for the third. So its command can't be stopped partway, as every other one can: the throws left would
+   never come, and the battle stood still for good */
+s32 battleAcMain_Shot(BattleWork* work);
+static int acThrowing(const BattleWork* wp) {
+    return wp != NULL && wp->actionCommands.maincb == battleAcMain_Shot;
+}
+
+/* its throws left are made by the command itself, as for a player who presses nothing for 6 s: 1 while they go on */
+static struct {
+    uint32_t id, step, k;
+    int on;
+} sThrows;
+
+static int acThrowsOn(void) {
+    return sThrows.on && sThrows.id == B.id && sThrows.step == B.step && sThrows.k == B.kCount[R_AC];
+}
+
+/* each frame till the last: that wait, the first word of the command's work (ac_shot.c ShotWork.timer), run out. (Not
+   actionCommands.countdown, Merlee's: with it the command makes two throws in one frame, and the script, which takes one
+   a frame, waits for one more for good) */
+static void acThrowsFinish(BattleWork* wp) {
+    int32_t* timer = (int32_t*)wp->actionCommands.work;
+    if (!acThrowsOn()) {
+        sThrows.on = 1;
+        sThrows.id = B.id;
+        sThrows.step = B.step;
+        sThrows.k = B.kCount[R_AC];
+        ssLog("battle %u: step %u: the throws left are made here without a press (%d made)", B.id, B.step,
+              (int)wp->actionCommands.outputParams[3]);
+    }
+    if (acThrowing(wp) && wp->actionCommands.acState == 1000 && *timer > 1) {
+        *timer = 1;
+    }
+}
+
+/* tests: $TTYD_SYNC_MISS_THROWS=<n>: A takes another player's Bomb Squad as late once its own copy has made n throws
+   (0 to 2: 3 to 1 left) */
+static int missAtThrows(const BattleWork* wp) {
+    static int sAt = -2;
+    if (sAt == -2) {
+        const char* e = getenv("TTYD_SYNC_MISS_THROWS");
+        sAt = e != NULL ? atoi(e) : -1;
+    }
+    if (sAt < 0 || !B.iAmA || !acThrowing(wp) || acThrowsOn() || wp->actionCommands.outputParams[3] != sAt) {
+        return 0;
+    }
+    ssLog("battle %u: step %u: test: Bomb Squad late here after %d throws", B.id, B.step, sAt);
+    return 1;
+}
+
 static int resultLate(int kind, uint32_t k, int c) {
     static struct LateWait {
         uint32_t id, step, k;
@@ -7672,7 +8064,7 @@ static int resultLate(int kind, uint32_t k, int c) {
     const unsigned long long now = ssNetMs();
     const int i = beatIdx(kind);
     struct LateWait* w;
-    unsigned long long heard;
+    unsigned long long heard, since;
     int passed, why;
     if (!B.iAmA || i < 0 || c <= 0 || c >= SLOTS) {
         return 0;
@@ -7690,7 +8082,12 @@ static int resultLate(int kind, uint32_t k, int c) {
         w->passedAt = now;
     }
     heard = B.beatAt[c] > w->since ? B.beatAt[c] : w->since;
-    why = missWhy(now, w->since, w->passedAt, heard, netSlack(B.slotPlayer[c]), 0);
+    since = w->since;
+    if (kind == R_AC && acThrowing(_battleWorkPointer)) {
+        /* (a player may take their time over three throws: while their game talks, not late) */
+        since = heard < w->since + PORT_MISS_THROWS_MS ? heard : w->since + PORT_MISS_THROWS_MS;
+    }
+    why = missWhy(now, since, w->passedAt, heard, netSlack(B.slotPlayer[c]), 0);
     if (why == PORT_MISS_PASSED) {
         ssLog("battle %u: step %u: player %d's outcome %d #%u never came (%u ms after their game had passed it): a "
               "miss",
@@ -7757,6 +8154,17 @@ static uint32_t pendKey(void* e, int kind, int first) {
     sPend[freeAt].step = B.step + 1;
     sPend[freeAt].k = B.kCount[kind]++;
     return sPend[freeAt].k;
+}
+
+/* the index that call takes: the one it waits with, or the next */
+static uint32_t pendNext(void* e, int kind) {
+    int i;
+    for (i = 0; i < PEND_MAX; i++) {
+        if (sPend[i].e == e && sPend[i].kind == kind && sPend[i].step == B.step + 1) {
+            return sPend[i].k;
+        }
+    }
+    return B.kCount[kind];
 }
 
 static int pendTake(void* e, int kind, uint32_t* outK) {
@@ -7865,7 +8273,7 @@ int portStateSyncBattleAcResult(void* work, int running) {
         return 0;
     }
     place = unitPlace(wp->actionCommands.acUnit);
-    if (mine(place)) {
+    if (mineAt(B_RES, R_AC, B.kCount[R_AC], place)) {
         if (!running) {
             teamNote(wp->actionCommands.acUnit, place, wp->actionCommands.result);
             v[0] = wp->actionCommands.result;
@@ -7877,8 +8285,18 @@ int portStateSyncBattleAcResult(void* work, int running) {
         }
         return 0;
     }
-    r = takeRes(R_AC, B.kCount[R_AC], place, v, !running);
+    if (acThrowsOn() && running) {
+        acThrowsFinish(wp);
+        return 1; /* (the throws left, being made) */
+    }
+    /* (a miss settled before the throws left were made stays one) */
+    r = (acThrowsOn() && B.iAmA) || missAtThrows(wp) ? -2
+        : takeRes(R_AC, B.kCount[R_AC], place, v, !running);
     if (r == 0) {
+        return 1;
+    }
+    if (r == -2 && running && acThrowing(wp)) {
+        acThrowsFinish(wp);
         return 1;
     }
     if (r == -2) {
@@ -7889,6 +8307,7 @@ int portStateSyncBattleAcResult(void* work, int running) {
             wp->actionCommands.dispcb = NULL;
         }
         B.acHeldSince = 0;
+        sThrows.on = 0;
         wp->actionCommands.result = 0;
         wp->actionCommands.resultCount = 0;
         v[0] = 0;
@@ -7914,10 +8333,16 @@ int portStateSyncBattleAcResult(void* work, int running) {
             B.outcomesTaken--; /* (counted when taken) */
             return 1;
         }
+        if (acThrowing(wp)) {
+            B.outcomesTaken--;
+            acThrowsFinish(wp);
+            return 1;
+        }
         wp->actionCommands.maincb = NULL;
         wp->actionCommands.dispcb = NULL;
     }
     B.acHeldSince = 0;
+    sThrows.on = 0;
     B.kCount[R_AC]++;
     wp->actionCommands.result = v[0] & ~1;
     wp->actionCommands.resultCount = v[1];
@@ -7982,7 +8407,7 @@ int portStateSyncBattleGuard(void* event, void* unitp, void* weapon, int first) 
         return 0;
     }
     place = splitGuard(event, first, unitPlace(unit));
-    if (mine(place)) {
+    if (mineAt(B_RES, R_GUARD, pendNext(event, R_GUARD), place)) {
         guardHere(unit, weapon);
         v[0] = wp->actionCommands.defenseResult;
         if (pendTake(event, R_GUARD, &k)) {
@@ -8025,7 +8450,7 @@ int portStateSyncBattleStylish(void* event, int first, int* result, int* frame) 
         return 0;
     }
     place = unitPlace(BattleGetUnitPtr(wp, wp->stylishUnitId));
-    if (mine(place)) {
+    if (mineAt(B_RES, R_STYLE, pendNext(event, R_STYLE), place)) {
         v[0] = *result;
         v[1] = *frame;
         if (pendTake(event, R_STYLE, &k)) {
@@ -8486,7 +8911,7 @@ int portStateSyncBattleDuoLate(void* unitp, int half) {
 
 static void gotDecision(int from, const uint8_t* p, size_t n) {
     Hdr h;
-    int s;
+    int s, keep = 0;
     if (n < sizeof(Hdr) || B.state == ST_NONE || B.state == ST_INVITED_WAIT) {
         return;
     }
@@ -8545,27 +8970,29 @@ static void gotDecision(int from, const uint8_t* p, size_t n) {
         if (h.place == 0 && !B.iAmA) {
             const BattleWork* wp = _battleWorkPointer;
             const BattleUnit* u;
-            int s;
             if (B.state == ST_SHARED && !B.versus && B.mySlot > 0 && B.mySlot < SLOTS && !(h.k & (1u << B.mySlot)) &&
                 h.step == B.step && wp != NULL && (wp->flags & BATTLE_FLAG_COMMAND_INPUT) &&
                 (u = BattleGetUnitPtr(_battleWorkPointer, wp->activeUnitId)) != NULL && mine(unitPlace(u)) &&
                 ssPlayerStillMs() >= STILL_AWAY_MS) {
                 ssPlayerIdle(); /* (this game's own menu stood untouched until A took the turn: nobody is here) */
             }
-            /* (A's B_TAKEs come in order: the latest says, for its step, whether A plays each place) */
-            for (s = 1; s < SLOTS; s++) {
-                if (!(h.k & (1u << s))) {
-                    B.takeAt[s] = h.step + 1;
-                } else if (B.takeAt[s] == h.step + 1) {
-                    B.takeAt[s] = 0;
+            /* (it is of the step A stood in: this game's, or one it comes to later, kept till then (battleStep), the
+               latest of a step) */
+            if (h.step == B.step) {
+                takeNow(&h);
+                ssLog("battle %u: player 1 says who plays now: places %x", B.id, h.k);
+            } else if (h.step > B.step) {
+                const Got* g = gotFind(B_TAKE, 0, h.step, 0, 0);
+                if (g != NULL) {
+                    ((Hdr*)g->p)->k = h.k;
+                } else {
+                    keep = 1;
                 }
             }
-            if (B.topStep <= B.step + 1) { /* (behind: each step's own word comes with it) */
-                B.present = h.k;
-                ssLog("battle %u: player 1 says who plays now: places %x", B.id, h.k);
-            }
         }
-        return;
+        if (!keep) {
+            return;
+        }
     }
     if (h.kind == B_STEP && h.place != 0) {
         return; /* (an action's start, B_EXEC, comes from the game of the player whose unit acts) */
@@ -8781,6 +9208,9 @@ WIRE_SIZE(Hdr, 16);
 WIRE_SIZE(SnapUnit, 60);
 WIRE_SIZE(Step, 3932);
 WIRE_SIZE(SnapStage, 12);
+#ifdef TTYD_BACKEND_AURORA
+WIRE_SIZE(PortRaidWords, 32);
+#endif
 WIRE_SIZE(Exec, 20);
 WIRE_SIZE(Cmd, 3148);
 WIRE_SIZE(Res, 64);

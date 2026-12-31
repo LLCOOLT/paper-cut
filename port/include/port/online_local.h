@@ -8,7 +8,7 @@
 
 static const char* const kPortOnlineLocalKeys[] = {
     "framerate", "vsync", "fullscreen", "widescreen", "resolution", "fps", "overlay_", "no_pop_in", "tex_filter",
-    "msaa", "side_bars", "wide_hud", "volume", "mute", "music_", "sfx_", "ambience_", "background_input",
+    "msaa", "side_bars", "side_bar_", "wide_hud", "volume", "mute", "music_", "sfx_", "ambience_", "background_input",
     "cloud_sync", "rumble", "phone_rumble", "touch_", "auto_run", "stick_fixed", "tap_a", "orientation",
     "safe_area", "ff_", "launcher_skip", "dump_textures", "key2_", "menu_language", "speedrun_timer", "timer_",
     "split_category", "livesplit", "memory_watch", "achievements", "button_prompts", "aspect_", "hud_scale",
@@ -25,6 +25,8 @@ static const char* const kPortOnlineLocalKeys[] = {
        updates and save library, the what's-new page, the bingo tracker over the picture */
     "bind_", "pad2_", "mouse_camera", "dualsense", "hud_theme", "update_auto", "save_library", "whats_new",
     "bingo_tracker", "ghost_see_through",
+    /* this device's graphics card stopped (port/gpu_lost.h): its own notes, never a rule */
+    "gpu_lost",
     /* the first-time tips, the launcher's what's-new card and Paper Mario 64 card (shown once, each device's own) */
     "tip_", "launcher_news", "launcher_pm64",
     /* the fun toggles that only change the drawing or the sound (moon gravity changes play: the host's) */
@@ -56,6 +58,10 @@ static const char* const kPortOnlineLocalKeys[] = {
     "online_lan",
     /* 0.7.1's online parts' switches (port/online_switch.h): each game says for itself what it takes */
     "onl_",
+    /* 1.0: this device's number in the race rooms (race_room_pc.c), never told as it is */
+    "race_runner",
+    /* 1.0: the last room's Bingo card this device had (together_aurora.c): one put away isn't given again */
+    "bingo_room_card",
     /* 0.6.0: the Switch remake's soundtrack, from this player's own files (port/remake_music.h) */
     "remake_music",
     /* 0.6.0: the remake's sound effects, from this player's own files (port/remake_sfx.h) */
@@ -94,7 +100,7 @@ static const char* const kPortOnlineLocalKeys[] = {
        Rules list said the room plays on the host's Day and night): Peach's hairstyle, Gold, Play as from Super Paper
        Mario's sprites (and its first-time word), day and night with its clock, the names and tags over who speaks,
        the Tattle log's counts, where an item is sold, the place banners, the textures of a linked pack */
-    "peach_ponytail", "gold_look", "spm_playas", "daynight", "who_speaks", "tattle_counts", "shop_ledger",
+    "peach_ponytail", "gold_look", "shadow_look", "spm_playas", "daynight", "who_speaks", "tattle_counts", "shop_ledger",
     "area_banner", "linked_tex",
     /* 0.7.1's controls: the partner wheel on L, the jump button held for the Spring Jump */
     "wheel_on_l", "hold_spring",

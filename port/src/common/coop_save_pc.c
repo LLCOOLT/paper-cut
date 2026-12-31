@@ -13,7 +13,7 @@
 #include "port/cardsave_pc.h"
 #include "port/file_in_play.h"
 #include "port/friends.h"
-#include "port/platform.h" /* portLockstepClock */
+#include "port/platform.h" /* portCalendarClock */
 #include "port/play_mark.h"
 #include "port/save_files.h"
 #include "port/settings.h"
@@ -542,7 +542,7 @@ int portCoopOwnKeep(int slot, int unsaved, const char* entrance) {
     sOwn.slot = slot;
     sOwn.unsaved = unsaved;
     sOwn.cardTime = cardTime(slot);
-    sOwn.at = (OSTime)portLockstepClock();
+    sOwn.at = (OSTime)portCalendarClock();
     snprintf(sOwn.name, sizeof(sOwn.name), "%s", portFilePlayName());
     sOwn.entrance[0] = '\0';
     if (entrance != NULL) {

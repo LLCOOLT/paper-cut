@@ -17,9 +17,12 @@
  *   TRACK  the randomizer's chapter stories: each chapter the further of the two (open_world_pc.c)
  *   AWAY   the partners a scene sent away: both players', but for those who are in the party
  *   OWN    each player's own, never crosses      FILE   what makes the file the kind it is: never crosses
+ *   MARK   what this file alone was given or looked at for, once: never crosses, and isn't sent at all. (A FILE value is
+ *          in the whole progress, for the other game to see what file it is; a game from before the value had its row
+ *          took it for its own file, which then counted as given that too)
  *   FREE   nothing is kept there
  * Live, a change goes to the others as it was made (words and flags as they now are, items and counts as +1 or -1),
- * but for OWN, FILE and FREE; COUNT is worked out again by each game, TRACK only ever goes up.
+ * but for OWN, FILE, MARK and FREE; COUNT is worked out again by each game, TRACK only ever goes up.
  *
  * X(first, last, chapter, rule, what): inclusive, sorted. chapter: whose story decides a STORY group (0: the game's
  * own). Neighbouring rows of one chapter with STORY are one group. */
@@ -28,7 +31,7 @@
 
 enum {
     SHARE_HIGH, SHARE_NUM, SHARE_NUMB, SHARE_BITS, SHARE_UNION, SHARE_STORY, SHARE_SET, SHARE_CLOCK, SHARE_COUNT,
-    SHARE_TRACK, SHARE_AWAY, SHARE_OWN, SHARE_FILE, SHARE_FREE
+    SHARE_TRACK, SHARE_AWAY, SHARE_OWN, SHARE_FILE, SHARE_MARK, SHARE_FREE
 };
 
 /* a port feature's words by their name in save_words.h */
@@ -53,9 +56,13 @@ enum {
     X(108, 115, 0, CLOCK, "when the contact lens was ordered")                                                         \
     X(116, 117, 0, HIGH, "Lumpy's investments, the parlor's secrets told")                                             \
     X(118, 125, 0, HIGH, "the badge shop's bargains")                                                                  \
-    X(126, 300, 0, FREE, "")                                                                                           \
+    X(126, 149, 0, FREE, "")                                                                                           \
+    X(SHARE_GSW_OF(AP_GIVEN), 0, MARK, "Archipelago: the slot's own items the game gave")                              \
+    X(289, 300, 0, FREE, "")                                                                                           \
     X(301, 301, 0, HIGH, "the can in hei_13, this visit")                                                              \
-    X(302, 500, 0, FREE, "")                                                                                           \
+    X(302, 309, 0, FREE, "")                                                                                           \
+    X(SHARE_GSW_OF(AP_COPIED), 0, MARK, "Archipelago: the slot's own items the server gave first")                     \
+    X(449, 500, 0, FREE, "")                                                                                           \
     X(501, 507, 3, STORY, "the Glitz Pit's match: opponent, rule, rank before it")                                     \
     X(508, 515, 0, CLOCK, "when Mario got Yoshi's egg")                                                                \
     X(516, 518, 0, FREE, "")                                                                                           \
@@ -97,7 +104,7 @@ enum {
     X(SHARE_GSW_OF(LUIGI_CHALLENGE), 0, FILE, "Luigi's challenge")                                                     \
     X(1695, 1695, 0, FREE, "")                                                                                         \
     X(SHARE_GSW_OF(AP_DIRTY), 0, FILE, "Archipelago")                                                                  \
-    X(1697, 1699, 0, FREE, "")                                                                                         \
+    X(SHARE_GSW_OF(FILE_PAY), 0, MARK, "what the file was paid by its device's records: their marks")                  \
     X(SHARE_GSW_OF(AP_LOCATIONS), 0, FILE, "Archipelago: places checked")                                              \
     X(1790, 1791, 0, FREE, "")                                                                                         \
     X(SHARE_GSW_OF(AP_RECEIVED), 0, FILE, "Archipelago: items received")                                               \
@@ -214,10 +221,13 @@ enum {
     X(SHARE_GSWF_OF(CLUE_NOTEBOOK), 0, UNION, "clues read")                                                            \
     X(SHARE_GSWF_OF(AP_SLOT), 0, FILE, "Archipelago: the slot this file plays")                                        \
     X(SHARE_GSWF_OF(AP_LOCATIONS), 0, FILE, "Archipelago: places checked")                                             \
+    X(SHARE_GSWF_OF(RANDO_DAZZLE), 0, FILE, "randomizer: Dazzle's rewards taken (with 1726)")                             \
+    X(SHARE_GSWF_OF(AP_PLACES), 0, MARK, "Archipelago: places on a shared counter, found")                             \
     X(SHARE_GSWF_OF(GLITZ_RULES), 3, STORY, "Remake rules: the Glitz Pit's last ten conditions")                       \
     X(6540, 6577, 0, FILE, "shared storage: this save's box and revision, that computer's")                            \
     X(6578, 6578, 6, STORY, "open world: the train's first ride passed by, its places still to come")                  \
     X(6579, 6585, 0, UNION, "open world: a place of that ride given later; its item goes along as any")                \
+    X(SHARE_GSWF_OF(RAID_WEEK), 0, MARK, "the raid's week whose Star Piece the file was given")                        \
     X(SHARE_GSWF_OF(AP_EVER), 0, FILE, "Archipelago: items ever received")                                             \
     X(SHARE_GSWF_OF(PCAP), 0, UNION, "a seed's PM64 partners: found")                                                  \
     X(SHARE_GSWF_OF(B2_ADVENTURE), 0, UNION, "wanted posters, Prince Mush")                                            \
@@ -226,7 +236,7 @@ enum {
     X(SHARE_GSWF_OF(MEMBER_RANK), 0, UNION, "members' ranks")                                                          \
     X(SHARE_GSWF_OF(SUPER_BLOCKS), 0, UNION, "Super Blocks used")                                                      \
     X(SHARE_GSWF_OF(ULTRA_STONE), 0, UNION, "the Ultra Stone found")                                                   \
-    X(SHARE_GSWF_OF(RANK_MEND), 0, FILE, "ranks lost given back, once a file")                                              \
+    X(SHARE_GSWF_OF(RANK_MEND), 0, MARK, "ranks lost given back, once a file")                                         \
     X(7178, 7178, 0, UNION, "remake maps: the pipe room's pipe to Rogueport open")                                     \
     X(7179, 7179, 0, FILE, "remake maps: a file from before that pipe's switch looked at, once a file")                \
     X(SHARE_GSWF_OF(PALACE_HALL), 0, UNION, "remake maps: the Palace's last hall reached, its pipe's scene seen")      \
@@ -256,6 +266,7 @@ enum {
     X(SHARE_GSWF_OF(PIXL_GATES), 0, UNION, "the Pixls' gates")                                                         \
     X(SHARE_GSWF_OF(WHO_NAMES), 0, UNION, "names heard")                                                               \
     X(SHARE_GSWF_OF(POSTGAME), 0, UNION, "postgame extras")                                                            \
+    X(SHARE_GSWF_OF(PLAYBILL_GIFTS), 0, MARK, "the Playbill's gifts claimed")                                          \
     X(SHARE_GSWF_OF(PLAYER_TROUBLE), 1, SET, "a player's Trouble: its item picked up (with its bytes)")                \
     X(SHARE_GSWF_OF(LEGEND), 0, UNION, "Legend ranks")                                                                 \
     X(SHARE_GSWF_OF(EXPRESS_MYSTERY), 0, UNION, "the train's mysteries solved")                                        \

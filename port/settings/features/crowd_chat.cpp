@@ -1172,10 +1172,11 @@ std::string urlEncode(const std::string& s) {
   return out;
 }
 
-// Failed connects in a row (every YouTube chat's: the key's quota is one), and the last one's why
+// Failed connects in a row (of the key and stream they were with: another key, or an address put right, waits for none
+// of them), and the last one's why
 std::atomic<int> sYoutubeFailures{0};
 std::mutex sYoutubeWhyLock;
-std::string sYoutubeWhy;
+std::string sYoutubeWhy, sYoutubeWhere;
 
 class YoutubeChat : public ChatSource {
 public:
@@ -1184,6 +1185,11 @@ public:
     const size_t nl = where.find('\n');
     mKey = cleanYoutubeKey(where.substr(0, nl));
     mTyped = nl == std::string::npos ? std::string() : where.substr(nl + 1);
+    std::lock_guard lock(sYoutubeWhyLock);
+    if (sYoutubeWhere != where) {
+      sYoutubeWhere = where;
+      sYoutubeFailures = 0;
+    }
   }
 
   bool connect(std::string& error) override {

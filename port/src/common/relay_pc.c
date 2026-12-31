@@ -198,7 +198,7 @@ void portRelayFrame(void) {
         R.last = 0;
         return;
     }
-    if (!portRelayOn() || gp == NULL || (seq != SEQ_GAME && seq != SEQ_BATTLE) || portReplayActive()) {
+    if (!portRelayOn() || gp == NULL || (seq != SEQ_GAME && seq != SEQ_BATTLE) || portReplayActive() || portReplayApart()) {
         R.last = 0;
         return;
     }

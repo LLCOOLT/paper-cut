@@ -1019,7 +1019,7 @@ static int handTalkSeat(void) {
    as autosave's) while it's still the player's own, and that is what they go back to (coop_save_pc.c, warp_pc.c) */
 static void ownKeepTry(int last) {
     const int slot = coopOwnFile();
-    const int inside = (psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) != 0; /* (a house shown on walking in) */
+    const int inside = portTripIndoors(); /* (a house shown on walking in, a cabin of the Excess Express) */
     int unsaved = 1;
     if (sHostWorld || slot < 0 || gp == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle || modeHold() ||
         portSpecialLending() || portPracticeTainted() || portReplayActive() ||

@@ -6,6 +6,7 @@
 #include "port/labs.h"
 #include "port/bg_write.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/friends.h"
 #include "port/hub.h"
 #include "port/letters.h"
@@ -214,7 +215,7 @@ typedef struct Friend {
 } Friend;
 
 static Friend sFriends[PORT_FRIENDS_MAX];
-static int sFriendCount = -1;
+static int sFriendCount;
 static int sDirty;
 
 static void friendsPath(char* out, size_t size) {
@@ -256,18 +257,22 @@ static int codeOk(const char* code) {
     return 1;
 }
 
+static int sFriendsRead;
+
+/* (it couldn't be read before: who was met meanwhile stays first in the list, the file's others after them) */
 static void friendsLoad(void) {
     char path[1024], line[256];
+    int met, i;
     FILE* f;
-    if (sFriendCount >= 0) {
+    if (sFriendsRead) {
         return;
     }
-    sFriendCount = 0;
     friendsPath(path, sizeof(path));
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &sFriendsRead);
     if (f == NULL) {
         return;
     }
+    met = sFriendCount;
     while (sFriendCount < PORT_FRIENDS_MAX && fgets(line, sizeof(line), f) != NULL) {
         Friend* F = &sFriends[sFriendCount];
         char code[16], name[160], mail[16] = "";
@@ -282,11 +287,14 @@ static void friendsLoad(void) {
         F->hosted = hosted != 0;
         F->at = at;
         cleanName(name, F->name, sizeof(F->name), 1);
-        if (F->name[0] != '\0') {
+        for (i = 0; i < met && (strcmp(sFriends[i].code, F->code) != 0 || strcmp(sFriends[i].name, F->name) != 0); i++) {
+        }
+        if (F->name[0] != '\0' && i == met) {
             sFriendCount++;
         }
     }
     fclose(f);
+    sDirty |= met > 0;
 }
 
 static void friendsSave(void) {

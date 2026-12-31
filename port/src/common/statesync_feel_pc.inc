@@ -287,7 +287,8 @@ static void feelVanished(PortNetFeel* f) {
         const Other* o = &G.pl[p];
         const int here = p != ssNetMe() && FL.upAt[p] != 0 && FL.now - FL.upAt[p] < 10000 && o->info.valid &&
                          !o->info.watch && !o->info.coop && o->info.seq == SEQ_GAME && !o->info.inBattle &&
-                         !strcmp(o->info.map, gp->currentMapName) && o->info.modeFloor == myModeFloor() && !gp->inBattle;
+                         !strcmp(o->info.map, gp->currentMapName) && floorSame(o->info.modeFloor, myModeFloor()) &&
+                         !gp->inBattle;
         if (o->ghostShown) {
             FL.vanished[p] = 0;
         } else if (!here) {

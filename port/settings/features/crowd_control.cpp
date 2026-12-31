@@ -125,6 +125,10 @@ struct Notice {
   int command;
   // "viewer: what happened", in the menu language (made when shown: the language can change meanwhile)
   std::string text() const { return viewer + ": " + portTr(kSays[command]); }
+  // ... for the picture, in the game's letters (what the JP release says has a form of its own for its font)
+  std::string picture() const {
+    return std::string(portUiGameTextMade(viewer.c_str())) + ": " + portUiGameText(kSays[command]);
+  }
 };
 constexpr size_t kViewerShown = 24; // a viewer's name over the picture, at most (a chat name can be long)
 unsigned sTaken, sHeldCooldown, sHeldViewer; // (under sLock) commands taken, and held back by each wait
@@ -516,7 +520,7 @@ void frame(void*) {
     float widest = 0.0f;
     for (const Notice& n : sNotices) {
       if (std::chrono::duration<float>(now - n.at).count() <= 6.0f) {
-        widest = std::max(widest, std::min(portUiMeasure(portUiGameFormat("%s", n.text().c_str()), 0.65f), 360.0f) + 24.0f);
+        widest = std::max(widest, std::min(portUiMeasure(n.picture().c_str(), 0.65f), 360.0f) + 24.0f);
       }
     }
     if (shown > 0 && portBattleSwapRect(swap) && swap[0] < -portUiSafeHalfWidth() + 14.0f + widest) {
@@ -533,11 +537,11 @@ void frame(void*) {
     }
     char id[48];
     std::snprintf(id, sizeof(id), "crowd-%lld", static_cast<long long>(n.at.time_since_epoch().count()));
-    const char* text = portUiGameFormat("%s", n.text().c_str()); // (the box fits the text as the game draws it)
-    const float w = std::min(portUiMeasure(text, 0.65f), 360.0f) + 24.0f;
+    const std::string text = n.picture(); // (the box fits the text as the game draws it)
+    const float w = std::min(portUiMeasure(text.c_str(), 0.65f), 360.0f) + 24.0f;
     const float x = -portUiSafeHalfWidth() + 14.0f;
     portUiPostWindow(id, x, top, w, 26.0f, PORT_UI_WHITE);
-    portUiPostText(id, x + 12.0f, top - 4.0f, 0.65f, PORT_UI_INK, PORT_UI_SQUEEZE, 360.0f, text);
+    portUiPostText(id, x + 12.0f, top - 4.0f, 0.65f, PORT_UI_INK, PORT_UI_SQUEEZE, 360.0f, text.c_str());
     top -= 30.0f;
   }
 }

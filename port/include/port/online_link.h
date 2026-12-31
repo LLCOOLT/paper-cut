@@ -39,6 +39,7 @@ size_t portWsRead(void* out, size_t cap);
 /* the relay's next text message ("you <address>", "peer", "gone"), 0 when none */
 int portWsText(char* out, size_t cap);
 void portWsClose(void); /* a leave: closed 1000 */
+void portWsLeave(int lastWords); /* the same; lastWords 0: no more of what is queued for the other games (portWsCloseAway) */
 /* closed as "going away" (1001; the browser build, which can't send 1001, 4003): a link let go of to connect
    again with its ticket, the app gone to the background. The relay's health counts it "away", never a leave.
    lastWords: what is queued for the other games still goes (as with a leave), else no more of it */

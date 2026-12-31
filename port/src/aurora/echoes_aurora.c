@@ -25,6 +25,7 @@
 #include "system.h"
 #include <dolphin/pad.h>
 #include "driver/animdrv.h"
+#include "port/pose_mine.h"
 #include "driver/camdrv.h"
 #include "driver/dispdrv.h"
 #include "driver/seqdrv.h"
@@ -157,15 +158,7 @@ static int sPicked;     /* this visit's echoes picked */
 static unsigned sTurn;  /* which of a room's echoes go first: turns about each visit (no random number) */
 
 static int ours(int i) {
-    AnimationPose* p;
-    unsigned magic;
-    if (sShow[i].pose1 == 0) {
-        return 0;
-    }
-    p = animPoseGetAnimPosePtr(sShow[i].pose1 - 1);
-    memcpy(&magic, p->pad_16C, sizeof(magic));
-    return (p->flags & ANIM_POSE_FLAG_USED) && magic == ECHO_MAGIC + (unsigned)i &&
-           !strcmp(animPoseGetAnimBaseDataPtr(sShow[i].pose1 - 1)->fileName, sShow[i].model);
+    return portPoseMine(sShow[i].pose1 - 1, ECHO_MAGIC + (unsigned)i, sShow[i].model);
 }
 
 static void letGo(int i) {
@@ -216,12 +209,9 @@ static int load(int i, const char* model) {
     if (id < 0) {
         return 0;
     }
-    {
-        const unsigned magic = ECHO_MAGIC + (unsigned)i;
-        memcpy(animPoseGetAnimPosePtr(id)->pad_16C, &magic, sizeof(magic));
-    }
     s->pose1 = id + 1;
     snprintf(s->model, sizeof(s->model), "%s", model);
+    portPoseTake(id, ECHO_MAGIC + (unsigned)i, s->model);
     s->anim[0] = '\0';
     return 1;
 }

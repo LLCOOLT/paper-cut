@@ -58,6 +58,7 @@ static int spectateSpot(char map[16], float pos[3]) {
 }
 
 static void spectateGo(int how, const char* map, const float pos[3], MarioWork* mario) {
+    const int hosts = coopTogether() && seatOf(portSpectateFollowed()) >= 1; /* (their place is the host's world) */
     if (how == SPOT_HOLD) {
         screenNote("watch");
         return;
@@ -70,8 +71,14 @@ static void spectateGo(int how, const char* map, const float pos[3], MarioWork* 
             G.watchWarpAt = G.frame;
             ssLog("watch: player %d (followed) went to %s: after them%s", portSpectateFollowed(), map,
                   again ? " (again: this game is elsewhere)" : "");
+            if (hosts) {
+                pitFloorTake(&G.pl[1]);
+            }
             seqSetSeq(SEQ_MAP_CHANGE, G.watchWarp, NULL);
         }
+        return;
+    }
+    if (hosts && watchPitFloor(&G.pl[1])) {
         return;
     }
     if (how != SPOT_FOLLOW) {

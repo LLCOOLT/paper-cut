@@ -32,6 +32,7 @@
  * Nothing here is sent to the other games, and nothing here changes play: what's drawn keeps the game's
  * random numbers as they were (second_player_pc.c's notices). */
 #include "port/ui_kit.h"
+#include "port/field_windows.h"
 #include "port/online_status.h"
 #include "port/online_direct.h"
 #include "port/online_ice.h"
@@ -855,6 +856,10 @@ static const char* rowLabel(int r) {
     }
 }
 
+int portOnlineJoinHolds(void) { /* (port/field_windows.h) */
+    return J.keysOff;
+}
+
 static void windowClose(void) {
     if (J.shown) {
         ssLog("join: the window closes");
@@ -1227,6 +1232,7 @@ static void windowFrame(void) {
 /* the corner: right, under the status bar's row, inside the 4:3 picture (a wider screen's HUD stays there) */
 #define ICON_X 268.0f
 #define ICON_Y 178.0f
+float portHudStatusBarBottom(void); /* statuswindow.c */
 
 static void iconDisp(CameraId camId, void* param) {
     const u32 seed = portRandState();
@@ -1249,11 +1255,15 @@ static void iconDisp(CameraId camId, void* param) {
         const char* text = portTrGame("Reconnecting...");
         const float ts = portUiGameScale(0.6f, 0.9f); /* (Paper Cut's text size: port/include/port/text_scale.h) */
         const float w = (float)FontGetMessageWidth(text) * ts;
+        /* (under the bars' plate, and under the HUD's lowest row while it is out: left of the bars half of it stood
+           under the coins' box) */
+        const float under = 240.0f - portHudStatusBarBottom() - 4.0f;
+        const float y = under < ICON_Y - 26.0f ? under : ICON_Y - 26.0f;
         FontDrawStart_alpha(0xFF);
         FontDrawEdge();
         FontDrawColor((GXColor){0xFF, 0xFF, 0xFF, 0xFF});
         FontDrawScale(ts);
-        FontDrawString(ICON_X - 10.0f - w, ICON_Y - 2.0f, text);
+        FontDrawString(ICON_X + 30.0f - w, y, text);
     }
     portRandSetState(seed);
 }

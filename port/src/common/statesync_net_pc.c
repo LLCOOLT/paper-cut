@@ -241,6 +241,12 @@ typedef struct Hello {
 #define HELLO_LINK_SPM 2u   /* a Super Paper Mario disc linked (portSpmLinked) */
 #define HELLO_LINK_LUIGI 4u /* Luigi's friends' models fit this release (portLuigiFriendsFit) */
 #define HELLO_LINK_RULES 8u /* 0.7.1's Remake rules (a 0.7.0 game leaves it out: ssNetAllRules071) */
+/* the mods list was too long for Hello.mods, whose end is missing there: the extras' tokens that go last in it, and over
+   them (<< 8) a sum of all of the player's own mods. Said only then; 0.7.1 leaves these bits alone */
+#define HELLO_MODS_CUT 16u
+#define HELLO_MODS_PM64 32u
+#define HELLO_MODS_PIXLS 64u
+#define HELLO_MODS_LUIGI 128u
 
 /* the shortest hello taken (one from before the mods: its build tells it apart) */
 #define HELLO_MIN offsetof(Hello, mods)
@@ -334,6 +340,7 @@ typedef struct Peer {
     /* the next kept message to send for the first time, or again after a resume (a few each pump) */
     uint32_t resendNext;
     HeldRel *lines, *linesLast; /* a direct try's lines with this computer's addresses, not numbered yet (linesGo) */
+    int lineOut;                /* one was given to the relay's connection, and may wait there still (lineTakenBack) */
     /* a room's batch to this player: when it must go (each relay message is part of the relay's day). paceF:
        the frames a batch of places, lists and acknowledgements waits at most since this player's last one
        (ssNetPace; 0 every 3 frames, as everything); a reliable message or an answer goes at the next 3 */
@@ -948,6 +955,19 @@ static void pipeCloseAway(int lastWords) {
     }
 }
 
+/* A line with this computer's address given to the relay's connection leaves when the network takes it, which on a line
+   that stands still is any time later: 1 when a yes to the direct connection was taken back with one there yet. It can't
+   be taken out by itself (sealed, counted in order): what waits goes with the connection */
+static int lineTakenBack(void) {
+    int i, back = 0;
+    const int waits = S.room && S.wsOpen && pipe_()->backlog() > 0;
+    for (i = 0; i < MAX_PEERS; i++) {
+        S.peer[i].lineOut = S.peer[i].lineOut && waits;
+        back |= S.peer[i].lineOut && portIceTakenBack(i);
+    }
+    return back;
+}
+
 /* (0.7.0) a play count for the relay's health page: "note <WORD>" (port/relay's PLAY_NOTE: shared battles begun and
    how they ended, the hellos' refusals, which the relay never sees through the sealed link). A room's game on the
    relay only; counts only, nothing about the players; a relay from before 0.7.0 ignores the words */
@@ -992,7 +1012,8 @@ static int headlessBuild(const char* build) {
 
 /* Online, the hello's mods list says whether this game has any Pixl with custom moves or gates on
    (pixlPlayChanged): every player needs the same, or the session is refused. What it said holds while
-   linked to another game (a host alone in its room follows the switches), matching portPm64OnlineToken. */
+   linked to another game. A host alone in its room follows the switches, also while it keeps a dropped player's
+   place (portPm64OnlineToken holds then too): one known in the session comes back in all the same (pixlsNoMatter) */
 static const char* pixlsOnlineToken(void) {
     static int sSaid = -1;
     if (sSaid < 0 || !portStateSyncLinked()) {
@@ -1004,7 +1025,9 @@ static const char* pixlsOnlineToken(void) {
 /* Online, the hello's mods list says whether this game has Luigi's partners on (port/superluigi.h: members 29..34,
    their models from the disc, the same on every release): every player needs the same, or the session is refused
    (their join, their wheel set and battle rows, the models a ghost or a companion is drawn in). What it said holds
-   while linked to another game, as portPm64OnlineToken's */
+   while linked to another game, no longer: the game itself goes by the switch at once (portLuigiPartnersSetting), so a
+   dropped player who comes back to a host alone takes the switch the host has by now (joinAdopt), and none is kept out
+   for it (inSession) */
 static const char* luigiOnlineToken(void) {
     static int sSaid = -1;
     if (sSaid < 0 || !portStateSyncLinked()) {
@@ -1015,20 +1038,34 @@ static const char* luigiOnlineToken(void) {
 
 /* the mods every player needs the same of ("" none; the headless build has none); $TTYD_SYNC_MODS
    another list (tests) */
+static const char* modsOwn(void) {
+    const char* env = getenv("TTYD_SYNC_MODS");
+#ifdef PORT_MODS
+    return env != NULL ? env : portModsOnlineList();
+#else
+    return env != NULL ? env : "";
+#endif
+}
+
+/* all of them as one number, for a list too long to say (HELLO_MODS_CUT) */
+static uint32_t modsSum(void) {
+    const char* p;
+    uint32_t h = 2166136261u;
+    for (p = modsOwn(); *p; p++) {
+        h = (h ^ (uint8_t)*p) * 16777619u;
+    }
+    return (h ^ h >> 24) & 0xFFFFFFu;
+}
+
+/* the list the hello says: those mods, then the extras' tokens. sModsCut: the end of it had no room */
+static int sModsCut;
 static const char* modsName(void) {
     static char sList[256];
-    const char* env = getenv("TTYD_SYNC_MODS");
-    const char* mods = "";
+    const char* mods = modsOwn();
     const char* pm64 = portPm64OnlineToken(); /* the Paper Mario 64 partners: every player or none */
     const char* pixls = pixlsOnlineToken();   /* Pixls with custom moves or gates: every player or none */
     const char* luigi = luigiOnlineToken();   /* Luigi's partners: every player or none (last: stripped first) */
     size_t n = 0;
-#ifdef PORT_MODS
-    mods = portModsOnlineList();
-#endif
-    if (env != NULL) {
-        mods = env;
-    }
     sList[0] = '\0';
     if (*mods) {
         n += (size_t)snprintf(sList + n, sizeof(sList) - n, "%s", mods);
@@ -1040,8 +1077,9 @@ static const char* modsName(void) {
         n += (size_t)snprintf(sList + n, sizeof(sList) - n, "%s%s", n > 0 ? "," : "", pixls);
     }
     if (*luigi && n < sizeof(sList)) {
-        snprintf(sList + n, sizeof(sList) - n, "%s%s", n > 0 ? "," : "", luigi);
+        n += (size_t)snprintf(sList + n, sizeof(sList) - n, "%s%s", n > 0 ? "," : "", luigi);
     }
+    sModsCut = n >= sizeof(sList);
     return sList;
 }
 
@@ -1214,6 +1252,20 @@ int ssNetAllRules071(void) {
 int ssNetPlaceHeld(int player) {
     const Peer* P = S.on && S.room && S.host && S.wsOpen ? peerOf(player) : NULL;
     return P != NULL && P->inPlace;
+}
+
+int ssNetWordHeld(void) {
+    uint32_t abil;
+    int p;
+    if (portStateSyncLinked()) {
+        return 1;
+    }
+    for (p = 2; S.on && S.host && p <= SS_PLAYERS; p++) {
+        if (ssNetAbilKept(p, &abil)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 int ssNetMe(void) {
@@ -1868,6 +1920,7 @@ static void pipeDropWith(int lastWords) {
         linkLost(&S.peer[i], "the relay's connection closed");
         S.peer[i].inPlace = 0; /* (the relay says who's there again when this game's back) */
         S.peer[i].hereAt = 0;
+        S.peer[i].lineOut = 0;
     }
     S.prxLen = 0;
     portNetFaultsReset();
@@ -1875,6 +1928,14 @@ static void pipeDropWith(int lastWords) {
 
 static void pipeDrop(void) {
     pipeDropWith(0);
+}
+
+/* (each pump, and before the last words of an app going to the background) */
+static void lineStays(void) {
+    if (lineTakenBack()) {
+        ssLog("net: an address waited to go to the relay, its yes taken back: that connection given up, another made");
+        pipeDrop();
+    }
 }
 
 static void dropConnWith(Peer* P, const char* why, int lastWords) {
@@ -2181,11 +2242,19 @@ static void put(Peer* P, int type, const void* p, size_t n, int faults) {
  * (Hello.links), user mods (loaded at start, never turned on or off while the game runs). */
 static const char* const kMatchKeys[] = {"luigi_partners", "pm64_partners", "pixls", "spm_pixl_partner",
                                          "spm_pixl_on_1", "spm_pixl_on_2", "spm_pixl_on_3", "spm_pixl_on_4",
-                                         "spm_pixl_on_5", "spm_pixl_on_6", "spm_pixl_on_7"};
+                                         "spm_pixl_on_5", "spm_pixl_on_6", "spm_pixl_on_7", "pixl_moves"};
 
 static uint32_t helloLinks(void) {
     return (portPm64Linked() != PM64_NONE ? HELLO_LINK_PM64 : 0u) | (portSpmLinked() ? HELLO_LINK_SPM : 0u) |
            (portLuigiFriendsFit() ? HELLO_LINK_LUIGI : 0u) | HELLO_LINK_RULES;
+}
+
+/* ... and of a mods list too long for it (called with it made: fillHello) */
+static uint32_t helloModsCut(void) {
+    return !sModsCut ? 0u
+                     : HELLO_MODS_CUT | (portPm64OnlineToken()[0] != '\0' ? HELLO_MODS_PM64 : 0u) |
+                           (pixlsOnlineToken()[0] != '\0' ? HELLO_MODS_PIXLS : 0u) |
+                           (luigiOnlineToken()[0] != '\0' ? HELLO_MODS_LUIGI : 0u) | modsSum() << 8;
 }
 
 /* the host's must-match settings, "key=value,..." (a key with no value here left out) */
@@ -2194,6 +2263,7 @@ static void matchText(char* out, size_t cap) {
     out[0] = '\0';
     portGameplusDeclare(); /* (luigi_partners: declared on first use) */
     portSpmPixlDeclare();  /* (spm_pixl_partner, spm_pixl_on_<n>) */
+    (void)pixlOwnMoves();  /* (pixl_moves) */
     for (i = 0; i < sizeof(kMatchKeys) / sizeof(kMatchKeys[0]); i++) {
         int v;
         if (portSettingsExtraRaw(kMatchKeys[i], &v) && n + 40 < cap) {
@@ -2268,22 +2338,48 @@ void ssNetHostSettingsNotice(void) {
     }
 }
 
+/* that hello's mods and this game's: each list without the extras' tokens, and which of those it has on (pm64, pixls,
+   luigi). 1 when the players' own mods are the same */
+typedef struct ModsSaid {
+    char own[sizeof(((Hello*)0)->mods) + 1];
+    int pm64, pixls, luigi;
+} ModsSaid;
+static int modsCompare(const Hello* h, ModsSaid* theirs, ModsSaid* ours) {
+    char list[sizeof(h->mods) + 1];
+    snprintf(list, sizeof(list), "%.*s", (int)sizeof(h->mods), h->mods);
+    modsWithoutExtras3(list, theirs->own, sizeof(theirs->own), &theirs->pm64, &theirs->pixls, &theirs->luigi);
+    modsWithoutExtras3(modsName(), ours->own, sizeof(ours->own), &ours->pm64, &ours->pixls, &ours->luigi);
+    if (!(h->links & HELLO_MODS_CUT) && (!sModsCut || strlen(list) >= sizeof(h->mods) - 1)) {
+        return !strcmp(theirs->own, ours->own); /* (0.7.1's cut list says nothing of it: as far as it goes) */
+    }
+    /* (one of them too long to say: two lists the same as far as they went were taken for the same, whatever came after,
+       and the extras of the host's weren't seen at all) */
+    ours->pm64 = portPm64OnlineToken()[0] != '\0';
+    ours->pixls = pixlsOnlineToken()[0] != '\0';
+    ours->luigi = luigiOnlineToken()[0] != '\0';
+    if (!(h->links & HELLO_MODS_CUT)) {
+        return !strcmp(theirs->own, modsOwn());
+    }
+    theirs->pm64 = (h->links & HELLO_MODS_PM64) != 0;
+    theirs->pixls = (h->links & HELLO_MODS_PIXLS) != 0;
+    theirs->luigi = (h->links & HELLO_MODS_LUIGI) != 0;
+    return h->links >> 8 == modsSum();
+}
+
 /* a guest, the host's hello (before the refusal's look, before anything of the session is taken): where the two
    games' switches differ, the host's for the session. What still differs after is refused (refusal) */
 static void joinAdopt(const Hello* h) {
-    char theirs[sizeof(h->mods) + 1], ours[sizeof(h->mods) + 1], rest[sizeof(h->mods) + 1];
+    ModsSaid theirs, ours;
     char match[sizeof(h->match) + 1];
-    int tPm64, tPixls, tLuigi, oPm64, oPixls, oLuigi, changed = 0;
+    int same, hostPixls, changed = 0;
     if (S.host || !h->host || h->proto != protoOf()) {
         return;
     }
     snprintf(match, sizeof(match), "%.*s", (int)sizeof(h->match), h->match);
-    snprintf(theirs, sizeof(theirs), "%.*s", (int)sizeof(h->mods), h->mods);
-    if (match[0] == '\0' || !strcmp(theirs, modsName())) {
+    if (match[0] == '\0') {
         return;
     }
-    modsWithoutExtras3(theirs, rest, sizeof(rest), &tPm64, &tPixls, &tLuigi);
-    modsWithoutExtras3(modsName(), ours, sizeof(ours), &oPm64, &oPixls, &oLuigi);
+    same = modsCompare(h, &theirs, &ours);
     {
         /* nothing taken when the refusal comes anyway (refusal): another disc release or build kind, user mods
            that differ, or a game the host has on that only this device could provide and hasn't linked */
@@ -2291,28 +2387,29 @@ static void joinAdopt(const Hello* h) {
         snprintf(build, sizeof(build), "%.*s", (int)sizeof(h->build), h->build);
         snprintf(game, sizeof(game), "%.*s", (int)sizeof(h->game), h->game);
         if (strlen(game) < 6 || strncmp(game, portVersionSelf()->id, 6) != 0 ||
-            headlessBuild(build) != headlessBuild(buildName()) || strcmp(rest, ours) != 0 ||
-            (tPm64 && !oPm64 && portPm64Linked() == PM64_NONE) || (tPixls && !oPixls && !portSpmLinked()) ||
-            (tLuigi && !oLuigi && !portLuigiFriendsFit())) {
+            headlessBuild(build) != headlessBuild(buildName()) || !same ||
+            (theirs.pm64 && !ours.pm64 && portPm64Linked() == PM64_NONE) ||
+            (theirs.pixls && !ours.pixls && !portSpmLinked()) ||
+            (theirs.luigi && !ours.luigi && !portLuigiFriendsFit())) {
             return;
         }
     }
-    if (tLuigi != oLuigi) {
+    if (theirs.luigi != ours.luigi) {
         changed += adoptFrom(match, "luigi_partners");
     }
-    if (tPm64 != oPm64) {
+    if (theirs.pm64 != ours.pm64) {
         changed += adoptFrom(match, "pm64_partners");
     }
-    if (tPixls != oPixls) {
+    if (theirs.pixls != ours.pixls) {
         changed += adoptFrom(match, "pixls");
     }
     if (changed > 0) {
         portSettingsApply();
     }
-    if (tPixls != oPixls && portSpmLinked()) {
+    if (theirs.pixls != ours.pixls && portSpmLinked()) {
         /* (the switch alone may not do: which Pixl each partner has out decides whether they change play) */
-        modsWithoutExtras3(modsName(), ours, sizeof(ours), &oPm64, &oPixls, &oLuigi);
-        if (tPixls != oPixls) {
+        (void)modsCompare(h, &theirs, &ours);
+        if (theirs.pixls != ours.pixls) {
             size_t i;
             int more = 0;
             for (i = 3; i < sizeof(kMatchKeys) / sizeof(kMatchKeys[0]); i++) {
@@ -2324,9 +2421,32 @@ static void joinAdopt(const Hello* h) {
             }
         }
     }
+    if ((h->links & HELLO_LINK_SPM) && portSpmLinked() && matchValue(match, "pixls", &hostPixls) && hostPixls) {
+        /* (with no Pixl out the two lists say the same: the host's switch and moves all the same, or a battle's Change
+           Partner lists none of them here, nor then in any game of it: statesync_battle_pc.c gamesShared) */
+        const int more = adoptKey("pixls", 1) + adoptFrom(match, "pixl_moves");
+        if (more > 0) {
+            portSettingsApply();
+            changed += more;
+        }
+    }
     if (changed > 0) {
-        ssLog("net: the host's settings taken for the session (%d): their mods \"%s\", this game's now \"%s\"", changed,
-              theirs, modsName());
+        ssLog("net: the host's settings taken for the session (%d): their mods \"%.*s\", this game's now \"%s\"", changed,
+              (int)sizeof(h->mods), h->mods, modsName());
+        ssNetHostSettingsNotice();
+    }
+}
+
+/* the host put a Pixl in a partner's place after this game joined (statesync_battle_pc.c takeInvite: its battle comes
+   with one). joinAdopt looks only at the join: with Super Paper Mario linked here but the Pixls off, or their moves
+   another way, this game fought beside the place's own partner, or by other moves. ownMoves -1: a host of 0.7.1,
+   which doesn't say how its Pixls fight: the player's own choice stays */
+void ssNetAdoptPixls(int ownMoves) {
+    if (S.host || !portSpmLinked()) {
+        return;
+    }
+    if (adoptKey("pixls", 1) + (ownMoves >= 0 ? adoptKey("pixl_moves", ownMoves != 0) : 0) > 0) {
+        portSettingsApply();
         ssNetHostSettingsNotice();
     }
 }
@@ -2383,7 +2503,7 @@ static void fillHello(Hello* h, const Peer* P, int reset, int full) {
     /* 0.6.0: the first release that plays this protocol (online_social_pc.c), so an older game's refusal names
        it; older games leave the word 0 and never read it */
     h->spare = portSyncPackVersion(portSyncLowestVersion(protoOf()));
-    h->links = helloLinks();
+    h->links = helloLinks() | helloModsCut();
     h->abil = S.abil;
     if (S.host) {
         matchText(h->match, sizeof(h->match));
@@ -2790,6 +2910,7 @@ static void sendKept(Peer* P, Kept* k) {
     free(m);
     if (may == 2 && S.room && !S.blackout) {
         flushPeer(linkOf(P)); /* (allowed at this moment: not left in the batch until another) */
+        P->lineOut = 1;
     }
 }
 
@@ -3081,6 +3202,34 @@ static void modsRefusal(const char* theirs, const char* ours, char* why, size_t 
     }
 }
 
+/* that game was in this session already: by its number, kept through a drop, in both directions */
+static int inSession(const Hello* h) {
+    int i;
+    for (i = 0; i < MAX_PEERS; i++) {
+        if (S.peer[i].peerNonce != 0 && S.peer[i].peerNonce == h->nonce) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The Pixls' word differs: no reason to keep a game out when it was in this session already (inSession), nor a guest
+   whose disc is linked and whose switch is the host's (joinAdopt). The word goes by who is out in each game's own file,
+   and is held only while linked: a host with one of three players dropped still said "", the player coming back "pixls"
+   (the host's Pixl, out since); with two, the other way round; and one joining with no Pixl in its file yet, "" to the
+   host's "pixls". Each was refused, a player in the room thrown out by a short drop. In the session it is the host's
+   file, and a battle looks for itself (manifestBad, gamesShared) */
+static int pixlsNoMatter(const Hello* h) {
+    char match[sizeof(h->match) + 1];
+    int theirs, ours;
+    if (inSession(h)) {
+        return 1;
+    }
+    snprintf(match, sizeof(match), "%.*s", (int)sizeof(h->match), h->match);
+    return h->host && portSpmLinked() && matchValue(match, "pixls", &theirs) && portSettingsExtraRaw("pixls", &ours) &&
+           ours == theirs;
+}
+
 static int refusal(const Hello* h, char* why, size_t cap) {
     char build[sizeof(h->build) + 1] = {0}, game[sizeof(h->game) + 1] = {0};
     snprintf(build, sizeof(build), "%.*s", (int)sizeof(h->build), h->build);
@@ -3119,34 +3268,42 @@ static int refusal(const Hello* h, char* why, size_t cap) {
         ssLog("net: their build: %s, this game's: %s", build, buildName());
     } else {
         char mods[sizeof(h->mods) + 1];
+        ModsSaid theirs, ours;
+        const int same = modsCompare(h, &theirs, &ours);
         if (strcmp(build, buildName()) != 0) {
             /* (the same protocol: they play together; noted for the logs) */
             ssLog("net: their build %s, this game's %s: the same protocol (%u), played together", build,
                   buildName(), (unsigned)protoOf());
         }
         snprintf(mods, sizeof(mods), "%.*s", (int)sizeof(h->mods), h->mods);
-        if (strcmp(mods, modsName()) != 0) {
-            char theirs[sizeof(mods)], ours[sizeof(mods)];
-            int theirPm64, ourPm64, theirPixls, ourPixls, theirLuigi, ourLuigi;
+        if (!same || theirs.pm64 != ours.pm64 || theirs.pixls != ours.pixls || theirs.luigi != ours.luigi) {
             /* (protocol 13: the other's a guest, or this game one that took the host's switches already, joinAdopt) */
             const int otherGuest = !h->host;
-            modsWithoutExtras3(mods, theirs, sizeof(theirs), &theirPm64, &theirPixls, &theirLuigi);
-            modsWithoutExtras3(modsName(), ours, sizeof(ours), &ourPm64, &ourPixls, &ourLuigi);
-            if (strcmp(theirs, ours) != 0) {
+            const char* only = "the Pixls";
+            if (theirs.pixls != ours.pixls && pixlsNoMatter(h)) {
+                ours.pixls = theirs.pixls;
+            }
+            if (theirs.luigi != ours.luigi && inSession(h)) {
+                /* (switched since, and his game can't bring them out: he played on like that till the drop) */
+                only = "Luigi's partners";
+                ours.luigi = theirs.luigi;
+            }
+            if (!same) {
                 /* user mods: loaded at the start, never turned on or off while the game runs, so never taken from
-                   the host: each one named */
-                modsRefusal(theirs, ours, why, cap);
+                   the host: each one named (but of a list that isn't whole nobody knows which) */
+                const int cut = strlen(mods) >= sizeof(h->mods) - 1;
+                modsRefusal(cut ? "" : theirs.own, cut ? "" : sModsCut ? modsOwn() : ours.own, why, cap);
             } else if (otherGuest) {
                 /* the host: the guest takes this game's switches (joinAdopt), unless it can't: a game linked here
                    that it hasn't linked itself */
-                if (ourPm64 && !theirPm64 && !(h->links & HELLO_LINK_PM64)) {
+                if (ours.pm64 && !theirs.pm64 && !(h->links & HELLO_LINK_PM64)) {
                     snprintf(why, cap, "%s",
                              "A player without Paper Mario 64 linked can't join: the Paper Mario 64 partners are on "
                              "here.");
-                } else if (ourPixls && !theirPixls && !(h->links & HELLO_LINK_SPM)) {
+                } else if (ours.pixls && !theirs.pixls && !(h->links & HELLO_LINK_SPM)) {
                     snprintf(why, cap, "%s",
                              "A player without Super Paper Mario linked can't join: Pixls are on here.");
-                } else if (ourLuigi && !theirLuigi && !(h->links & HELLO_LINK_LUIGI)) {
+                } else if (ours.luigi && !theirs.luigi && !(h->links & HELLO_LINK_LUIGI)) {
                     snprintf(why, cap, "%s",
                              "Luigi's partners are on in one game only: every player needs them on, or every player "
                              "off.");
@@ -3155,24 +3312,27 @@ static int refusal(const Hello* h, char* why, size_t cap) {
                           "game's",
                           mods, modsName());
                 }
-            } else if (theirPm64 && !ourPm64 && portPm64Linked() == PM64_NONE) {
+            } else if (theirs.pm64 && !ours.pm64 && portPm64Linked() == PM64_NONE) {
                 snprintf(why, cap, "%s",
                          "Link Paper Mario 64 to join this game: the host has the Paper Mario 64 partners on, and "
                          "they need your own Paper Mario 64 linked.");
-            } else if (theirPixls && !ourPixls && !portSpmLinked()) {
+            } else if (theirs.pixls && !ours.pixls && !portSpmLinked()) {
                 snprintf(why, cap, "%s",
                          "Link Super Paper Mario to join this game: the host has Pixls on, and they need your own "
                          "Super Paper Mario linked.");
-            } else if (theirLuigi != ourLuigi && theirPixls == ourPixls && theirPm64 == ourPm64) {
+            } else if (theirs.luigi != ours.luigi && theirs.pixls == ours.pixls && theirs.pm64 == ours.pm64) {
                 /* only Luigi's partners differ (port/superluigi.h) */
                 snprintf(why, cap, "%s",
                          "Luigi's partners are on in one game only: every player needs them on, or every player "
                          "off.");
-            } else if (theirPixls != ourPixls && theirPm64 == ourPm64) {
+            } else if (theirs.pixls != ours.pixls && theirs.pm64 == ours.pm64) {
                 snprintf(why, cap, "%s",
                          "Pixls are on in one game only: every player needs their own Super Paper Mario "
                          "disc linked and Pixls on, or every player off.");
-            } else if (theirPm64 != ourPm64 && theirPixls == ourPixls) {
+            } else if (theirs.pm64 == ours.pm64 && theirs.pixls == ours.pixls) {
+                ssLog("net: only %s differ (theirs \"%s\", this game's \"%s\"): played together all the same", only,
+                      mods, modsName());
+            } else if (theirs.pm64 != ours.pm64 && theirs.pixls == ours.pixls) {
                 /* only the Paper Mario 64 partners differ (port/include/port/pm64.h) */
                 snprintf(why, cap, "%s",
                          "The Paper Mario 64 partners are on in one game only: every player needs their own "
@@ -5666,10 +5826,11 @@ int ssNetStart(void) {
 }
 
 void ssNetStop(void) {
-    int i;
+    int i, back;
     if (!S.on) {
         return;
     }
+    back = lineTakenBack(); /* (the last words stay behind with it; the relay itself is told all the same) */
     portOnlineJoinEnd();
     if (!S.host) {
         /* (the same room or address again: the same session id, so the same place and seat) */
@@ -5713,7 +5874,10 @@ void ssNetStop(void) {
     hostOverNow();
     countLog(1);
     if (S.room) {
-        if (S.wsTried) {
+        if (S.wsTried && back) {
+            ssLog("net: an address waited to go to the relay, its yes taken back: closed without the last words");
+            portWsLeave(0);
+        } else if (S.wsTried) {
             pipe_()->close();
         }
     } else {
@@ -6011,13 +6175,15 @@ static unsigned long long keepAliveMs(const Peer* P) {
 /* one connection's upkeep: quiet too long, no hello, the ping, the acknowledgement, resends */
 static void keepUp(Peer* P, unsigned long long now) {
     /* (a player who said they stepped away is quiet on purpose, their game held by their phone: their link
-       stays as long as it does, and their place with it) */
-    if (now - P->lastRx > (unsigned long long)portNetFaultsQuietMs(QUIET_MS) && P->awayUntil <= now) {
+       stays as long as it does, and their place with it. Not one of theirs since that never said a word) */
+    if (now - P->lastRx > (unsigned long long)portNetFaultsQuietMs(QUIET_MS) && (P->awayUntil <= now || !P->helloIn)) {
         dropConn(P, "quiet");
         return;
     }
     if (!P->helloIn) {
-        if (now - P->connectedAt > 5000) {
+        /* (not a word in a room since its key: that game stands still, its hello comes when it goes on, and only that says
+           why it doesn't stay, another version. Dropped at 5 seconds the host was never told: "quiet" above ends it) */
+        if (now - P->connectedAt > 5000 && !(S.room && P->lastRx <= P->connectedAt)) {
             dropConn(P, "no hello");
         }
         return;
@@ -6198,6 +6364,7 @@ void ssNetBackground(int bg, int closeConns) {
         if (S.bgAt == 0) {
             S.bgAt = now | 1;
         }
+        lineStays();
         flushNow(100);
         if (closeConns && !S.suspended) {
             /* (iOS: the system takes the sockets of a suspended app without a word; closed cleanly now, the
@@ -6493,6 +6660,7 @@ void ssNetPump(unsigned frame) {
         }
         sLast = now;
     }
+    lineStays();
     {
         /* (tests: offline a while, the connections kept down; a wait's pumps keep the last frame's word) */
         static int sOffline;

@@ -110,6 +110,10 @@ static struct {
     /* the host's pick */
     int pick, pickA, pickB;
     unsigned pickVersion;
+    /* ... and the last Bingo's: over as a pick at once, its card stays. Who came into the room later was told the
+       room's pick alone and had no card (bingoTold: by player, who has heard of it) */
+    int bingoA, bingoB;
+    unsigned bingoVersion, bingoTold;
     /* a guest: the host's picks as they came, each followed in turn (two in one pump, a party game
        begun and over at once, never one lost behind the other) */
     struct {
@@ -121,7 +125,8 @@ static struct {
     int was;        /* this game played as a co-op guest in this session (leaving: back to the title) */
     int hid;        /* a guest: its own Mario put away for the host's (coopFollowFrame), the host's world come or not */
     int askWhole;   /* a guest back from such a wait: the host's whole progress to ask for once seated again */
-    int seated;     /* a guest the host gave a seat (2-4) in this session, its own game begun or not: it waits for a
+    int seated;     /* a guest the host gave a seat (2-4) in this session, its own game begun or not (a watcher too, once it
+                       shows the host's world: watcherTakes): it waits for a
                        host that's gone as one playing does (online_succession_relaunch: player 3's game still
                        starting when the host crashed never waited, so never saw the room's new host as its host) */
     int took;       /* the host's whole progress taken (this session) */
@@ -156,6 +161,7 @@ static struct {
    title is reached (portStateSyncHostWorldGone); every save path checks it (portStateSyncSaveHeld,
    portStateSyncCopyHeld: cardWrite, autosave's cardCopy, quick resume, save states, rewind, the records). */
 static int sHostWorld;
+static char sWorldRoom[PORT_ONLINE_CODE_LENGTH + 2]; /* the room that world came in ("" by address) */
 
 /* the room's people (kept across a Leave, unlike C): the players list, leaving and coming back */
 static struct {
@@ -326,6 +332,11 @@ static int coopTogether(void) {
 
 int ssCoopTogether(void) {
     return G.on && coopTogether();
+}
+
+/* a guest: the host has said what the room plays */
+static int coopPickHeard(void) {
+    return C.pickVersion != 0;
 }
 
 void ssCoopRoomAgain(void) {
@@ -661,6 +672,46 @@ static void sendPick(int to) {
     coopSend(to, &m);
 }
 
+/* the host: the card in play told to who came in after it was picked (a 0.7.1 game would take it for the room's pick) */
+#ifndef TTYD_BACKEND_AURORA
+#define portTogetherBingoIs(arg) 1 /* (no Bingo here: its card is the picture's) */
+#endif
+static void bingoLateFrame(void) {
+    int p;
+    if (C.bingoVersion == 0 || C.pick == PORT_PICK_BINGO) {
+        return;
+    }
+    for (p = 2; p <= SS_PLAYERS; p++) {
+        if (!(C.bingoTold >> p & 1) && ssNetLinked(p) && G.pl[p].info.valid && (G.pl[p].caps & PLAYER_CAP_ROUNDS) &&
+            portTogetherBingoIs(C.bingoA)) {
+            CoopMsg m;
+            C.bingoTold |= 1u << p;
+            memset(&m, 0, sizeof(m));
+            m.kind = C_PICK;
+            m.v[0] = PORT_PICK_BINGO;
+            m.v[1] = C.bingoA;
+            m.v[2] = C.bingoB;
+            m.v[3] = (int32_t)C.bingoVersion;
+            m.v[4] = 1; /* (told late: the room's pick stays what it is) */
+            coopSend(p, &m);
+            ssLog("co-op: player %d told of the Bingo in play", p);
+        }
+    }
+}
+
+/* a guest: a pick to follow, behind those not followed yet */
+static void pickQueue(int pick, int a, int b, unsigned version) {
+    if (C.pickQN == (int)(sizeof(C.pickQ) / sizeof(C.pickQ[0]))) {
+        memmove(&C.pickQ[0], &C.pickQ[1], sizeof(C.pickQ) - sizeof(C.pickQ[0]));
+        C.pickQN--;
+    }
+    C.pickQ[C.pickQN].pick = pick;
+    C.pickQ[C.pickQN].a = a;
+    C.pickQ[C.pickQN].b = b;
+    C.pickQ[C.pickQN].version = version;
+    C.pickQN++;
+}
+
 /* the guest: its own character's whole report to the host at once (coopOwnSend), its host's session new or resumed */
 static int sOwnResend;
 
@@ -676,6 +727,9 @@ static void coopSession(int player, int fresh) {
         }
         if (C.pickVersion != 0) {
             sendPick(player);
+        }
+        if (fresh) {
+            C.bingoTold &= ~(1u << player);
         }
         C.in[player].count = 0;
         C.in[player].any = 0;
@@ -720,14 +774,28 @@ void portStateSyncPickSet(int pick, int a, int b) {
     if (portOnlineLabOfPick(pick) != NULL && !portOnlineLabOr(portOnlineLabOfPick(pick), "the host's pick")) {
         return; /* (online supports co-op; each player's own game and the party games are Labs) */
     }
-    const int wasTogether = coopTogether();
+    const int wasTogether = coopTogether(), was = C.pick;
+    int p;
     C.pick = pick;
     C.pickA = a;
     C.pickB = b;
     C.pickVersion++;
+    if (pick == PORT_PICK_BINGO) {
+        C.bingoA = a;
+        C.bingoB = b;
+        C.bingoVersion = C.pickVersion;
+        C.bingoTold = 0;
+        for (p = 2; p <= SS_PLAYERS; p++) {
+            C.bingoTold |= ssNetLinked(p) ? 1u << p : 0u;
+        }
+    }
     sendPick(SS_ALL);
     ssLog("co-op: the host's pick %d (%d, %d)", pick, a, b);
-    if (wasTogether && !coopTogether() && G.baseline && ssNetConnected() && !G.watch &&
+    for (p = 2; pick < 0 && was > PICK_TOGETHER && !pickTogether(was) && p <= SS_PLAYERS; p++) {
+        sResumeMerge |= 1u << p; /* (a party game over, each in their own game again: the files made one with who came
+                                    during it, and with what each got in it, both ways, as at a join) */
+    }
+    if (pick < 0 && wasTogether && !coopTogether() && G.baseline && ssNetConnected() && !G.watch &&
         getenv("TTYD_SYNC_NO_JOINFIX") == NULL) { /* (tests: the fix off) */
         /* (the adventure together ends and every game is its own: the progresses merge both ways from here. A guest
            whose join was slow had not taken the host's world yet and had only its own to send: the host's flag and
@@ -1046,23 +1114,28 @@ static void coopRel(int from, const uint8_t* p, size_t n) {
                 if (pickHeldForTest(&m)) {
                     break;
                 }
+                if (m.v[4] != 0) {
+                    /* (the room's Bingo, begun before this player came: its card alone. Without the Lab: none, and
+                       nobody is sent away for it) */
+                    if (portOnlineLabOfPick(m.v[0]) == NULL ||
+                        portOnlineLabOr(portOnlineLabOfPick(m.v[0]), "the room's Bingo")) {
+                        ssLog("co-op: the room's Bingo, begun before (%d, %d)", m.v[1], m.v[2]);
+                        pickQueue(m.v[0], m.v[1], m.v[2] | PORT_PICK_LATE, (unsigned)m.v[3]);
+                    }
+                    break;
+                }
                 C.pick = m.v[0];
                 C.pickA = m.v[1];
                 C.pickB = m.v[2];
                 C.pickVersion = (unsigned)m.v[3];
-                if (C.pickQN == (int)(sizeof(C.pickQ) / sizeof(C.pickQ[0]))) {
-                    memmove(&C.pickQ[0], &C.pickQ[1], sizeof(C.pickQ) - sizeof(C.pickQ[0]));
-                    C.pickQN--;
-                }
-                C.pickQ[C.pickQN].pick = C.pick;
-                C.pickQ[C.pickQN].a = C.pickA;
-                C.pickQ[C.pickQN].b = C.pickB;
-                C.pickQ[C.pickQN].version = C.pickVersion;
-                C.pickQN++;
+                pickQueue(C.pick, C.pickA, C.pickB, C.pickVersion);
                 ssLog("co-op: the host picked %d (%d, %d)", C.pick, C.pickA, C.pickB);
                 if (portOnlineLabOfPick(C.pick) != NULL &&
                     !portOnlineLabOr(portOnlineLabOfPick(C.pick), "following the host's pick")) {
                     sLabLeave = 1; /* (a Lab this player hasn't on: told, and off line at the frame, coopLabFrame) */
+                }
+                if (C.pick < 0 && was > PICK_TOGETHER && !pickTogether(was)) {
+                    sResumeMerge |= 1u << 1; /* (as the host does: portStateSyncPickSet) */
                 }
                 if (pickTogether(C.pick) && !pickTogether(was) && G.baseline) {
                     CoopMsg q;
@@ -1259,6 +1332,9 @@ static void marioAwayFrame(int* changed) {
    agreed changes made when it's calm, the seats sent when they change */
 static void coopSeatsFrame(void) {
     int p, s, changed = 0;
+    if (ssNetIsHost()) {
+        bingoLateFrame();
+    }
     {
         /* tests (the headless build has no Online screen): $TTYD_SYNC_PICK_AT=<frame>:<pick> the host picks then, as
            the Online page does (-1: each in their own game) */
@@ -1450,9 +1526,16 @@ static void coopSeatsFrame(void) {
 
 /* ---- the controllers ---- */
 
+/* the buttons that stay in the game they're pressed in: Start, each game's own menu. But where a name is typed (the
+   letters on this screen) it is what goes to Done, the host's game's as the other buttons are */
+int portNameEntryOpen(void); /* nameent.c */
+static uint16_t padHome(void) {
+    return portNameEntryOpen() ? 0 : PAD_BUTTON_START;
+}
+
 static void padTo(PadRec* r, const PADStatus* s) {
     memset(r, 0, sizeof(*r));
-    r->button = (uint16_t)(s->button & ~PAD_BUTTON_START); /* (Start is each game's own: its menu) */
+    r->button = (uint16_t)(s->button & ~padHome());
     r->sx = s->stickX;
     r->sy = s->stickY;
     r->cx = s->substickX;
@@ -1899,6 +1982,7 @@ static void coopApplyPad(PADStatus* pads) {
             continue;
         }
         if (s == 1 && marioHostPad(&pads[0], q)) {
+            pads[0].button &= (u16)~padHome();
             continue;
         }
         while (C.in[q].count > COOP_PAD_BEHIND) {
@@ -1919,6 +2003,7 @@ static void coopApplyPad(PADStatus* pads) {
         play.button = (uint16_t)(bits & 0xFFFF);
         play.ext = (uint32_t)(bits >> 16);
         padFrom(&pads[s - 1], &play);
+        pads[s - 1].button &= (u16) ~(s == 1 ? padHome() : PAD_BUTTON_START);
         if (PORT_PLAYER_MENU_MARK(C.in[q].cur.a)) {
             C.in[q].cur.a = 0; /* (a mark is one frame's: not again while no newer frame has come) */
         }
@@ -1946,7 +2031,7 @@ static void coopApplyPad(PADStatus* pads) {
                     pads[0].stickY = hostOwn.stickY;
                 }
             }
-            pads[0].button &= (u16)~PAD_BUTTON_START;
+            pads[0].button &= (u16)~padHome();
         }
         if (talk != 0) {
             pads[talk - 1].button = 0;
@@ -2301,10 +2386,13 @@ static void takeSnapshot(const Progress* in) {
     progressCheck(&sTaken, "the host's snapshot"); /* (statesync_pc.c) */
     if (!sHostWorld) {
         ownKeepTry(1); /* (this player's own game as it is, before the host's world takes its place) */
-        if (ssRoomDefeatsTaken() && seqGetSeq() == SEQ_GAME) {
-            C.reenter = 1; /* (an enemy beaten in their own game is still there in the host's) */
-            ssLog("co-op: an enemy this player beat at home is there in the host's world: this room entered again");
-        }
+    }
+    if ((!sHostWorld || !C.took) && ssRoomDefeatsTaken() && seqGetSeq() == SEQ_GAME) {
+        /* (an enemy beaten in their own game is still there in the host's. A session's first too when this game holds
+           the host's world already: back in the room by the title it runs an earlier save of the host's, or was played
+           on alone since; the enemies that came back there meanwhile stayed gone here, till the digests found it) */
+        C.reenter = 1;
+        ssLog("co-op: an enemy this player beat at home is there in the host's world: this room entered again");
     }
     readProgress(&mine);
     {
@@ -2446,6 +2534,7 @@ static void takeSnapshot(const Progress* in) {
     }
     C.was = 1;
     sHostWorld = 1;
+    snprintf(sWorldRoom, sizeof(sWorldRoom), "%s", ssNetCode());
     G.merges++;
     ssLog("co-op: the host's whole progress taken here (story %d, %d item changes, coins %d, level %d)", gp->gsw0,
           items, pd->coins, pd->level);
@@ -2817,6 +2906,7 @@ static void coopFollowFrame(void) {
         return;
     }
     if (h->info.seq == SEQ_MAP_CHANGE && strcmp(h->info.map, gp->currentMapName) != 0 &&
+        h->info.modeFloor / 1000 != 1 && /* (which floor of the Pit it is their game says once it is there) */
         ssMapNameOk(h->info.map, sizeof(h->info.map)) && strcmp(G.watchWarp, h->info.map) != 0 &&
         coopHostLoadingNew(h) && !followHeld("co-op", h->info.map)) {
         /* (onlfield 12-09) the host's game is still loading its next room, whose name it already says: along
@@ -2844,6 +2934,7 @@ static void coopFollowFrame(void) {
             G.watchWarpAt = G.frame;
             ssLog("co-op: the host went to %s: along%s", h->info.map, again ? " (again: this game is elsewhere)" : "");
             coopFollowLetGo();
+            pitFloorTake(h);
             seqSetSeq(SEQ_MAP_CHANGE, G.watchWarp, coopHeldBero(G.watchWarp)); /* (seqSetSeq keeps the pointer) */
         }
         return;
@@ -2859,12 +2950,14 @@ static void coopFollowFrame(void) {
         seqSetSeq(SEQ_MAP_CHANGE, sAgain, NULL); /* (seqSetSeq keeps the pointer) */
         return;
     }
-    if (sHeldChange.reloads != h->reloads && h->info.seq == SEQ_GAME && !followHeld("co-op", gp->currentMapName)) {
+    if (((sHeldChange.reloads != h->reloads && h->info.seq == SEQ_GAME) || pitFloorOther(h)) &&
+        !followHeld("co-op", gp->currentMapName)) {
         static char sReload[16];
         sHeldChange.reloads = h->reloads;
         snprintf(sReload, sizeof(sReload), "%s", gp->currentMapName);
         ssLog("co-op: the host's game loaded %s again: here too", sReload);
         coopFollowLetGo();
+        pitFloorTake(h);
         seqSetSeq(SEQ_MAP_CHANGE, sReload, coopHeldBero(sReload)); /* (seqSetSeq keeps the pointer) */
         return;
     }
@@ -5227,6 +5320,9 @@ static void coopActFrame(void) {
 /* leaving: a co-op guest's game had the host's world: back to the title (its own save as it was) */
 static void coopLeave(void) {
     const int tookOver = ssNetIsHost() && sHostWorld && !sHoQuiet && !G.watch && gp != NULL;
+    if (sWorldRoom[0] == '\0' && !sHoQuiet) {
+        snprintf(sWorldRoom, sizeof(sWorldRoom), "-"); /* (a room by address has no code: the next one isn't this one) */
+    }
     marioMenuRelease("let go (this game leaves the room)");
     partyReset();
     if (holdOn() && !sHoQuiet && !ssNetIsHost() && !G.watch && ssNetConnected()) {
@@ -5347,6 +5443,9 @@ static void coopLeave(void) {
 #define SAVE_ROOM_FRAMES (60 * 30)      /* a room change: at most every 30 seconds */
 
 int portCardLiveImage(uint8_t* image); /* cardmgr.c */
+#ifdef TTYD_BACKEND_AURORA
+int portTitleTempFile(void); /* title_menu_aurora.c: the title menu's file for the modes, never saved */
+#endif
 
 static struct {
     unsigned lastAt;
@@ -5355,8 +5454,21 @@ static struct {
     int sent[SS_PLAYERS + 1]; /* that guest has one from this session (a new one gets one at once) */
 } sSaveOut;
 
+/* What is in memory here isn't the adventure as a save of it has it: a mode or a visit lends Mario, the words or the
+   room (portGameLent: a co-op roguelike and a boss rush, which the guests follow, too), the title's own file is played,
+   or a chapter is played again, whose finished story is kept on this device alone. No copy goes to a guest meanwhile
+   (theirs is written over: the last one stays), and nobody hosts the room on from here */
+static int adventureLent(void) {
+#ifdef TTYD_BACKEND_AURORA
+    if (portChapterActive() > 0 || (portTitleTempFile() && !sHostWorld)) {
+        return 1;
+    }
+#endif
+    return portGameLent();
+}
+
 /* the host: its save as it stands to every co-op guest when it saved, changed rooms (at most every 30
-   seconds) or every 3 minutes */
+   seconds) or every 3 minutes; after a mode at once, as nothing was sent in it */
 static void coopSaveFrame(void) {
     static uint8_t sImage[PORT_CARD_SLOT_SIZE];
     static int sTestAt = -1;
@@ -5366,7 +5478,8 @@ static void coopSaveFrame(void) {
             sSaveOut.sent[p] = 0;
         }
     }
-    if (!portStateSyncCoopHost() || G.seq != SEQ_GAME || seqCheckSeq() || gp->inBattle || !G.baseline) {
+    if (!portStateSyncCoopHost() || G.seq != SEQ_GAME || seqCheckSeq() || gp->inBattle || !G.baseline ||
+        adventureLent()) {
         return;
     }
     for (p = 2; p <= SS_PLAYERS; p++) {
@@ -5433,6 +5546,11 @@ const char* portStateSyncSoloOnly(void) {
     }
     if (portBoardRunState() != 0) {
         return "Leaderboard runs are single-player: they can't play online.";
+    }
+    if (portChapterActive() > 0) {
+        /* (its story is put back at the end, from this device: a friend's file would have lost what the start cleared,
+           and the kept story what a friend gave) */
+        return "A chapter played again is single-player: leave it to play online.";
     }
     return NULL;
 }
@@ -5546,10 +5664,6 @@ static int rttQuality(int ms) {
     return ms < 0 ? 0 : ms < 100 ? 1 : ms < 250 ? 2 : 3;
 }
 
-#ifdef TTYD_BACKEND_AURORA
-int portTitleTempFile(void); /* title_menu_aurora.c: the title menu's file for the modes, never saved */
-#endif
-
 /* the card file this game plays now, if it's the player's own (not the title's file for the modes): -1 */
 static int coopOwnFile(void) {
     if (gp == NULL || gp->saveSlot < 0 || gp->saveSlot > 3) {
@@ -5606,8 +5720,10 @@ int ssJoinWorldStep(void) {
     if (!G.watch && !C.took) {
         return 2;
     }
+    /* (the host on the card duels' stage, its two players' alone (followHeld): who comes to watch meanwhile stays where
+       they are and has arrived. "Your game hasn't reached the host's room yet" stood up after 30 s) */
     if (present(1) && gp != NULL && (G.seq == SEQ_GAME || G.seq == SEQ_BATTLE) &&
-        strcmp(h->info.map, gp->currentMapName) == 0) {
+        (strcmp(h->info.map, gp->currentMapName) == 0 || (G.seq == SEQ_GAME && strcmp(h->info.map, "gor_td") == 0))) {
         return 4;
     }
     return 3;
@@ -5819,6 +5935,9 @@ static void idlePad(const PADStatus* pad) {
 static int coopPeopleFrame(void) {
     const unsigned long long now = ssNetMs();
     char host[SS_NAME];
+    /* (a watcher has no seat, but it waits for a host that's gone as a guest does, and is told at its end, from the
+       moment it was linked: the picture stood still for good, no word and no end) */
+    const int in = C.was || C.seated || (G.watch && K.infoSent);
     int p, why = 0;
     if (ssNetIsHost()) {
         static int sRemoveAt = -1, sRemoveWho;
@@ -5907,7 +6026,7 @@ static int coopPeopleFrame(void) {
         }
         K.lostAt = 0;
         K.lostAway = 0;
-    } else if ((C.was || C.seated) && K.lostAt == 0 && !K.bye && !K.kicked) { /* (told why already: no wait) */
+    } else if (in && K.lostAt == 0 && !K.bye && !K.kicked) { /* (told why already: no wait) */
         K.lostAt = now | 1;
         K.lostAway = ssPlayerAway(1);
         coopRemember();
@@ -5917,7 +6036,7 @@ static int coopPeopleFrame(void) {
             ssLog("co-op: the host's game is gone: waiting %llu seconds for it", hostGraceMs(0) / 1000ull);
         }
     }
-    if ((C.was || C.seated) && K.lostAt != 0 && !K.bye && !K.kicked) {
+    if (in && K.lostAt != 0 && !K.bye && !K.kicked) {
         const unsigned long long grace = hostGraceMs(K.lostAway |= ssPlayerAway(1));
         const unsigned long long waited = msSince(K.lostAt, now);
         if (waited > holdWaitMs() && waited < grace) {
@@ -5937,7 +6056,7 @@ static int coopPeopleFrame(void) {
             why = PORT_END_REMOVED;
         } else if (K.bye) {
             why = PORT_END_HOST_LEFT;
-        } else if ((C.was || C.seated) && K.lostAt != 0 &&
+        } else if (in && K.lostAt != 0 &&
                    (noService || msSince(K.lostAt, now) > hostGraceMs(K.lostAway))) {
             why = noService || (ssNetRoom() && strstr(ssNetNote(), "relay") != NULL) ? PORT_END_SERVICE
                                                                                    : PORT_END_HOST_LEFT;
@@ -5952,6 +6071,12 @@ static int coopPeopleFrame(void) {
     }
     if (why == PORT_END_HOST_LEFT) {
         ssNetGuestLeftNote("host_gone"); /* (removed: the relay's own count; the relay lost: no way to say) */
+    }
+    if (G.watch && sHostWorld) {
+        portOnlineEnd(why, host, K.ownSlot); /* (a watcher's: the host's world is what it shows. Why first, before its leave
+                                                says "You left the room.") */
+        portStateSyncLeave();
+        return 1;
     }
     if (!C.was) {
         /* (not in the host's world yet: this game's own goes on, told why) */

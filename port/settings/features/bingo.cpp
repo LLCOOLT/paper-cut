@@ -68,6 +68,7 @@ std::atomic<int> sRoomGen{0}; // a join or Leave since: an answer asked for befo
 std::string sLastBody;        // the room's last answer as it came (sLock)
 int sQuiet = 0;               // answers in a row the same as the one before, or failed (sLock): the poll's wait
 Uint64 sNextAsk = 0;
+bool sJoining = false; // no answer from this room yet
 Uint64 sAskedAt = 0; // the last ask's time (sLock)
 int sAskedChanges = -1;
 int sSeenCount = 0;
@@ -167,9 +168,11 @@ void askRoom(bool force) {
   }
   std::string url = base + "/bingo/" + sRoom + "?name=" + percent(sName) + "&seed=" + percent(portBingoSeed());
   {
+    // (only once the room has said that this is its card: joined with another one in play, that one's squares were
+    // claimed on the room's)
     std::string claims;
     std::lock_guard<std::mutex> lock(sLock);
-    for (int i = 0; i < PORT_BINGO_CELLS; i++) {
+    for (int i = 0; i < PORT_BINGO_CELLS && sGot.seed == portBingoSeed(); i++) {
       if (portBingoDone(i) && sGot.owner[i] < 0) {
         claims += (claims.empty() ? "" : ",") + std::to_string(i);
       }
@@ -209,7 +212,10 @@ void takeAnswer() {
     std::snprintf(sSeedInput, sizeof(sSeedInput), "%s", got.seed.c_str());
     sMessage = portTr("The room's card is in play.");
     sNextAsk = 0; // its squares claimed at once
+  } else if (sJoining) {
+    sNextAsk = 0; // (the room's card already: what is done on it claimed now)
   }
+  sJoining = false;
   for (int i = 0; i < PORT_BINGO_CELLS; i++) {
     portBingoSetOwner(i, got.owner[i] < 0 ? 0 : got.owner[i] == got.you ? 1 : 2);
   }
@@ -239,6 +245,7 @@ void joinRoom() {
     sRoomGen++; // (an answer still on its way from before is dropped)
   }
   sInRoom = true;
+  sJoining = true;
   sSeenCount = sGotCount.load();
   {
     std::lock_guard<std::mutex> lock(sLock);
@@ -503,6 +510,20 @@ struct Register {
 
 // The Multiplayer page's Bingo (port/include/port/together.h): the lockout card in the online
 // room, its code the room's, everyone on the host's seed.
+// Together in the host's adventure there is one world, so one card that all fill, and no lockout.
+extern "C" void portBingoTeam(const char* seed, int team) {
+  if (sInRoom) {
+    leaveRoom();
+  }
+  std::snprintf(sSeedInput, sizeof(sSeedInput), "%s", seed != nullptr ? seed : "");
+  if (std::strcmp(portBingoSeed(), sSeedInput) != 0) { // (told again to a player back in the room: their squares stay)
+    portBingoNew(sSeedInput);
+  }
+  if (team != 0) {
+    portBingoSetTeam();
+  }
+}
+
 extern "C" void portBingoJoinOnline(const char* room, const char* name, const char* seed) {
   if (sInRoom) {
     leaveRoom();

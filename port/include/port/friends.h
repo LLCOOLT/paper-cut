@@ -12,8 +12,8 @@
  * Tests: $TTYD_FRIEND_AT=<frame>:<verb>[:<n>],...: add:<player>, mute:<player>, unmute:<player>, remove:<player>,
  * close:<player> (removed, and the room closed to new players), open (new players again), play:<i> (the list's i-th),
  * host / wait / stop (the answers to "isn't there yet"), leave, forget:<i>, keep:<i> and strange (its room
- * opened without being them), until:<n> (n friends), joined, list (counts and
- * states to the log); each waits until it can be done. $TTYD_FRIENDS_TEST=<n>: n made-up friends, for pictures. A question
+ * opened without being them), until:<n> (n friends), joined, out (no longer in a room), meet (the other game
+ * came to its own as often: $TTYD_FRIEND_MEET), list (counts and states to the log); each waits until it can be done. $TTYD_FRIENDS_TEST=<n>: n made-up friends, for pictures. A question
  * asked of this player is answered by $TTYD_FIELD_ASK (port/field_ask.h). */
 
 #include "port/statesync.h"

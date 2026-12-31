@@ -28,6 +28,7 @@
 #include "port/luigi.h"
 #include "port/pm64.h"
 #include "port/pm64_media.h"
+#include "port/pose_mine.h"
 #include "port/settings.h"
 #include "port/spm.h" /* a companion's Pixl look (portSpmPixlGhostStandIn) */
 #include "port/statesync.h"
@@ -90,15 +91,7 @@ static int slotOf(int which) {
 }
 
 static int ours(int w) {
-    AnimationPose* p;
-    unsigned magic;
-    if (sGhost[w].pose1 == 0) {
-        return 0;
-    }
-    p = animPoseGetAnimPosePtr(sGhost[w].pose1 - 1);
-    memcpy(&magic, p->pad_16C, sizeof(magic));
-    return (p->flags & ANIM_POSE_FLAG_USED) && magic == GHOST_MAGIC + (unsigned)w &&
-           !strcmp(animPoseGetAnimBaseDataPtr(sGhost[w].pose1 - 1)->fileName, sGhost[w].model);
+    return portPoseMine(sGhost[w].pose1 - 1, GHOST_MAGIC + (unsigned)w, sGhost[w].model);
 }
 
 static void letGo(int w) {
@@ -284,12 +277,9 @@ static int load(int w, const char* model) {
             return 0;
         }
         p = animPoseGetAnimPosePtr(id);
-        {
-            const unsigned magic = GHOST_MAGIC + (unsigned)w;
-            memcpy(p->pad_16C, &magic, sizeof(magic));
-        }
         g->pose1 = id + 1;
         snprintf(g->model, sizeof(g->model), "%s", model);
+        portPoseTake(id, GHOST_MAGIC + (unsigned)w, g->model);
         g->anim[0] = '\0';
         ssLog("ghost: other %d's %s model %s loaded (pose %d)", w / PER,
               w % PER == PARTNER    ? "partner's"

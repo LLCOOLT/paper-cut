@@ -162,7 +162,9 @@ static const char* addNote(int state) {
         case PORT_ADD_THEY:
             return "They asked you: {A} says yes.";
         case PORT_ADD_ASKED:
-            return "Asked. It's done once they say yes too.";
+            /* (a guest in this adventure isn't asked while its host's menu holds the world: portStateSyncFieldCalm) */
+            return portStateSyncCoopHost() ? "Asked: they see it once your menu is closed. It's done once they say yes too."
+                                           : "Asked. It's done once they say yes too.";
         case PORT_ADD_FRIENDS:
             return "You're friends: play together from Friends, with no code.";
         case PORT_ADD_OLD:

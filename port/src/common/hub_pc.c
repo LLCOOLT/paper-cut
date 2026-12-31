@@ -20,6 +20,7 @@
 #include "port/online_sock.h"
 #include "port/race_room.h"
 #include "port/statesync.h"
+#include "port/pose_mine.h"
 #include "driver/animdrv.h"
 #include "driver/dispdrv.h"
 #include "driver/seqdrv.h"
@@ -340,15 +341,7 @@ static void pipeClose(void) {
 
 /* ---- the ghosts ---- */
 static int ours(int i) {
-    AnimationPose* p;
-    unsigned magic;
-    if (H.w[i].pose1 == 0) {
-        return 0;
-    }
-    p = animPoseGetAnimPosePtr(H.w[i].pose1 - 1);
-    memcpy(&magic, p->pad_16C, sizeof(magic));
-    return (p->flags & ANIM_POSE_FLAG_USED) && magic == GHOST_MAGIC + (unsigned)i &&
-           !strcmp(animPoseGetAnimBaseDataPtr(H.w[i].pose1 - 1)->fileName, H.w[i].model);
+    return portPoseMine(H.w[i].pose1 - 1, GHOST_MAGIC + (unsigned)i, H.w[i].model);
 }
 
 static void letGo(int i) {
@@ -400,12 +393,9 @@ static int load(int i, const char* model) {
     if (id < 0) {
         return 0;
     }
-    {
-        const unsigned magic = GHOST_MAGIC + (unsigned)i;
-        memcpy(animPoseGetAnimPosePtr(id)->pad_16C, &magic, sizeof(magic));
-    }
     w->pose1 = id + 1;
     snprintf(w->model, sizeof(w->model), "%s", model);
+    portPoseTake(id, GHOST_MAGIC + (unsigned)i, w->model);
     w->anim[0] = '\0';
     return 1;
 }

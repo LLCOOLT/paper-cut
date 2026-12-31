@@ -56,6 +56,7 @@ static struct {
     unsigned kindWrites[8]; /* the pin's writes by kind (WK_*), for the status line */
     /* the host */
     uint32_t outRev;
+    unsigned holds; /* the guests whose game holds this world now, a bit each (shareTheirs) */
     uint32_t session; /* this host's own (a new one each time it opens a room: a guest's rev from another is
                          nothing to it) */
     unsigned refused; /* progress a guest playing together sent (a protocol error: a newer guest never does) */
@@ -441,6 +442,18 @@ static int worldShadowOwned(void) {
     return W.hostOn && G.on && ssNetIsHost() && coopTogether() && !modeHold();
 }
 
+/* the host: that guest's game holds this world now (SS_ALL: everyone's), whatever it played before */
+static void worldHoldsSet(int player) {
+    int p;
+    W.holds |= player == SS_ALL ? ~0u : 1u << player;
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        if (player == SS_ALL || player == p) {
+            G.pl[p].titleFile = 0;
+            G.pl[p].replay = REPLAY_NONE;
+        }
+    }
+}
+
 /* the host: its whole world, at its revision, to a guest (SS_ALL: every one) */
 static void worldSnapshot(int to) {
     static uint8_t sBuf[16 + sizeof(Progress) + WORLD_DONE_BYTES];
@@ -462,6 +475,7 @@ static void worldSnapshot(int to) {
         n += worldDonePut(sBuf + n); /* (after the world: an older game reads no further) */
     }
     ssNetSendRelTo(to, SS_R_WSNAP, sBuf, n);
+    worldHoldsSet(to);
     if (to == SS_ALL) {
         ssLog("world: the whole world at rev %u to every player (story %d)", W.outRev, G.shadow.gsw0);
     } else {
@@ -479,6 +493,9 @@ static void worldHaveRel(int from, const uint8_t* p, size_t n) {
     memcpy(&rev, p, 4);
     memcpy(&hash, p + 4, 8);
     memcpy(&session, p + 12, 4);
+    if (rev != 0 && W.session != 0 && session == W.session) {
+        worldHoldsSet(from); /* (a party game on or not) */
+    }
     if (!worldHost() || !G.baseline) {
         return; /* (the session's own snapshot comes once there's a file's world) */
     }
@@ -1022,6 +1039,17 @@ size_t ssWorldNext(uint8_t* out) {
     return WORLD_HDR;
 }
 
+/* a watcher's game holds the host's world too, the pin writes it (and in a room where each plays their own game, the
+   host's progress is merged into it): never saved over its own file, and its own game to go back to */
+static void watcherTakes(void) {
+    if (!sHostWorld) {
+        ownKeepTry(1);
+        K.ownSlot = coopOwnFile();
+        sHostWorld = 1;
+    }
+    snprintf(sWorldRoom, sizeof(sWorldRoom), "%s", ssNetCode());
+}
+
 /* a guest: the host's whole world */
 static void worldSnapRel(const uint8_t* p, size_t n) {
     uint32_t rev, session;
@@ -1063,12 +1091,8 @@ static void worldSnapRel(const uint8_t* p, size_t n) {
         /* (the co-op guest's bookkeeping: its own file to go back to, the area's, the join's step 4. The host's
            whole world says it plays together, whatever this game has heard of the host's pick yet) */
         takeSnapshot(&W.mirror);
-    } else if (!sHostWorld) {
-        /* (a watcher's game holds the host's world too, the pin writes it: never saved over its own file, and its own
-           game to go back to) */
-        ownKeepTry(1);
-        K.ownSlot = coopOwnFile();
-        sHostWorld = 1;
+    } else {
+        watcherTakes();
     }
     readProgress(&G.shadow);
     ssLog("world: the host's whole world taken at rev %u (story %d%s)", rev, W.mirror.gsw0,
@@ -1097,6 +1121,255 @@ static int worldRefuse(int from, int type) {
               from, type);
     }
     return 1;
+}
+
+/* ---- whose progress crosses (port/progress_share.h: the one rule; docs/STATE_SYNC.md) ---- */
+
+static PortSharePlay sharePlay(void) {
+    return coopTogether() ? PORT_SHARE_TOGETHER : C.pick < 0 ? PORT_SHARE_OWN : PORT_SHARE_PARTY;
+}
+
+static PortShareGame shareMine(void) {
+    if (sHostWorld && (ssNetIsHost() || strcmp(sWorldRoom, ssNetCode()) == 0)) {
+        return PORT_SHARE_WORLD;
+    }
+    if (sHostWorld) {
+        return PORT_SHARE_TITLE; /* (another room's host's, still in memory: nobody's here) */
+    }
+    if (portTitleTempFile()) {
+        return G.watch ? PORT_SHARE_FILE : PORT_SHARE_TITLE; /* (a watcher gives none and shows the host's in it) */
+    }
+    if (portChapterActive() > 0) {
+        return PORT_SHARE_REPLAY;
+    }
+    return ssNetIsHost() ? PORT_SHARE_WORLD : PORT_SHARE_FILE;
+}
+
+/* player p's, as far as this game knows. The host knows whose game holds its world (W.holds); a guest hears of another
+   guest's only through the host, which passes on what crosses */
+static PortShareGame shareTheirs(int p) {
+    if (p >= 1 && p <= SS_PLAYERS && G.pl[p].titleFile) {
+        return PORT_SHARE_TITLE;
+    }
+    if (p >= 1 && p <= SS_PLAYERS && G.pl[p].replay != REPLAY_NONE) {
+        return PORT_SHARE_REPLAY;
+    }
+    return !ssNetIsHost() || (p >= 1 && p <= SS_PLAYERS && (W.holds >> p & 1)) ? PORT_SHARE_WORLD : PORT_SHARE_FILE;
+}
+
+/* progress goes between this game and player p's, either way */
+static int progressCrosses(int p) {
+    return portShareCrosses(sharePlay(), shareMine(), shareTheirs(p));
+}
+
+/* ... with anyone it is linked to */
+static int progressAny(void) {
+    int p;
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        if (p != ssNetMe() && ssNetLinked(p) && progressCrosses(p)) {
+            return 1;
+        }
+    }
+    return sharePlay() == PORT_SHARE_TOGETHER;
+}
+
+static PortShareKind relKind(int type); /* (statesync_pc.c's end: every message's name is known there) */
+
+/* another player's scene, act or world may reach into this game, and this one's into theirs */
+int ssHostsCross(void) {
+    return portShareKindCrosses(sharePlay(), PORT_SHARE_K_HOST);
+}
+
+/* What the room plays by its pick alone. A raid, a versus fight or a Lua mode ends in each game at its own moment: the
+   host out of it first, its whole world, its changes and its next scene come while this game is still in it. They wait
+   for its end here (relMustWait, sceneFrame), as what the host's world sends always did, and aren't lost */
+static PortSharePlay roomPlay(void) {
+    return pickTogether(C.pick) ? PORT_SHARE_TOGETHER : sharePlay();
+}
+
+int ssHostsRoom(void) {
+    return portShareKindCrosses(roomPlay(), PORT_SHARE_K_HOST);
+}
+
+/* a reliable message as it comes (one that waits is asked before it waits: it belongs to what was played then): 1 it is
+   taken, and passed on */
+static int relCrosses(int from, int type, const uint8_t* p, size_t n) {
+    static unsigned sSaid;
+    const int waits = type < SS_R_BATTLE || type == SS_R_SCENE; /* (takeRel; a scene's start: sceneFrame) */
+    if (portShareKindCrosses(waits ? roomPlay() : sharePlay(), relKind(type)) || (type == SS_R_SCENE && !ssSceneStarts(p, n))) {
+        return 1; /* (a scene's end always comes: this game may be held for it still, from when it was together) */
+    }
+    if (sSaid++ < 8) {
+        ssLog("player %d's message (type %d) not taken: %s", from, type,
+              relKind(type) == PORT_SHARE_K_NEW ? "not known here" : "everyone is in their own place here");
+    }
+    return 0;
+}
+
+/* a message of a file's progress (progressType) to a player (SS_ALL: every one): the only way out for one */
+static void progressOut(int to, int type, const void* p, size_t n) {
+    int q;
+    for (q = 1; q <= SS_PLAYERS; q++) {
+        if (q != ssNetMe() && (to == SS_ALL || to == q) && progressCrosses(q)) {
+            ssNetSendRelTo(q, type, p, n);
+        }
+    }
+}
+
+/* the title's no-save file (title_menu_aurora.c tempPrepare), which an older game sends as any other's: it stands at the
+   story table's last step, and the story as it is played ends one before (gor_00.c, STORY_STG9_02_RETURN_TO_ROGUEPORT).
+   Its level, partners and Star Powers say nothing: it is played on, and the host's progress is made one with it */
+static int titleProgress(const Progress* r) {
+    return r->gsw0 >= STORY_STG9_END_ROGUEPORT && !openStamp(r->gsw);
+}
+
+/* the chapter this file is in the middle of again, as Chapter select marks it in the save (chapters_aurora.c mark) */
+static int replayMark(const Progress* r) {
+    int i, chapter = 0;
+    for (i = 0; i < 4; i++) {
+        const int f = PORT_GSWF_CHAPTER_REPLAY_FIRST + i;
+        chapter |= (int)(r->gswf[f / 32] >> (f % 32) & 1u) << i;
+    }
+    return chapter;
+}
+
+/* ... with its story moved: 0.7.1's Trick practice warps in a room too, and says nothing of it. Known by what is lent in
+   it: the last bosses are in its Tattle Log, which no file has before its story is over (a New Game+ that kept the Log
+   apart), and Star Powers whose Crystal Stars it doesn't have. It may have those since, from the host it was made one
+   with; it is still the title's then, if it was before (was), unless its story is over with all of them */
+static int titleMoved(const Progress* r, int was) {
+    static const uint16_t kLast[] = {UNIT_GLOOMTAIL, UNIT_BOWSER_CHAPTER8, UNIT_GRODUS, UNIT_SHADOW_QUEEN_DEMON,
+                                     UNIT_BONETAIL};
+    size_t k;
+    int i, all = 1, lent = 0;
+    for (k = 0; k < sizeof(kLast) / sizeof(kLast[0]); k++) {
+        const int f = GSWF_TATTLE_BASE + kLast[k];
+        if (!(r->gswf[f / 32] >> (f % 32) & 1u)) {
+            return 0;
+        }
+    }
+    for (i = 1; i <= 7; i++) {
+        if (!(r->stats.partyFlags[i] & POUCH_PARTY_FLAG_JOINED)) {
+            return 0;
+        }
+        if (r->count[L_KEY][ITEM_DIAMOND_STAR + i - 1] == 0) {
+            all = 0;
+            lent |= r->stats.starPowers >> i & 1;
+        }
+    }
+    if (r->stats.level < 15 || openStamp(r->gsw)) {
+        return 0;
+    }
+    return was ? !(all && r->gsw0 >= STORY_STG9_02_RETURN_TO_ROGUEPORT) : lent;
+}
+
+/* a player's whole progress as it comes: is it the title's file? Once it was, a later one is another when nothing in it is
+   the title's and no chapter is played again in it, when the player has been on their title since, where a file is
+   chosen, or when it says that it is their own */
+static void titleLook(int from, const uint8_t* p, size_t n) {
+    static Progress sLook; /* (the payload sits at any offset) */
+    Other* o = &G.pl[from];
+    const int own = ownFileSaid(p, n);
+    memcpy(&sLook, p, sizeof(sLook));
+    if (!own && (titleProgress(&sLook) || titleMoved(&sLook, o->titleFile && !o->titleAnew))) {
+        o->titleFile = 1;
+        o->titleRun = ssNetSessionOf(from);
+        o->titleAnew = 0;
+    } else if (own || o->titleAnew || !replayMark(&sLook)) {
+        o->titleFile = 0;
+    }
+}
+
+/* A 0.7.1 game in Chapter select doesn't say so (a 1.0 game sends nothing of one: shareMine). The chapter's flags and
+   words cleared for it went out as a change like any, and this player's own finished story lost that chapter. It is known by
+   the chapter in its whole progress, or by the story flags cleared all at once: the game itself never clears any of
+   those. It is over with the story finished again, but the rest of what is put back then goes out in the same moment, items
+   and all, and none of it is a change either: over with their next digest, then, or another whole progress. (A guest hears
+   no digest of another guest's: some seconds after.) 1: the message is the replay's, not taken */
+#define REPLAY_CLEARS 16
+#define REPLAY_REST_MS 5000
+static int replayLook(int from, int type, const uint8_t* p, size_t n) {
+    Other* o = &G.pl[from];
+    int was;
+    size_t at;
+    if (o->replay == REPLAY_OVER && !ssNetIsHost() && from != 1 && ssNetMs() - o->replayEnd > REPLAY_REST_MS) {
+        o->replay = REPLAY_NONE;
+        ssLog("merge: player %d is back in their own story: shared again", from);
+    }
+    was = o->replay;
+    if (type == SS_R_SNAPSHOT) {
+        static Progress sLook;
+        memcpy(&sLook, p, sizeof(sLook));
+        o->older = !ownFileSaid(p, n);
+        o->replay = o->older && replayMark(&sLook) != 0 ? REPLAY_ON : REPLAY_NONE;
+    } else if (type == SS_R_GSWF && o->older) {
+        int cleared = 0;
+        for (at = 0; at + 10 <= n; at += 10) {
+            uint32_t bits = rd32(p + at + 6) & shareFlagBits(rd16(p + at) & 0xFF, BITS_BARE);
+            for (; bits != 0; bits &= bits - 1) {
+                cleared++;
+            }
+        }
+        o->replay = cleared >= REPLAY_CLEARS ? REPLAY_ON : was;
+    } else if (type == SS_R_GSW0 && was == REPLAY_ON && n >= 4) {
+        o->replay = (int32_t)rd32(p) >= STORY_STG9_02_RETURN_TO_ROGUEPORT ? REPLAY_OVER : REPLAY_ON;
+        o->replayEnd = ssNetMs();
+    } else if (type == SS_R_DIGEST && was == REPLAY_OVER) {
+        o->replay = REPLAY_NONE;
+    }
+    if ((was == REPLAY_NONE) != (o->replay == REPLAY_NONE)) {
+        ssLog("merge: player %d %s", from,
+              was == REPLAY_NONE ? "plays a chapter again (0.7.1): none of it is shared" : "is back in their own story: shared again");
+        if (was != REPLAY_NONE && (ssNetIsHost() || from == 1)) {
+            sResumeMerge |= 1u << from; /* (the two files made one, as after a party game) */
+        }
+    }
+    return was != REPLAY_NONE && type != SS_R_SNAPSHOT;
+}
+
+/* a message of a file's progress came from a player: 1 it may be taken (and passed on). The only way in for one */
+static int progressTaken(int from, int type, const uint8_t* p, size_t n) {
+    static unsigned sSaid;
+    int replay = 0;
+    if ((type != SS_R_SNAPSHOT || n >= sizeof(Progress)) && from >= 1 && from <= SS_PLAYERS && !coopTogether() &&
+        !(ssNetIsHost() && sFlushing)) { /* (the host looked as it came: one that waited is older than those since) */
+        if (type == SS_R_SNAPSHOT) {
+            titleLook(from, p, n);
+        }
+        replay = !G.watch && replayLook(from, type, p, n);
+    }
+    if (!replay && progressCrosses(from) && !(G.watch && !sHostWorld && type != SS_R_SNAPSHOT && !coopTogether())) {
+        return 1; /* (a watcher's own file takes no change: its copy begins with a whole progress, watcherTakes) */
+    }
+    if (type == SS_R_SNAPSHOT || sSaid++ < 8) {
+        ssLog("merge: player %d's progress (type %d) not taken: each file is its player's own here", from, type);
+    }
+    return 0;
+}
+
+/* the host: that player's game holds this world no more (SS_ALL: nobody's does). A session begun again by the same run of
+   their game (the link's numbering lost) finds it in the file it was in: the title's stays the title's */
+static void worldHoldsClear(int player) {
+    W.holds &= player == SS_ALL ? 0u : ~(1u << player);
+    if (player >= 1 && player <= SS_PLAYERS && G.pl[player].titleRun != ssNetSessionOf(player)) {
+        G.pl[player].titleFile = 0;
+    }
+}
+
+/* each frame: a player on their title or their file select has let the host's world go (their next one may be their own),
+   and what they play next is looked at anew. And a world taken over with the room (the hand-off) is this room's */
+static void worldHoldsFrame(void) {
+    int p;
+    if (ssNetIsHost() && sHostWorld) {
+        snprintf(sWorldRoom, sizeof(sWorldRoom), "%s", ssNetCode());
+    }
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        const int seq = G.pl[p].info.seq;
+        if (G.pl[p].info.valid && (seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_LOGO)) {
+            W.holds &= ~(1u << p);
+            G.pl[p].titleAnew = 1; /* (not cleared here: the word of where they are may be older than their progress) */
+        }
+    }
 }
 
 /* the logs' world line (each status line): this game's revision and the hash of what it holds */

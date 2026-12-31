@@ -3796,7 +3796,7 @@ const CHECKS_A_DAY = 50;
 // The releases with leaderboards, as their games name themselves (PORT_VERSION): a board is one release's, and no
 // other version gets one. ADD THE NEW RELEASE HERE and deploy before it's out (limits.mjs fails without it), or
 // name it in RELAY_BOARD_VERSIONS (a [vars] entry, separated by spaces: a playtest's build).
-const BOARD_VERSIONS = ["0.4.0", "0.4.1", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.7.0", "0.7.1"];
+const BOARD_VERSIONS = ["0.4.0", "0.4.1", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.7.0", "0.7.1", "0.7.2"];
 const BOARD_GAMES = ["G8ME01", "G8MP01", "G8MJ01"]; // the discs: US, EU, JP
 
 function realBoard(env, board, game, v) {
@@ -4353,8 +4353,9 @@ export class Board extends Answering {
 //   player <I> <NAME, percent-encoded>      (each player)
 //   claim <CELL> <I>                        (each square claimed)
 //
-// A claim on a square already claimed changes nothing: the first stays. A room
-// forgets everything BINGO_LIFETIME_MS after it was made.
+// A claim on a square already claimed changes nothing: the first stays. One asked
+// with another card's seed is for that card (a player who joins with one in play):
+// not taken. A room forgets everything BINGO_LIFETIME_MS after it was made.
 const BINGO_SEED = /^[0-9A-Z_-]{1,24}$/;
 const BINGO_PLAYERS = 8;
 const BINGO_CELLS = 25;
@@ -4392,7 +4393,8 @@ export class Bingo extends Answering {
       room.players.push(name);
       you = room.players.length - 1;
     }
-    for (const c of (params.get("claim") || "").split(",").slice(0, BINGO_CELLS)) {
+    const claims = seed === room.seed ? params.get("claim") || "" : "";
+    for (const c of claims.split(",").slice(0, BINGO_CELLS)) {
       const cell = Number.parseInt(c, 10);
       if (cell >= 0 && cell < BINGO_CELLS && !(cell in room.claims)) {
         room.claims[cell] = you;

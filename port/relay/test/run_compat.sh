@@ -25,6 +25,8 @@ node "$here/mail.mjs" "$here/../src/index.js"
 node "$here/echoes.mjs" "$here/../src/index.js"
 # the weekend goal (the next release): this worker alone
 node "$here/goal.mjs" "$here/../src/index.js"
+# the lockout Bingo rooms, and a player who joins one with another card in play (1.0): this worker alone
+node "$here/bingo.mjs" "$here/../src/index.js"
 # fair shares, the day's end, wrong codes, real boards, what is kept (0.7.1): this worker alone
 node "$here/limits.mjs" "$here/../src/index.js"
 # who hosts a room: the number, the names, and a modified guest (0.7.1): this worker alone

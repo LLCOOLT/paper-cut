@@ -139,7 +139,15 @@ static struct {
     int pending;
     int32_t week, players;
     unsigned long long at; /* when it came: a game still loading or in a battle takes it once free, for 20 s */
+    int said;              /* the player told that it waits for them */
 } sRaid;
+
+/* the host: its raid as said to the guests (none: no players), and the session of each one who has heard it
+   (G.sessEpoch; 0 none, or their link gone since) */
+static struct {
+    int32_t m[2];
+    uint32_t told[SS_PLAYERS + 1];
+} sRaidOut;
 
 int portStateSyncPlayersNow(void) {
     int p, n = 1;
@@ -180,6 +188,16 @@ int portStateSyncPlayerCardArenas(int player) {
     return portStateSyncPlayerInRoom(player) && (player == ssNetMe() || (G.pl[player].caps & PLAYER_CAP_ARENAS) != 0);
 }
 
+int portStateSyncRoundRooms(void) {
+    int p;
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        if (p != ssNetMe() && ssNetLinked(p) && !(G.pl[p].caps & PLAYER_CAP_ROUNDS)) {
+            return 0; /* (one not heard from yet too) */
+        }
+    }
+    return 1;
+}
+
 int portStateSyncPlayerHere(int player) {
     if (!portStateSyncLinked() || player < 1 || player > SS_PLAYERS) {
         return 0;
@@ -193,32 +211,84 @@ int portStateSyncOthersAway(void) {
         return 0;
     }
     for (p = 1; p <= SS_PLAYERS; p++) {
-        /* (in the room but its keys still off, coming in: not free for an invitation yet) */
-        n += present(p) && !G.pl[p].info.watch && (!hereIn(p) || G.pl[p].info.keysOff || G.pl[p].info.inBattle);
+        /* (in the room but its keys still off, coming in: not free for an invitation yet. Loading a room it says nothing,
+           a slow phone for longer than present waits (awayFor: 2 or 6 s): on its way as well. Counted as gone, the
+           host's raid began without it, and it only watched. Not one who stepped away: their link is kept for minutes) */
+        n += p != ssNetMe() && portStateSyncPlayerInRoom(p) && !ssPlayerAway(p) && !G.pl[p].info.watch &&
+             (!hereIn(p) || G.pl[p].info.keysOff || G.pl[p].info.inBattle);
     }
     return n;
 }
 
 void portStateSyncRaidSend(int week, int players) {
-    int32_t m[2];
+    if (!portStateSyncOn() || !ssNetIsHost()) {
+        return;
+    }
+    /* (kept with nobody in the room yet as well: who comes in during the fight is told of it, raidLateFrame) */
+    sRaidOut.m[0] = week;
+    sRaidOut.m[1] = players;
+    memcpy(sRaidOut.told, G.sessEpoch, sizeof(sRaidOut.told));
     if (portStateSyncPartyRole() != 1) {
         return;
     }
-    m[0] = week;
-    m[1] = players;
-    ssNetSendRelTo(SS_ALL, M_RAID_START, m, sizeof(m));
+    ssNetSendRelTo(SS_ALL, M_RAID_START, sRaidOut.m, sizeof(sRaidOut.m));
     ssLog("raid: started here (week %d, %d players): sent to every guest", week, players);
 }
 
-int portStateSyncRaidTake(int* week, int* players) {
+/* the host in a raid: who came in since it began, to watch or to play along in the host's adventure, is told of it as
+   well. Their game followed the host's to the boss's room, but without a raid of its own it has neither the enemy fought
+   there nor the raid's rules: it asked to come into the fight again and again and never saw it ("Watch a raid" joins one
+   already on as well). So is who plays along and had a link gone for longer than their game waits for: its raid ended.
+   Not who plays their own game: they stay in it. Not a 0.7.1 game: told in the boss's room, it loads the room again, loses
+   that enemy and stands there as before, then with a raid to lose. And nobody while the host's fight can't be come into:
+   told of it, a friend waited for the invitation in vain and fought the boss alone, two fights of one raid */
+static void raidLateFrame(void) {
+    int p;
+    if (!raidHold() || !ssNetIsHost() || sRaidOut.m[1] <= 0 || (gp->inBattle && !portStateSyncSharedBattle())) {
+        return;
+    }
+    for (p = 2; p <= SS_PLAYERS; p++) {
+        const Other* o = &G.pl[p];
+        if (o->count == 0) {
+            continue; /* (not a word since their game came: the last report is from the one before) */
+        }
+        if (sRaidOut.told[p] == 0 && o->info.inBattle) {
+            sRaidOut.told[p] = G.sessEpoch[p]; /* (in the fight, or it was as its link went: that one isn't come into again) */
+        }
+        /* (once in the field: their game keeps the word 20 s, and a phone's app opened again may load for longer) */
+        if (present(p) && (o->info.watch || o->info.coop) && o->info.seq == SEQ_GAME && !o->info.inBattle &&
+            (o->caps & PLAYER_CAP_ROUNDS) && sRaidOut.told[p] != G.sessEpoch[p]) {
+            sRaidOut.told[p] = G.sessEpoch[p];
+            ssNetSendRelTo(p, M_RAID_START, sRaidOut.m, sizeof(sRaidOut.m));
+            ssLog("raid: player %d came %s: told", p, o->info.watch ? "to watch it" : "into it");
+        }
+    }
+}
+
+static void raidSession(int player) {
+    if (player >= 1 && player <= SS_PLAYERS) {
+        sRaidOut.told[player] = 0;
+    }
+}
+
+int portStateSyncRaidTake(int isFree, int* week, int* players) {
     if (!sRaid.pending) {
         return 0;
     }
-    sRaid.pending = 0;
     if (ssNetMs() - sRaid.at > 20000) {
+        sRaid.pending = 0;
         ssLog("raid: the host's start came 20 s ago and this game wasn't free since: not joined");
         return 0;
     }
+    if (!isFree) {
+        if (!sRaid.said && ssNetMs() - sRaid.at > 1000) { /* (not for a jump or a box just closing) */
+            sRaid.said = 1;
+            ssLog("raid: the host started one, but this player isn't free: asked to come out");
+            portCoopNotice("The host started a raid: stand free outdoors within 20 seconds to join.");
+        }
+        return 0;
+    }
+    sRaid.pending = 0;
     *week = sRaid.week;
     *players = sRaid.players;
     return 1;
@@ -232,9 +302,11 @@ int portStateSyncRaidTake(int* week, int* players) {
 #include "port/rogue.h"
 #define towerOn() portTowerActive()
 #define towerFloor() portTowerFloor()
-#else
+#define towerSeed() portTowerSeed()
+#elif !defined(towerOn) /* (a test's own) */
 #define towerOn() 0
 #define towerFloor() 0
+#define towerSeed() 0u
 #define PORT_TOWER_FLOORS 0 /* (no tower here: no floor of it followed) */
 #endif
 
@@ -243,11 +315,14 @@ static struct {
     uint32_t kind, seed;
     unsigned long long at;
     unsigned followAt; /* G.frame of the last follow asked */
+    int begun;         /* the host's start for everyone was taken here: the next floors are everyone's too (2: this
+                          player has been on one of them). Over once they are out of there */
 } sTogether;
 
 static void ssModesReset(void) {
     memset(&sParty, 0, sizeof(sParty));
     memset(&sRaid, 0, sizeof(sRaid));
+    memset(&sRaidOut, 0, sizeof(sRaidOut));
     memset(&sTogether, 0, sizeof(sTogether));
 }
 
@@ -531,8 +606,55 @@ static void lookFrame(void) {
 }
 
 /* the floor this player stands on: the Pit's 1000 + floor (1-100), the tower's 2000 + floor, a roguelike run's
-   3000 + its floor (together) or 4000 + 100 player + floor (each their own: rogue_net_aurora.c), 0 */
+   3000 + its floor (together) or 4000 + 100 player + floor (each their own: rogue_net_aurora.c), 0. The tower's floors
+   are its seed's: two climbs of two seeds are two places, on one floor number or not. In a room where every game knows
+   it (towerSeeds) a climb's floor has the seed over it, FLOOR_SEEDED | seed << 8 | floor */
+#define FLOOR_SEEDED 0x40000000
+/* every game in the room knows a floor with its seed, the guests this one hears of through the host too: each of them says
+   what a 0.7.1 one among them can read. (One not heard from yet counts from its first word on) */
+static int towerSeeds(void) {
+    int p;
+    for (p = 1; p <= SS_PLAYERS; p++) {
+        if (ssPlayerIn(p) && G.pl[p].info.valid && !(G.pl[p].caps & PLAYER_CAP_ROUNDS)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int floorKind(int floor) { /* the same for two floors of one place */
+    return floor >= FLOOR_SEEDED ? floor >> 8 : floor / 1000;
+}
+static int floorNumber(int floor) {
+    return floor >= FLOOR_SEEDED ? floor & 0xFF : floor % 1000;
+}
+static int floorTower(int floor) {
+    return floor >= FLOOR_SEEDED || floor / 1000 == 2;
+}
+/* two floors of one place. (A climb said without its seed is any climb's: a 0.7.1 game's, or one's whose room has heard of
+   the 0.7.1 game a moment before this one, or after it) */
+static int floorOfOne(int a, int b) {
+    return floorKind(a) == floorKind(b) ||
+           (floorTower(a) && floorTower(b) && (a < FLOOR_SEEDED || b < FLOOR_SEEDED));
+}
+static int floorSame(int a, int b) {
+    return floorOfOne(a, b) && floorNumber(a) == floorNumber(b);
+}
+
+/* the host's climb of the tower, for who plays along in its world or watches it: their own game has no climb, and followed
+   the host by the room's name alone, on no floor: the host's Mario wasn't there for them. It is the floor their game says of
+   that room; 0 none. Never once each is in their own game (the host's pick in the middle of a session): the copy of its
+   world stays in memory then (sHostWorld), but where this player goes, and any climb begun there, is their own */
+static int hostTowerFloor(void) {
+    const SsPeer* h = &G.pl[1].info;
+    return !ssNetIsHost() && (G.watch || (sHostWorld && coopTogether())) && h->valid && floorTower(h->modeFloor) &&
+                   !strncmp(h->map, gp->currentMapName, sizeof(h->map))
+               ? h->modeFloor
+               : 0;
+}
+
 static int myModeFloor(void) {
+    int hosts;
     if (gp == NULL) {
         return 0;
     }
@@ -544,6 +666,13 @@ static int myModeFloor(void) {
         }
     }
 #endif
+    if ((hosts = hostTowerFloor()) != 0) {
+        return hosts;
+    }
+    if (towerOn() && towerSeeds()) { /* (before the Pit's: the climb's battles are all in one room, named "jon_tw") */
+        const unsigned seed = towerSeed() * 2654435761u; /* (22 bits of it: seeds are often dates, one after another) */
+        return FLOOR_SEEDED | (int)(seed >> 10) << 8 | (towerFloor() & 0xFF);
+    }
     if (!strncmp(gp->currentMapName, "jon", 3)) {
         return 1000 + G.pitFloor + 1;
     }
@@ -599,6 +728,7 @@ int portStateSyncTogether(int kind, const char** why) {
     if (!startTogether(m[0], m[1], why)) {
         return 0;
     }
+    sTogether.begun = 1;
     ssNetSendRelTo(SS_ALL, M_TOGETHER, m, sizeof(m));
     ssLog("together: %s started here (seed %u): sent to every guest", kind == PORT_TOGETHER_PIT ? "the Pit" : "the tower",
           m[1]);
@@ -608,11 +738,11 @@ int portStateSyncTogether(int kind, const char** why) {
 /* another player's floor, fit to follow (their word is another program's): the Pit's 1..100 in one of its
    rooms (a map of this game's world, "jon"), the tower's 1..PORT_TOWER_FLOORS */
 static int peerFloorOk(const SsPeer* o) {
-    const int kind = o->modeFloor / 1000, floor = o->modeFloor % 1000;
-    if (kind == 1) {
+    const int floor = floorNumber(o->modeFloor);
+    if (o->modeFloor / 1000 == 1) {
         return floor >= 1 && floor <= 100 && !strncmp(o->map, "jon", 3) && ssMapNameOk(o->map, sizeof(o->map));
     }
-    return kind == 2 && floor >= 1 && floor <= PORT_TOWER_FLOORS;
+    return floorTower(o->modeFloor) && floor >= 1 && floor <= PORT_TOWER_FLOORS;
 }
 
 static void modesFrame(void) {
@@ -622,6 +752,12 @@ static void modesFrame(void) {
         return;
     }
     lookFrame();
+    raidLateFrame();
+    if (sTogether.begun && G.seq == SEQ_GAME && (mine / 1000 == 1 || floorTower(mine))) {
+        sTogether.begun = 2;
+    } else if (sTogether.begun == 2 && ((G.seq == SEQ_GAME && mine == 0) || G.seq == SEQ_TITLE)) {
+        sTogether.begun = 0;
+    }
     /* (never under this game's open Start menu: a map change there wiped it with the field still hidden behind
        its backdrop, followHeld) */
     if (sTogether.pending && sTogether.at != 0 && ssNetMs() - sTogether.at > 20000) {
@@ -632,6 +768,7 @@ static void modesFrame(void) {
         const char* why = NULL;
         sTogether.pending = 0;
         if (startTogether(sTogether.kind, sTogether.seed, &why)) {
+            sTogether.begun = 1;
             portCoopNotice(sTogether.kind == PORT_TOGETHER_PIT ? "The host started the Pit of 100 Trials for everyone."
                                                               : "The host started the Paper Tower for everyone.");
         } else {
@@ -641,31 +778,37 @@ static void modesFrame(void) {
     }
     /* another player gone on to a higher floor of the same: followed once this player is free */
     if (mine == 0 || G.watch || G.seq != SEQ_GAME || seqCheckSeq() || gp->inBattle || !marioChkKey() || winCheck() ||
-        ssBattleHeld() || G.frame - sTogether.followAt < 60) {
-        return;
+        ssBattleHeld() || G.frame - sTogether.followAt < 60 || coopTogether() || !sTogether.begun) {
+        return; /* (each in their own game, two who are both in the Pit go down it apart: the deeper one took the other
+                   along, past every floor between and its chest. Playing together the guests go where the host is
+                   (statesync_coop_pc.inc), never the host to a guest's floor: a 0.7.1 guest's, or one's who is just coming
+                   in, is their own file's, and the host was taken down to it, in its own file too) */
+    }
+    if (mine / 1000 == 1 && towerOn()) {
+        return; /* (a climb's battle, said as a room of the Pit's for a 0.7.1 friend: no floor of the Pit to go to) */
     }
     for (p = 1; p <= SS_PLAYERS; p++) {
         const SsPeer* o = &G.pl[p].info;
-        if (p != ssNetMe() && present(p) && !o->watch && o->seq == SEQ_GAME && o->modeFloor / 1000 == mine / 1000 &&
-            o->modeFloor > best && peerFloorOk(o)) {
-            best = o->modeFloor;
+        if (p != ssNetMe() && present(p) && !o->watch && o->seq == SEQ_GAME && floorOfOne(o->modeFloor, mine) &&
+            floorNumber(o->modeFloor) > best && peerFloorOk(o)) {
+            best = floorNumber(o->modeFloor);
             who = p;
         }
     }
-    if (best <= mine) {
+    if (best <= floorNumber(mine)) {
         return;
     }
     sTogether.followAt = G.frame;
     if (mine / 1000 == 1) {
         static char sMap[sizeof(G.pl[0].info.map)]; /* (this game's copy: seqSetSeq keeps the pointer) */
         snprintf(sMap, sizeof(sMap), "%s", G.pl[who].info.map);
-        swByteSet(GSW_JON_FLOOR, best % 1000 - 1); /* (1..100: peerFloorOk) */
-        ssLog("pit: player %d is on floor %d: after them to %s", who, best % 1000, sMap);
+        swByteSet(GSW_JON_FLOOR, best - 1); /* (1..100: peerFloorOk) */
+        ssLog("pit: player %d is on floor %d: after them to %s", who, best, sMap);
         seqSetSeq(SEQ_MAP_CHANGE, sMap, "dokan_2");
     } else {
 #ifdef TTYD_BACKEND_AURORA
-        ssLog("tower: player %d is on floor %d: after them", who, best % 1000);
-        portTowerJoinFloor(best % 1000);
+        ssLog("tower: player %d is on floor %d: after them", who, best);
+        portTowerJoinFloor(best);
 #endif
     }
 }
@@ -730,7 +873,7 @@ void ssModesRel(int from, int type, const uint8_t* p, size_t n) {
             break;
         case M_RAID_START: {
             int32_t m[2];
-            if (from != 1 || ssNetIsHost() || n < sizeof(m)) {
+            if (from != 1 || ssNetIsHost() || n < sizeof(m) || (G.watch && raidHold())) { /* (told again: in it already) */
                 return;
             }
             memcpy(m, p, sizeof(m));
@@ -740,6 +883,7 @@ void ssModesRel(int from, int type, const uint8_t* p, size_t n) {
             sRaid.week = m[0];
             sRaid.players = m[1];
             sRaid.pending = 1;
+            sRaid.said = 0;
             sRaid.at = ssNetMs();
             ssLog("raid: the host started one (week %d, %d players)", m[0], m[1]);
             break;

@@ -181,7 +181,7 @@ static void load(void) {
     }
     L.loaded = 1;
     path("letters_box.txt", file, sizeof(file));
-    f = portFopen(file, "r");
+    f = portKeptOpen(file, "r", &L.loaded);
     if (f != NULL) {
         while (fgets(line, sizeof(line), f) != NULL) {
             char a[32], k[64];
@@ -193,8 +193,11 @@ static void load(void) {
         }
         fclose(f);
     }
+    if (!L.loaded) {
+        return; /* (there, but not to be read now: no new address made over it, asked for again) */
+    }
     path("letters.txt", file, sizeof(file));
-    f = portFopen(file, "r");
+    f = portKeptOpen(file, "r", &L.loaded);
     if (f != NULL) {
         while (L.count < PORT_LETTERS_MAX && fgets(line, sizeof(line), f) != NULL) {
             Letter* l = &L.letters[L.count];

@@ -45,7 +45,8 @@ int portCoopBatonHelperSlot(int h, int* slot);
  * The host's game only (a guest's X comes to the host as an action). On a trade the partner's move starts at once:
  * its X goes to Mario's controller the next frame. */
 int portCoopBatonStart(int h);
-/* the trade back (why: the log's reason): instant 1 now, whatever runs (a save, a battle, a scene, a seat left);
+/* the trade back (why: the log's reason): instant 1 now, whatever runs (a save, a battle, a scene, a seat left, a mode
+ * that keeps the file aside), 2 the same with the worn looks left as they are (a mode has just put the file's back);
  * else once no move runs and Mario stands on the ground */
 void portCoopBatonEnd(const char* why, int instant);
 /* cardmgr.c: a save's party ids (slotIndex 0 the partner, 1 the follower), as they were before a trade standing now */

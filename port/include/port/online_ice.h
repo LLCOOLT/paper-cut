@@ -70,6 +70,8 @@ void portIceSignalIn(int link, const uint8_t* p, size_t n);
    now (a try that is over, or a direct one without both yeses at this moment: it goes empty, its number kept); 1 it may;
    2 it may, and it is a direct try's (this computer's addresses): on its way at once, waiting nowhere */
 int portIceMayGo(int link, const uint8_t* p, size_t n);
+/* a yes to a direct connection was taken back, this player's or theirs: what holds an address and hasn't left yet mustn't */
+int portIceTakenBack(int link);
 /* the link's key gone (it's agreed again): the direct way too */
 void portIceStop(int link);
 int portIceUp(int link);   /* messages to that game go direct */

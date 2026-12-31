@@ -101,6 +101,7 @@
 #include "port/split_screen.h"
 #include "port/hud.h"
 #include "port/luigi.h"
+#include "port/results.h"
 #include "port/partner_grab.h" /* (the characters players 2-4 walk pick up field items: portPartnerGrabbers) */
 #include "port/spectate.h"
 #include <dolphin/pad.h>
@@ -1652,13 +1653,25 @@ static void abilityTextFrame(void) {
 
 /* the seat (2-4) whose character's talk or text box is up, 0 none */
 int portCoopTalkSeat(void) {
-    return sCoop.talkEvt >= 0 && sCoop.talkBy >= 0 && sCoop.talkBy < HELPERS ? sCoop.talkBy + 2 : 0;
+    return sCoop.talkEvt >= 0 && !gp->inBattle && sCoop.talkBy >= 0 && sCoop.talkBy < HELPERS ? sCoop.talkBy + 2 : 0;
 }
 
 /* a helper's talk ended: the NPC back to its own script, the controls back */
 static void talkFrame(void) {
     int p;
     if (sCoop.talkEvt < 0) {
+        return;
+    }
+    if (gp->inBattle || seqGetSeq() == SEQ_BATTLE) {
+        /* a fight the talk started: the talk's event isn't in the battle's pool, so it read as over and Mario was free
+           for the rest of it. It waits for the field again, as Mario's own does (npcdrv.c) */
+        return;
+    }
+    if (seqGetSeq() != SEQ_GAME) {
+        /* the talk took Mario to another room (a train, a ship), or the game ended or was loaded: that makes Mario anew
+           and stops every event, so nothing of the talk's is left to give back */
+        sCoop.talkEvt = -1;
+        sCoop.talkNpc = NULL;
         return;
     }
     /* scope dialog input to the helper who started the talk (fall back to controller 1) */
@@ -4490,13 +4503,15 @@ static void seenFrame(void) {
     /* (a kept seat: still there; online, a seated guest still linked while its game catches up, a room change
        a step behind: never "left", only the link's end is) */
     const int has = seatKept(1);
+    /* (a co-op guest's game knows of one seat, its own: let go a moment as the player comes back into the room, it was
+       told that "Player 2 left" on the screen of player 2 himself) */
+    const int guest = portStateSyncCoopGuest();
     int k;
     {
         /* this game was a co-op guest and has left the room: the seats it saw empty are its own leaving, not
            another player's ("Player 2 left: the partner follows Mario." on the screen of the guest who left,
            r40 online_leave_settings). Taken quietly for the next ten seconds */
         static int sWasGuest, sQuiet;
-        const int guest = portStateSyncCoopGuest();
         if (sWasGuest && !guest) {
             sQuiet = 600;
         }
@@ -4528,7 +4543,7 @@ static void seenFrame(void) {
         /* Brothers mode: player 2 is Luigi (in Mario's sections: brothersField) */
         if (has) {
             joined(2, "Player 2 joined: their stick walks Luigi.");
-        } else {
+        } else if (!guest) {
             notice("Player 2 left: Luigi follows Mario.");
         }
         sHad = has;
@@ -4538,7 +4553,7 @@ static void seenFrame(void) {
             joined(2, interludeChar() == 1   ? "Player 2 joined: their stick walks a hologram Peach."
                       : interludeChar() == 2 ? "Player 2 joined: their stick walks one of Bowser's minions."
                                              : "Player 2 joined: their stick walks the partner.");
-        } else if (!has && (coopOn() || portStateSyncOn())) {
+        } else if (!has && !guest && (coopOn() || portStateSyncOn())) {
             notice("Player 2 left: the partner follows Mario.");
         }
         sHad = has;
@@ -4562,7 +4577,7 @@ static void seenFrame(void) {
                                : "Players 3 and 4: {B} on an enemy strikes first, Goombella's {X} tattles, and in "
                                  "battle the partner's turns come round to you.");
                 }
-            } else {
+            } else if (!guest) {
                 notice(k == 0 ? "Player 3 left." : "Player 4 left.");
             }
             sHadMore[k] = more;
@@ -4573,6 +4588,10 @@ static void seenFrame(void) {
         if (portPlayerMenuStartMenuUp() || settingsPageUp()) {
             /* (held while player 1's Start menu is up on this screen: its help box is where it goes; and under
                the settings page, read whole once it's closed) */
+        } else if (portResultsUp()) {
+            /* (a results page over the whole picture: from the start once it's closed. A chapter's end says there whether
+               its recording was saved, and the page came up over the line within a second) */
+            sNotice.age = 0;
         } else if (++sNotice.age >= NOTICE_FRAMES) {
             sNotice.text = NULL;
         } else if (gp->inBattle) {
@@ -5249,6 +5268,9 @@ void portSecondPlayerRoute(void) {
         if (partyGetPtr(PORT_PARTY_SLOT_COMPANION) != NULL || partyGetPtr(PORT_PARTY_SLOT_LENT) != NULL ||
             sOwnFollower) {
             fieldRoute(); /* (co-op ended: the companions go, companionsFrame) */
+        } else {
+            talkFrame(); /* (co-op ended under a talk a helper started, or in its fight: Mario's keys are still the
+                            talk's, and come back at its end) */
         }
         return;
     }

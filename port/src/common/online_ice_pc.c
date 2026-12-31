@@ -90,6 +90,10 @@ int portIceMayGo(int link, const uint8_t* p, size_t n) {
     (void)p;
     return n <= sizeof(PortIceSig);
 }
+int portIceTakenBack(int link) {
+    (void)link;
+    return 0;
+}
 void portIceStop(int link) {
     (void)link;
 }
@@ -1053,6 +1057,15 @@ int portIceMayGo(int link, const uint8_t* p, size_t n) {
         return 0;
     }
     return s->hidden ? 1 : directStands(s) ? 2 : 0;
+}
+
+int portIceTakenBack(int link) {
+    const Slot* s = slotAt(link);
+    if (!portIceWanted()) {
+        return 1;
+    }
+    /* (a yes not known any more, a link made anew, wasn't taken back) */
+    return I.host ? s != NULL && (s->peerSays == 1 || (s->saidRoom != 0 && s->saidRoom != portDirectRoomPrivate() + 1)) : 0;
 }
 
 static int sSoon; /* endTry's: made again at once, and the other game told so */

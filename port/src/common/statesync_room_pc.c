@@ -398,6 +398,11 @@ static int sameMap(const char* m) {
     return gp != NULL && !strncmp(m, gp->currentMapName, 16);
 }
 
+/* ... and its sender's floor this player's: the Pit's are all of a few maps (ssFloorApart) */
+static int sameRoom(const char* m, int floor) {
+    return sameMap(m) && !ssFloorApart(floor);
+}
+
 /* a received number fit to use: finite and within any map (a huge one would spin the game's angle loops) */
 static int sane(float v) {
     return isfinite(v) && fabsf(v) < 1e6f;
@@ -793,8 +798,7 @@ static int npcClear(void* user, const char* name, const float from[3], float to[
 static int ownerNow(void) {
     int p;
     for (p = 1; p <= SS_PLAYERS; p++) {
-        const SsPeer* o = p != ssNetMe() ? ssPeerOf(p) : NULL;
-        if (o != NULL && o->valid && o->owns && sameMap(o->map)) {
+        if (p != ssNetMe() && ssPlayerHere(p) && ssPeerOf(p)->owns) {
             return p;
         }
     }
@@ -2750,6 +2754,8 @@ void ssRoomMessage(int type, const uint8_t* p, size_t n) {
     }
 }
 
+static void heldDead(int from, const char* map, int32_t mask);
+
 /* the other game's defeats record for a map, joined with this game's: the defeats new here (by bit) */
 static int32_t recordDead(const char* map, int32_t mask) {
     FieldBattleData* fb = fbatGetPointer();
@@ -2829,6 +2835,16 @@ static int32_t heldMaskOthers(const char* map) {
         }
     }
     return m;
+}
+
+/* a defeat told since that player's list came: in the list too (it's taken whole by ssRoomDefeatsTaken) */
+static void heldDead(int from, const char* map, int32_t mask) {
+    int i;
+    for (i = 0; from >= 1 && from <= SS_PLAYERS && i < sHeldN[from]; i++) {
+        if (!strncmp(sHeldBy[from][i], map, 16)) {
+            sHeldMask[from][i] |= mask;
+        }
+    }
 }
 
 static int keepHas(const char* map) {
@@ -3048,7 +3064,7 @@ void ssRoomHeldRel(int from, const uint8_t* p, size_t n) {
             continue;
         }
         added = recordDead(e.map, e.mask);
-        if (added != 0 && sameMap(e.map) && gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle) {
+        if (added != 0 && sameRoom(e.map, ssRelFloor()) && seqGetSeq() == SEQ_GAME && !gp->inBattle) {
             killByMask(added, "the other game's defeats record");
         }
     }
@@ -3078,6 +3094,7 @@ int ssRoomDefeatsTaken(void) {
 #define GONE_KEEP_MS 5000
 typedef struct GoneKept {
     int type;
+    int floor; /* the floor it went on (ssRelFloor) */
     GoneMsg m;
     unsigned long long until;
 } GoneKept;
@@ -3151,9 +3168,9 @@ static void laterFrame(void) {
 
 /* 1: done (gone here now, or not this game's room to wait for); 0: the item or object isn't here yet, or a scene of
    this game's own may still use it */
-static int goneApply(int type, const GoneMsg* m) {
+static int goneApply(int type, const GoneMsg* m, int floor) {
     int k;
-    if (gp == NULL || !sameMap(m->map) || seqGetSeq() != SEQ_GAME || gp->inBattle || ssRoomOwnScene()) {
+    if (!sameRoom(m->map, floor) || seqGetSeq() != SEQ_GAME || gp->inBattle || ssRoomOwnScene()) {
         return 0;
     }
     if (type == SS_R_ITEM_GONE) {
@@ -3208,19 +3225,20 @@ static int goneApply(int type, const GoneMsg* m) {
 }
 
 /* a room this game is in or may be going to: in its field, or not in the field (loading, a switch asked) */
-static int goneMayCome(const GoneMsg* m) {
-    return gp != NULL && (sameMap(m->map) || seqGetSeq() != SEQ_GAME || seqCheckSeq());
+static int goneMayCome(const GoneMsg* m, int floor) {
+    return gp != NULL && (sameRoom(m->map, floor) || seqGetSeq() != SEQ_GAME || seqCheckSeq());
 }
 
-static void goneKeep(int type, const GoneMsg* m) {
+static void goneKeep(int type, const GoneMsg* m, int floor) {
     int i;
-    if (!goneMayCome(m)) {
+    if (!goneMayCome(m, floor)) {
         return; /* (another room's: an item dropped there is that game's alone; a room's own stay gone by its flags) */
     }
     for (i = 0; i < sGoneN; i++) {
         /* (the same word again: the room's digest told it again, sumCheck, while the first still waits here:
            one kept, its time from now, never two applied) */
-        if (sGone[i].type == type && !strcmp(sGone[i].m.name, m->name) && !strcmp(sGone[i].m.map, m->map) &&
+        if (sGone[i].type == type && sGone[i].floor == floor && !strcmp(sGone[i].m.name, m->name) &&
+            !strcmp(sGone[i].m.map, m->map) &&
             (type != SS_R_ITEM_GONE || sGone[i].m.id == m->id)) {
             sGone[i].until = ssNetMs() + GONE_KEEP_MS;
             return;
@@ -3231,6 +3249,7 @@ static void goneKeep(int type, const GoneMsg* m) {
         sGoneN--;
     }
     sGone[sGoneN].type = type;
+    sGone[sGoneN].floor = floor;
     sGone[sGoneN].m = *m;
     sGone[sGoneN].until = ssNetMs() + GONE_KEEP_MS;
     sGoneN++;
@@ -3249,7 +3268,7 @@ static void goneFrame(void) {
         if (scene && sameMap(g->m.map)) {
             g->until = now + GONE_KEEP_MS; /* (its few seconds count from the scene's end) */
         }
-        if (goneApply(g->type, &g->m) || now > g->until || !goneMayCome(&g->m)) {
+        if (goneApply(g->type, &g->m, g->floor) || now > g->until || !goneMayCome(&g->m, g->floor)) {
             continue;
         }
         sGone[n++] = *g;
@@ -3257,7 +3276,13 @@ static void goneFrame(void) {
     sGoneN = n;
 }
 
-void ssRoomRel(int type, const uint8_t* p, size_t n) {
+void ssRoomRel(int from, int type, const uint8_t* p, size_t n) {
+    if (type == SS_R_NPC_DEAD && n >= sizeof(DeadMsg)) {
+        DeadMsg m;
+        memcpy(&m, p, sizeof(m));
+        m.map[15] = '\0';
+        heldDead(from, m.map, m.mask); /* (in a battle here too) */
+    }
     if (gp == NULL || gp->inBattle) {
         return; /* (a battle here: what the room lost reaches it when the battle's over? no: see the doc) */
     }
@@ -3270,11 +3295,11 @@ void ssRoomRel(int type, const uint8_t* p, size_t n) {
         m.map[15] = m.name[31] = '\0';
         {
             const int32_t added = recordDead(m.map, m.mask);
-            if (added != 0 && sameMap(m.map) && seqGetSeq() == SEQ_GAME) {
+            if (added != 0 && sameRoom(m.map, ssRelFloor()) && seqGetSeq() == SEQ_GAME) {
                 killByMask(added, "the other game's defeats record"); /* (a defeat whose own word was lost) */
             }
         }
-        if (m.name[0] && sameMap(m.map) && seqGetSeq() == SEQ_GAME) {
+        if (m.name[0] && sameRoom(m.map, ssRelFloor()) && seqGetSeq() == SEQ_GAME) {
             if (ssRoomOwnScene()) {
                 deadLater(m.name);
             } else {
@@ -3288,8 +3313,9 @@ void ssRoomRel(int type, const uint8_t* p, size_t n) {
         if (type == SS_R_MOBJ_GONE) {
             m.name[15] = '\0';
         }
-        if (!goneApply(type, &m)) {
-            goneKeep(type, &m); /* (not here yet: this game is loading into that room, or its entry hasn't made it) */
+        if (!goneApply(type, &m, ssRelFloor())) {
+            goneKeep(type, &m, ssRelFloor()); /* (not here yet: this game is loading into that room, or its entry
+                                                 hasn't made it) */
         }
     }
 }

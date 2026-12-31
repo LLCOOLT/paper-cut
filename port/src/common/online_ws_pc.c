@@ -131,6 +131,10 @@ int portWsText(char* out, size_t cap) {
 void portWsClose(void) {
     webWsClose(1000);
 }
+void portWsLeave(int lastWords) {
+    (void)lastWords; /* (what the page's own socket has can't be taken back) */
+    webWsClose(1000);
+}
 void portWsCloseAway(int lastWords) {
     (void)lastWords; /* (what the page's own socket has can't be taken back) */
     webWsClose(4003); /* (a browser may close with 1000 or 3000-4999 only) */
@@ -169,6 +173,9 @@ int portWsText(char* out, size_t cap) {
     return 0;
 }
 void portWsClose(void) {}
+void portWsLeave(int lastWords) {
+    (void)lastWords;
+}
 void portWsCloseAway(int lastWords) {
     (void)lastWords;
 }
@@ -1183,6 +1190,10 @@ static void closeWith(int code, int lastWords) {
 
 void portWsClose(void) {
     closeWith(1000, 1);
+}
+
+void portWsLeave(int lastWords) {
+    closeWith(1000, lastWords);
 }
 
 void portWsCloseAway(int lastWords) {

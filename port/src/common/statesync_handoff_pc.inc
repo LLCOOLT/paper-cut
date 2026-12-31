@@ -312,6 +312,8 @@ static const char* hoCheck(int player, int anyPhase) {
         no = "That player is watching: only a player can take the room.";
     } else if (!coopTogether() || !coopPlayer(player)) {
         no = "Only the adventure together can be passed on, not a party game.";
+    } else if (adventureLent()) {
+        no = "Not while another mode runs."; /* (the taker would host a run's Mario, or a chapter played again) */
     } else if (ssPlayerAway(player)) {
         no = "That player stepped away.";
     } else if (H.can[player] < 1 || !mayTake(player)) {
@@ -930,6 +932,7 @@ static void worldTheirs(void);
 static void succFrame(void);
 static void titleJoinFrame(void);
 static int keepCopy(const char* owner, const char* why, int played);
+static int succNobody(void);
 static void handoffKeepFrame(void);
 static void succFile(void);
 
@@ -1000,7 +1003,8 @@ static void dayOverFrame(void) {
         return;
     }
     sDone = 1;
-    if (W.have && G.baseline && G.seq == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && !ssBattleBusy()) {
+    if (W.have && G.baseline && G.seq == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && !ssBattleBusy() &&
+        !succNobody()) {
         worldPin();
         succFile();
         snprintf(H.code, sizeof(H.code), "%s", ssNetCode());
@@ -1275,6 +1279,12 @@ static int handoffSaveHere(int asked) {
     if (!H.world || !sHostWorld) {
         return 0;
     }
+    if (portGameLent()) {
+        if (asked) {
+            portCoopNotice("A mode is on: nothing is saved, and the file stays as it was.");
+        }
+        return 1; /* (the copy made before the mode stays) */
+    }
     if (portCardLiveImage(sImage) && portCoopCopyWriteAs(H.owner, copyCode(), sImage, sizeof(sImage), ssNetSessionOwn(),
                                                          1, asked || keepPlayed())) {
         portCoopNotice("Saved to your copy of the room's adventure (Save files, Co-op copies).");
@@ -1308,9 +1318,13 @@ static int keepCopy(const char* owner, const char* why, int played) {
     return 1;
 }
 
+int portStateSyncCopyKept(void) {
+    return H.world && sHostWorld && (!G.on || ssNetIsHost());
+}
+
 static int handoffKeep(const char* why) {
     worldTheirs();
-    if (!H.world || !sHostWorld || (G.on && !ssNetIsHost()) || !keepCopy(H.owner, why, keepPlayed())) {
+    if (!portStateSyncCopyKept() || !keepCopy(H.owner, why, keepPlayed())) {
         return 0;
     }
     sKeep.at = sKeep.frame;
@@ -1322,7 +1336,7 @@ static int handoffKeep(const char* why) {
    file of this player's), and a crash took everything since the last Save Block. Its copy at the guests' pace
    (coopSaveFrame): a new room, at most every 30 seconds, else every 3 minutes, in the field */
 static void handoffKeepFrame(void) {
-    if (!H.world || !sHostWorld || (G.on && !ssNetIsHost())) {
+    if (!portStateSyncCopyKept()) {
         memset(&sKeep, 0, sizeof(sKeep));
         return;
     }
@@ -1454,6 +1468,7 @@ static struct {
     uint8_t sent[SS_PLAYERS + 1][SUCC_LEN];
     unsigned sentAt[SS_PLAYERS + 1];
     int sentOk[SS_PLAYERS + 1];
+    int nobody[SS_PLAYERS + 1]; /* ... that nobody comes after it now (succWithdraw) */
     int leaveTo; /* LeavePass's pick (0: the first in the order) */
     /* a guest: the host's last record */
     int have;
@@ -1494,7 +1509,8 @@ static int succRecord(uint8_t* m, int go) {
     const SsNetResume mine = H.mine;
     int seats[5];
     int p, n = 0, ok;
-    if (succHostOff() || !G.on || !ssNetIsHost() || !ssNetRoom() || !ssNetConnected() || !coopTogether() || modeHold()) {
+    if (succHostOff() || !G.on || !ssNetIsHost() || !ssNetRoom() || !ssNetConnected() || !coopTogether() ||
+        modeHold() || adventureLent()) {
         return 0;
     }
     memcpy(seats, H.seats, sizeof(seats)); /* (a hand-off under way keeps its own: hoHead writes both) */
@@ -1554,13 +1570,40 @@ static void succFileFrame(void) {
     }
 }
 
+/* the host in a mode (or a chapter played again): each guest told that nobody comes after it for now. Its game follows
+   this one's room, and a host gone from there without a word left it hosting a run's Mario on a floor with no way out.
+   (An empty order: a 0.7.1 guest reads it so too.) One who came while the mode was on, or was back from a blip in it, is
+   told too, and all of them now and then, as with a record: never told, he kept the run as his copy of the adventure
+   when the relay's day ended (dayOverFrame) */
+static void succWithdraw(void) {
+    static uint8_t m[SUCC_LEN];
+    const int lent = !succOff() && ssNetRoom() && coopTogether() && adventureLent();
+    int p;
+    memset(m, 0, sizeof(m));
+    m[0] = HO_SUCC;
+    m[1] = HO_VERSION;
+    for (p = 2; p <= SS_PLAYERS; p++) {
+        if (!ssNetLinked(p) ||
+            (!SC.sentOk[p] && (!lent || (SC.nobody[p] && G.frame - SC.sentAt[p] < SUCC_EVERY)))) {
+            continue;
+        }
+        ssNetSendRelTo(p, SS_R_HANDOFF_WORD, m, sizeof(m));
+        if (!SC.nobody[p]) {
+            ssLog("succession: player %d told that nobody comes after this host for now (a mode is on)", p);
+        }
+        SC.sentAt[p] = G.frame;
+        SC.sentOk[p] = 0;
+        SC.nobody[p] = 1;
+    }
+}
+
 /* the host each frame: each guest told of a change, and again now and then (a guest back from a blip has it) */
 static void succHostFrame(void) {
     static uint8_t m[SUCC_LEN];
     int p, n;
     for (p = 2; p <= SS_PLAYERS; p++) {
         if (!ssNetLinked(p)) {
-            SC.sentOk[p] = 0;
+            SC.sentOk[p] = SC.nobody[p] = 0;
         }
     }
     if (!ssNetSelfDown()) { /* (its own link down says nothing of theirs: they are still there, and take the room) */
@@ -1583,8 +1626,9 @@ static void succHostFrame(void) {
     n = succRecord(m, 0);
     if (n != 0) {
         ssNetHostSucc(m + HO_HEAD, SS_PLAYERS - 1);
-    } else if (succHostOff() || !coopTogether() || modeHold()) {
+    } else if (succHostOff() || !coopTogether() || modeHold() || adventureLent()) {
         ssNetHostSucc(NULL, 0); /* (not a moment without players: their names are for just such a one) */
+        succWithdraw();
     }
     if (n == 0) {
         return;
@@ -1602,6 +1646,7 @@ static void succHostFrame(void) {
         memcpy(SC.sent[p], m, (size_t)n);
         SC.sentAt[p] = G.frame;
         SC.sentOk[p] = 1;
+        SC.nobody[p] = 0;
     }
 }
 
@@ -1659,6 +1704,12 @@ void portStateSyncLeaveEnd(void) {
     sLeaveEnd = 0;
 }
 
+/* a guest: the host said that nobody comes after it now (succWithdraw: what it plays isn't the adventure as a save has
+   it) */
+static int succNobody(void) {
+    return SC.have && SC.rec[HO_HEAD] == 0;
+}
+
 /* a guest: the host's record, or its Leave's word */
 static void succRel(int from, const uint8_t* p, size_t n) {
     if (ssNetIsHost() || from != 1 || n < SUCC_LEN || succOff() || G.watch) {
@@ -1694,6 +1745,7 @@ static int succCalm(void) {
         return 0; /* (tests: a player in a battle or a menu for as long as it takes) */
     }
     return gp != NULL && G.seq == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && !portOnlineEndUp() && G.baseline &&
+           !portGameLent() && /* (the host's run, or the ring of its boss rush: no adventure to host on) */
            portCardSnapshotHeld() == NULL; /* (Mario in the air: no save of it yet, and the room was given up) */
 }
 
@@ -1996,6 +2048,7 @@ static void titleJoinFrame(void) {
     if (portCardLoadSlotImage(HO_SLOT, sTitleImage)) {
         portContinueGame(HO_SLOT);
         sHostWorld = 1; /* (the room's adventure: never saved over this player's own file) */
+        snprintf(sWorldRoom, sizeof(sWorldRoom), "%s", ssNetCode());
         K.ownSlot = -1; /* (the slot it came by isn't this player's file) */
         ssLog("co-op: joined on the title: into a game from the host's save (the host's room brings it along)");
     } else {

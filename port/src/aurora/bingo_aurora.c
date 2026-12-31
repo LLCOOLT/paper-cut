@@ -19,7 +19,10 @@
 #include "port/pm64.h"
 #include "port/versus.h"
 #include "port/gameplus.h"
+#include "port/mode_lending.h"
+#include "port/playmodes.h"
 #include "port/settings.h"
+#include "port/statesync.h"
 #include "port/tr.h"
 #include "data/item_data.h"
 #include "driver/msgdrv.h"
@@ -33,6 +36,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+int portTitleTempFile(void); /* title_menu_aurora.c: the title's file for the modes, never saved */
 
 void portCompanionUtf8(const char* game, char* out, int size, int lines); /* companion_pc.c */
 
@@ -165,6 +170,8 @@ static unsigned char sOwner[PORT_BINGO_CELLS];
 static long long sStartedAt;          /* time(): the card's start */
 static unsigned long long sFirstLine; /* ms after the start, 0 not yet */
 static int sChanges, sRead, sLockout;
+static int sTeam; /* one card for everyone in the host's adventure (portBingoSetTeam) */
+static int sMine; /* a card made, or put away, while the file couldn't be read: that one counts, not the file's */
 
 static void path(char* out, size_t size) {
     snprintf(out, size, "%s/bingo.txt", portSettingsUserPath());
@@ -180,6 +187,9 @@ static void save(void) {
     }
     fprintf(f, "seed %s\nstart %lld\nfirst %llu\ndone %x\n", sSeed[0] != '\0' ? sSeed : "-", sStartedAt, sFirstLine,
             sDone);
+    if (sTeam) {
+        fprintf(f, "team 1\n"); /* (1.0; an older game reads up to the marks) */
+    }
     portFileWriteClose(f, p);
 }
 
@@ -238,9 +248,19 @@ static void readSaved(void) {
         return;
     }
     sRead = 1;
-    memset(sCell, 0xFF, sizeof(sCell));
+    if (!sMine) {
+        memset(sCell, 0xFF, sizeof(sCell));
+    }
     path(p, sizeof(p));
-    f = portFopen(p, "r");
+    f = portKeptOpen(p, "r", &sRead);
+    if (sMine && sRead) { /* (to be read again, or gone: nothing of the card in play was written until now) */
+        if (f != NULL) {
+            fclose(f);
+        }
+        sMine = 0;
+        save();
+        return;
+    }
     if (f == NULL) {
         return;
     }
@@ -250,6 +270,7 @@ static void readSaved(void) {
         sStartedAt = start;
         sFirstLine = first;
         sDone = done & ((1u << PORT_BINGO_CELLS) - 1);
+        sTeam = fscanf(f, " team %d", &sTeam) == 1 && sTeam != 0;
         printf("[bingo] card %s from bingo.txt\n", sSeed); /* (the field tracker is drawn by ImGui) */
         fflush(stdout);
     }
@@ -294,10 +315,18 @@ void portBingoNew(const char* seed) {
     memset(sOwner, 0, sizeof(sOwner));
     sStartedAt = (long long)time(NULL);
     sFirstLine = 0;
+    sTeam = 0;
+    sMine = !sRead;
     sChanges++;
     save();
     printf("[bingo] card %s\n", sSeed);
     fflush(stdout);
+}
+
+void portBingoSetTeam(void) {
+    readSaved();
+    sTeam = 1;
+    save();
 }
 
 void portBingoClear(void) {
@@ -305,7 +334,9 @@ void portBingoClear(void) {
     sSeed[0] = '\0';
     memset(sCell, 0xFF, sizeof(sCell));
     sDone = 0;
+    sTeam = 0;
     memset(sOwner, 0, sizeof(sOwner));
+    sMine = !sRead;
     sChanges++;
     save();
 }
@@ -424,6 +455,9 @@ void portBingoSetLockout(int on) {
         sLockout = on != 0;
         if (!sLockout) {
             memset(sOwner, 0, sizeof(sOwner));
+        } else if (sTeam) {
+            sTeam = 0; /* (that card taken into a room: each player's own from here) */
+            save();
         }
         sChanges++;
     }
@@ -581,6 +615,28 @@ static int met(const Goal* g, const PortJournal* j) {
     return 0;
 }
 
+/* the file in memory is the one this card is filled from. The team's is the host's adventure: in a guest's game the
+ * host's world, which stands in the title's no-save file when they came in from the title; their own file, there until
+ * that world comes, marks nothing on it. Any other card is the player's own: the host's adventure marks nothing on
+ * that, but in a lockout room where each plays on in a game of their own from it */
+static int cardsFile(void) {
+    if (portStateSyncHostWorld()) {
+        return sTeam || (sLockout && !portStateSyncCoopGuest() && !portStateSyncWatcher());
+    }
+    return !portTitleTempFile() && !(sTeam && portStateSyncOn() && !ssNetIsHost());
+}
+
+/* ... and its pouch, partners and words are that file's: not a mode's loadout (a raid's level 30, a boss rush's, a versus
+ * fight's), nor a chapter's fixed kit, which lends without holding anything (mode_holds_aurora.c: a replay with the
+ * file's own Mario earns as ever). A square once marked stays, so a raid filled half a card, and in a lockout room it
+ * took those squares from everyone */
+static int ownPouch(void) {
+    int kit = 0;
+    unsigned frames = 0;
+    return (portModeLending() & (PORT_LEND_POUCH | PORT_LEND_WORDS)) == 0 && cardsFile() &&
+           !(portChapterV2Active(&kit, &frames) && kit == PORT_CHAPTER_KIT_STAGE);
+}
+
 void portBingoFrame(void) {
     static unsigned sTick;
     PortJournal j;
@@ -591,7 +647,7 @@ void portBingoFrame(void) {
     if (sSeed[0] == '\0' || (seq != SEQ_GAME && seq != SEQ_BATTLE) || gp == NULL) {
         return;
     }
-    if (portVersusOn()) {
+    if (portVersusOn() || !ownPouch()) {
         return; /* a versus fight's pouch is one built for it (versus_aurora.c), not the file's */
     }
     if (++sTick % 15 != 0) { /* four times a second is plenty */

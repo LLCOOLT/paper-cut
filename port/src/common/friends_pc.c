@@ -2,6 +2,7 @@
 #include "port/friends.h"
 #include "port/field_ask.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/friends_core.h"
 #include "port/hub.h"
 #include "port/labs.h"
@@ -71,6 +72,8 @@ static struct {
     int pals;
     char out[FC_MAX][MAIL]; /* nothing more from these */
     int outs;
+    char drop[FC_MAX][FC_CODE + 1]; /* friends removed while the list couldn't be read */
+    int drops;
     char run[FC_SESSIONS][MAIL]; /* muted players who aren't friends, for this run */
     int runs;
 } M;
@@ -199,15 +202,33 @@ static void mailPath(char* out, size_t size) {
     snprintf(out, size, "%s/%s/mail.txt", portSettingsUserPath(), FC_DIR);
 }
 
+static void mailSave(void);
+static void mailDrop(const char* key);
+
+/* that address isn't muted any more */
+static void mailHear(const char* mail) {
+    int i;
+    for (i = M.outs - 1; i >= 0; i--) {
+        if (strcmp(M.out[i], mail) == 0) {
+            memmove(M.out[i], M.out[i + 1], (size_t)(M.outs - i - 1) * MAIL);
+            M.outs--;
+        }
+    }
+}
+
+/* (one that is there and can't be read now, another program holds it, is asked for again, and nothing goes over it; what
+ * came meanwhile stays) */
 static void mailLoad(void) {
     char path[FC_PATH], line[64], a[16], b[16];
     FILE* f;
+    const int met = M.pals; /* (friends' addresses that came meanwhile: newer than what it says) */
+    int again, i;
     if (M.loaded) {
         return;
     }
-    M.loaded = 1;
     mailPath(path, sizeof(path));
-    f = portFopen(path, "r");
+    again = portKeptHeld(path);
+    f = portKeptOpen(path, "r", &M.loaded);
     if (f == NULL) {
         return;
     }
@@ -216,24 +237,41 @@ static void mailLoad(void) {
             continue;
         }
         if (strcmp(a, "-") == 0 && M.outs < FC_MAX) {
-            snprintf(M.out[M.outs++], MAIL, "%s", b);
+            for (i = 0; i < M.outs && strcmp(M.out[i], b) != 0; i++) {
+            }
+            if (i == M.outs) {
+                snprintf(M.out[M.outs++], MAIL, "%s", b);
+            }
         } else if (strlen(a) == FC_CODE && M.pals < FC_MAX) {
-            snprintf(M.pal[M.pals].key, sizeof(M.pal[0].key), "%s", a);
-            snprintf(M.pal[M.pals++].mail, MAIL, "%s", b);
+            for (i = 0; i < M.pals && strcmp(M.pal[i].key, a) != 0; i++) {
+            }
+            if (i == M.pals) {
+                snprintf(M.pal[M.pals].key, sizeof(M.pal[0].key), "%s", a);
+                snprintf(M.pal[M.pals++].mail, MAIL, "%s", b);
+            }
         }
     }
     fclose(f);
+    for (i = 0; i < M.drops; i++) {
+        mailDrop(M.drop[i]);
+    }
+    M.drops = 0;
+    for (i = 0; i < met; i++) {
+        mailHear(M.pal[i].mail); /* (removed once, friends again before it could be read) */
+    }
+    if (again) {
+        mailSave();
+    }
 }
 
 static void mailSave(void) {
-    char path[FC_PATH], tmp[FC_PATH + 8];
+    char path[FC_PATH], dir[FC_PATH + 8];
     FILE* f;
     int i;
     mailPath(path, sizeof(path));
-    snprintf(tmp, sizeof(tmp), "%s/%s", portSettingsUserPath(), FC_DIR);
-    portMkdir(tmp);
-    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    f = portFopen(tmp, "w");
+    snprintf(dir, sizeof(dir), "%s/%s", portSettingsUserPath(), FC_DIR);
+    portMkdir(dir);
+    f = portFileWriteOpen(path, "w"); /* (to .tmp, renamed over it once whole) */
     if (f == NULL) {
         return;
     }
@@ -243,20 +281,11 @@ static void mailSave(void) {
     for (i = 0; i < M.outs; i++) {
         fprintf(f, "- %s\n", M.out[i]);
     }
-    if (!portCloseWritten(f)) {
-        portRemove(tmp);
-        return;
-    }
-    portRename(tmp, path);
+    portFileWriteClose(f, path);
 }
 
-static int palMailAt(uint32_t id) {
-    char key[FC_CODE + 1];
+static int mailAt(const char* key) {
     int i;
-    mailLoad();
-    if (!portFcRoomCode(&C, id, 1, key)) {
-        return -1;
-    }
     for (i = 0; i < M.pals; i++) {
         if (strcmp(M.pal[i].key, key) == 0) {
             return i;
@@ -265,8 +294,35 @@ static int palMailAt(uint32_t id) {
     return -1;
 }
 
+/* a friend removed has this device's letters address: nothing more from theirs */
+static void mailDrop(const char* key) {
+    int at;
+    mailLoad();
+    at = mailAt(key);
+    if (at < 0) {
+        if (!M.loaded && M.drops < FC_MAX) {
+            snprintf(M.drop[M.drops++], sizeof(M.drop[0]), "%s", key); /* (once the list can be read) */
+        }
+        return;
+    }
+    if (M.outs == FC_MAX) {
+        M.outs--;
+        memmove(M.out[0], M.out[1], (size_t)M.outs * MAIL);
+    }
+    snprintf(M.out[M.outs++], MAIL, "%s", M.pal[at].mail);
+    M.pals--;
+    memmove(&M.pal[at], &M.pal[at + 1], sizeof(M.pal[0]) * (size_t)(M.pals - at));
+    mailSave();
+}
+
+static int palMailAt(uint32_t id) {
+    char key[FC_CODE + 1];
+    mailLoad();
+    return portFcRoomCode(&C, id, 1, key) ? mailAt(key) : -1;
+}
+
 static void palMailSet(uint32_t id, const char* mail) {
-    int at = palMailAt(id), i, changed = 0;
+    int at = palMailAt(id);
     if (!mailOk(mail) || (at >= 0 && strcmp(M.pal[at].mail, mail) == 0)) {
         return;
     }
@@ -283,16 +339,8 @@ static void palMailSet(uint32_t id, const char* mail) {
         snprintf(M.pal[at].key, sizeof(M.pal[at].key), "%s", key);
     }
     snprintf(M.pal[at].mail, MAIL, "%s", mail);
-    changed = 1;
-    for (i = M.outs - 1; i >= 0; i--) { /* (removed once, friends again now) */
-        if (strcmp(M.out[i], mail) == 0) {
-            memmove(M.out[i], M.out[i + 1], (size_t)(M.outs - i - 1) * MAIL);
-            M.outs--;
-        }
-    }
-    if (changed) {
-        mailSave();
-    }
+    mailHear(mail); /* (removed once, friends again now) */
+    mailSave();
 }
 
 int portPalMail(uint32_t id, char* out, size_t size) {
@@ -595,21 +643,12 @@ int portFriendsRoomPal(const char* code, PortPal* out) {
 }
 
 void portPalRemove(uint32_t id) {
-    int at;
+    char key[FC_CODE + 1];
     if (!ready() || portFcGet(&C, id) == NULL) {
         return;
     }
-    at = palMailAt(id);
-    if (at >= 0) {
-        /* (they have this device's letters address: nothing more from theirs) */
-        if (M.outs == FC_MAX) {
-            M.outs--;
-            memmove(M.out[0], M.out[1], (size_t)M.outs * MAIL);
-        }
-        snprintf(M.out[M.outs++], MAIL, "%s", M.pal[at].mail);
-        M.pals--;
-        memmove(&M.pal[at], &M.pal[at + 1], sizeof(M.pal[0]) * (size_t)(M.pals - at));
-        mailSave();
+    if (portFcRoomCode(&C, id, 1, key)) {
+        mailDrop(key);
     }
     portFcRemove(&C, id);
 }
@@ -1094,6 +1133,43 @@ static void questionFrame(void) {
 
 static char sTestCode[FC_CODE + 1];
 
+/* $TTYD_FRIEND_MEET=<this game's file>|<the other's>: the two games' rounds in step ("meet"): each writes how many
+   meetings it came to, and goes on once the other came to as many. Without it the first to leave a room was back in it,
+   opened by the pair's own code, while the other still counted its while in there: one's rounds ran ahead */
+static int testMet(void) {
+    static int sMine, sThere;
+    static char sPaths[2][260];
+    int theirs = 0;
+    FILE* f;
+    if (!sPaths[0][0]) {
+        const char* v = getenv("TTYD_FRIEND_MEET");
+        const char* bar = v != NULL ? strchr(v, '|') : NULL;
+        if (bar == NULL) {
+            return 1;
+        }
+        snprintf(sPaths[0], sizeof(sPaths[0]), "%.*s", (int)(bar - v), v);
+        snprintf(sPaths[1], sizeof(sPaths[1]), "%s", bar + 1);
+    }
+    if (!sThere) {
+        if ((f = fopen(sPaths[0], "w")) == NULL) {
+            return 0;
+        }
+        fprintf(f, "%d\n", ++sMine);
+        sThere = fclose(f) == 0;
+    }
+    if (R.frame % 4 == 0 && (f = fopen(sPaths[1], "r")) != NULL) {
+        if (fscanf(f, "%d", &theirs) != 1) {
+            theirs = 0;
+        }
+        fclose(f);
+    }
+    if (theirs < sMine) {
+        return 0;
+    }
+    sThere = 0;
+    return 1;
+}
+
 /* a step waits until it can be done */
 static int testDue(const char* verb, int n) {
     static unsigned sSince;
@@ -1118,6 +1194,12 @@ static int testDue(const char* verb, int n) {
         }
         sSince = 0; /* (the next one waits its own while) */
         return 1;
+    }
+    if (strcmp(verb, "meet") == 0) {
+        return testMet();
+    }
+    if (strcmp(verb, "out") == 0) {
+        return !portStateSyncOn();
     }
     if (strcmp(verb, "play") == 0 || strcmp(verb, "strange") == 0) {
         return !portStateSyncOn() && play == PORT_PLAY_IDLE;

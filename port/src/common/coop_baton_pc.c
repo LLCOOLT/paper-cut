@@ -459,6 +459,9 @@ void portCoopBatonEnd(const char* why, int instant) {
     if (why == NULL || why[0] == '\0') {
         why = "asked";
     }
+    if (instant == 2) {
+        sB.wore = 0; /* (the worn looks are not the trade's to give back) */
+    }
     if (instant || mario == NULL || (!moveRuns() && onGround(mario))) {
         endNow(why);
         return;

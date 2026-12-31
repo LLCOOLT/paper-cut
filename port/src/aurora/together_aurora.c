@@ -61,7 +61,9 @@ static const Pick kPicks[] = {
     {PORT_PICK_CARDS, "Tattle-card duel", "Draft five cards each from the same twelve, then best of five rounds.",
      ITEM_TRADE_OFF},
     {PORT_PICK_BINGO, "Bingo",
-     "One card for everyone, played on your files: a square goes to whoever reaches it first.", ITEM_STAR_PIECE},
+     "One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever "
+     "reaches it first.",
+     ITEM_STAR_PIECE},
     {PORT_PICK_DM, "Dungeon master",
      "One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.",
      ITEM_FRIGHT_MASK},
@@ -113,6 +115,9 @@ static int atTitle(void) {
 
 static int sPending;    /* a pick waiting for the field (PORT_PICK_*) */
 static int sPendingArg; /* the dungeon master's seat; bingo's seed */
+static int sPendingOwn; /* bingo: the room is one where each plays their own game (the pick's second argument): OWN_* */
+enum { OWN_ROUND = 1, OWN_ROOM = 2 }; /* ... in the round's own lockout room, or the one 0.7.1 plays it in */
+static int sBefore;     /* the host online: what the room played before the party game, PORT_PICK_OWN or the adventure */
 static int sPicked;     /* the last pick (this game's, or the host's) */
 static unsigned sSeenVersion;
 static int sDmRun; /* the dungeon master's boss rush runs: the setting put back after it */
@@ -128,6 +133,52 @@ static int coopOn(int on) {
 
 static void bingoSeed(int arg, char* out, size_t size) {
     snprintf(out, size, "PARTY-%08X", (unsigned)arg);
+}
+
+/* the relay's lockout room of this round: a code of its own (8 letters and digits) from the room's and the card's. A
+ * lockout room keeps its first card and claims for a day: by the room's own code, the evening's second Bingo had the
+ * first one's card */
+static void bingoRoom(const char* code, int arg, char out[9]) {
+    static const char kChars[] = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    unsigned long long h = 0xCBF29CE484222325ull;
+    int i;
+    for (i = 0; code[i] != '\0'; i++) {
+        h = (h ^ (unsigned char)code[i]) * 0x100000001B3ull;
+    }
+    for (i = 0; i < 32; i += 8) {
+        h = (h ^ ((unsigned)arg >> i & 0xFF)) * 0x100000001B3ull;
+    }
+    for (i = 0; i < 8; i++) {
+        out[i] = kChars[h % (sizeof(kChars) - 1)];
+        h /= sizeof(kChars) - 1;
+    }
+    out[8] = '\0';
+}
+
+/* the lockout room of a 0.7.1 game: the room's own code, without its dash */
+static void bingoRoomOld(const char* code, char out[9]) {
+    int i, n = 0;
+    for (i = 0; code[i] != '\0' && n < 8; i++) {
+        if (code[i] != '-') {
+            out[n++] = code[i];
+        }
+    }
+    out[n] = '\0';
+}
+
+int portTogetherBingoIs(int arg) {
+    char seed[32];
+    bingoSeed(arg, seed, sizeof(seed));
+    return strcmp(portBingoSeed(), seed) == 0;
+}
+
+/* the last room's card this device had, kept over a restart. A guest told again of the Bingo in play (a new session) who has
+   put its card away since, for one of their own or none, isn't given it a second time over that */
+static int* cardKept(void) {
+    return portSettingsDeclare("bingo_room_card", 0, 0, 0x7FFFFFFF);
+}
+static int cardNumber(int arg) {
+    return (arg & 0x7FFFFFFF) | 1;
 }
 
 /* a pick put into play, in the field (1 started, 0 and why not) */
@@ -163,21 +214,26 @@ static int start(int pick, int arg, const char** why) {
         case PORT_PICK_CARDS:
             return guest() ? 1 : portCardsDuel(PORT_DUEL_PLAYER, why);
         case PORT_PICK_BINGO: {
-            char seed[32];
+            /* (a 0.7.1 host has one room for it, whatever the others play, and says nothing of it) */
+            const int own = guest() && !sPendingOwn && !portStateSyncRoundRooms() ? OWN_ROOM : sPendingOwn;
+            char seed[32], room[9];
+            int* kept = guest() ? cardKept() : NULL;
+            if (kept != NULL && *kept != cardNumber(arg)) {
+                *kept = cardNumber(arg);
+                portSettingsSave();
+            }
             bingoSeed(arg, seed, sizeof(seed));
-            if (online() && portStateSyncCode()[0] != '\0') {
-                char room[16];
-                size_t i, n = 0;
-                const char* code = portStateSyncCode();
-                for (i = 0; code[i] != '\0' && n + 1 < sizeof(room); i++) {
-                    if (code[i] != '-') {
-                        room[n++] = code[i];
-                    }
+            if (online() && portStateSyncCode()[0] != '\0' && own) {
+                /* (each in their own game: a square is the player's whose file reached it. In the host's adventure
+                   every game sees it reached in the same moment, and it was the quickest link's) */
+                if (own == OWN_ROOM) {
+                    bingoRoomOld(portStateSyncCode(), room);
+                } else {
+                    bingoRoom(portStateSyncCode(), arg, room);
                 }
-                room[n] = '\0';
                 portBingoJoinOnline(room, portOnlineMenuName(), seed);
             } else {
-                portBingoNew(seed);
+                portBingoTeam(seed, online() && !own);
             }
             return 1;
         }
@@ -267,8 +323,22 @@ int portTogetherChoose(int pick, int arg, const char** why) {
     sPicked = pick;
     sPending = pick == PORT_PICK_TOGETHER ? PORT_PICK_NONE : pick;
     sPendingArg = arg;
+    sPendingOwn = 0;
     if (online()) {
-        portStateSyncPickSet(pick, arg, 0);
+        const int now = portStateSyncPick(NULL, NULL, NULL);
+        if (now < PORT_PICK_VERSUS) { /* (one party game picked over another: what stood before the first) */
+            sBefore = now;
+        }
+        if (pick == PORT_PICK_BINGO && sBefore == PORT_PICK_OWN) {
+            sPendingOwn = portStateSyncRoundRooms() ? OWN_ROUND : OWN_ROOM; /* (a 0.7.1 player here: where they go) */
+        }
+        portStateSyncPickSet(pick, arg, sPendingOwn);
+        if (sBefore == PORT_PICK_OWN && (pick == PORT_PICK_BOSS_RUSH || pick == PORT_PICK_DM)) {
+            /* (these two are played on the host's file, by everyone: each guest's own game is put aside here and now,
+               so the room can't go back to each in their own after it, and says so) */
+            sBefore = PORT_PICK_TOGETHER;
+            portCoopNotice("Together again: the room plays your adventure.");
+        }
     }
     printf("[together] pick %d (%s), arg %d%s\n", pick, portTogetherPickName(pick), arg, online() ? ", sent" : "");
     fflush(stdout);
@@ -282,11 +352,28 @@ int portTogetherPicked(void) {
     return sPicked;
 }
 
+static void bingoPending(int arg, int own) {
+    sPending = PORT_PICK_BINGO;
+    sPendingArg = arg;
+    sPendingOwn = own == OWN_ROUND || own == OWN_ROOM ? own : 0;
+}
+
 /* a guest: the host's new pick followed */
 static void follow(void) {
-    int a = 0, b = 0;
+    int a = 0, b = 0, own;
     unsigned version = 0;
     const int pick = portStateSyncPick(&a, &b, &version);
+    if (pick == PORT_PICK_BINGO && (b & PORT_PICK_LATE)) {
+        const int* kept = cardKept();
+        if (kept != NULL && *kept == cardNumber(a) && !portTogetherBingoIs(a)) {
+            printf("[together] the room's Bingo card was put away here: not given again\n");
+        } else {
+            bingoPending(a, b & ~PORT_PICK_LATE);
+            printf("[together] the room's Bingo, begun before: its card here too\n");
+        }
+        fflush(stdout);
+        return;
+    }
     if (version == sSeenVersion) {
         return;
     }
@@ -294,17 +381,19 @@ static void follow(void) {
     if (pick == PORT_PICK_NONE) {
         return;
     }
+    own = pick == PORT_PICK_OWN || (pick == PORT_PICK_BINGO && (b != 0 || sPicked == PORT_PICK_OWN)); /* (0.7.1's b is 0) */
     sPicked = pick;
     if (pick == PORT_PICK_BINGO) {
-        sPending = pick;
-        sPendingArg = a;
-    } else if (pick != PORT_PICK_TOGETHER) {
+        bingoPending(a, b);
+    } else if (sPending != PORT_PICK_BINGO) {
         sPending = PORT_PICK_NONE; /* (the rest come from the host's game) */
-    } /* (the adventure after Bingo, as the host's game goes back at once: the card still starts here) */
+    } /* (a Bingo's card still starts here, whatever the room plays by then: the host has it beside that too) */
     printf("[together] the host picked %d (%s)\n", pick, portTogetherPickName(pick));
     fflush(stdout);
-    /* (off the title: now, or once this game gets there; guestGo) */
-    portTogetherGuestOwedSet(pick == PORT_PICK_BINGO ? 1 : 2);
+    /* (off the title: now, or once this game gets there; guestGo. Each in their own game: their own file, from the
+       file select. The no-save file, the story over in it, was merged into the host's adventure. A watcher plays no
+       file: what they watch is shown in the no-save one) */
+    portTogetherGuestOwedSet(own && !portStateSyncWatcher() ? 1 : 2);
 }
 
 /* the host's game is in its adventure (never the title's demo, a map of its own) */
@@ -362,6 +451,9 @@ static void guestGo(void) {
         portTogetherGuestOwedSet(0);
     } else if (seq == SEQ_LOAD && go == 1) {
         portTogetherGuestOwedSet(0); /* (bingo: the files are where it starts) */
+    } else if (go == 1 && portTitleTempFile() && !portStateSyncHostWorld()) {
+        /* (a party game over, and each in their own game again: from the title's no-save file back to the title once
+           nothing runs (title_menu_aurora.c modeBusy), then the files) */
     } else if (seq == SEQ_GAME || seq == SEQ_MAP_CHANGE || seq == SEQ_BATTLE) {
         printf("[together] already in a game: the host's world brings this one along\n");
         fflush(stdout);
@@ -679,7 +771,8 @@ static void testFrame(unsigned frame) {
 /* --- each frame --- */
 
 /* a party game the host's game started (online): 1 waiting for it to begin, 2 under way; when it's over
-   the room goes back to the adventure (the pick PORT_PICK_TOGETHER again: the engine's co-op on again) */
+   the room goes back to what it played before (the adventure: the pick PORT_PICK_TOGETHER again, the engine's co-op on
+   again; or each in their own game: only the player's own press ends that) */
 static int sParty;
 static unsigned sPartyFrames;
 
@@ -689,9 +782,15 @@ static void partyOver(void) {
         sDmRun = 2; /* (a dungeon master's run that never began: its setting put back all the same, below) */
     }
     if (online() && !guest()) {
-        portStateSyncPickSet(PORT_PICK_TOGETHER, 0, 0);
-        sPicked = PORT_PICK_TOGETHER;
-        printf("[together] the party game is over: back to the adventure\n");
+        int back = sBefore == PORT_PICK_OWN ? PORT_PICK_OWN : PORT_PICK_TOGETHER;
+        portStateSyncPickSet(back, 0, 0);
+        if (back != portStateSyncPick(NULL, NULL, NULL)) { /* (its switch turned off meanwhile) */
+            back = PORT_PICK_TOGETHER;
+            portStateSyncPickSet(back, 0, 0);
+        }
+        sPicked = back;
+        printf("[together] the party game is over: back to %s\n",
+               back == PORT_PICK_OWN ? "each in their own game" : "the adventure");
         fflush(stdout);
     }
 }
@@ -787,6 +886,7 @@ void portTogetherFrame(void) {
         sPicked = PORT_PICK_NONE;
         sPending = PORT_PICK_NONE;
         sParty = 0;
+        sBefore = PORT_PICK_NONE;
     }
     sWasOnline = isOnline;
     testFrame(++sFrame);
@@ -841,7 +941,7 @@ void portTogetherFrame(void) {
             printf("[together] %s couldn't start: %s\n", portTogetherPickName(pick), why != NULL ? why : "?");
             fflush(stdout);
             portCoopNotice(why != NULL ? why : "It can't start now."); /* (said, not only logged) */
-            partyOver(); /* (the room back to the adventure) */
+            partyOver(); /* (the room back to what it played) */
         } else if (online() && !guest()) {
             /* the host's game watches each until it's over (partyFrame), versus and the raid too: they end in
                the engine, and the room went on not playing together for good after them */

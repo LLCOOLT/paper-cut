@@ -138,7 +138,7 @@ static int hereDrawn(int p) {
     }
     o = &G.pl[p];
     return ssNetMs() - o->lastAt < (unsigned long long)o->sameMs + HOLD_GRACE_MS && o->info.seq == SEQ_GAME &&
-           G.seq == SEQ_GAME && !strcmp(o->info.map, gp->currentMapName) && o->info.modeFloor == myModeFloor();
+           G.seq == SEQ_GAME && !strcmp(o->info.map, gp->currentMapName) && floorSame(o->info.modeFloor, myModeFloor());
 }
 
 /* one who has gone quiet past what they promised stands, instead of walking on the spot */

@@ -24,6 +24,7 @@
 #include "system.h"
 #include "win/win_main.h"
 #include "port/cardsave_pc.h"
+#include "port/field_windows.h"
 #include "port/online_end.h"
 #include "port/online_fail.h"
 #include "port/online_status.h"
@@ -313,6 +314,10 @@ static void letterHold(int on) {
     } else {
         cam->flags &= ~CAM_FLAG_LETTER_BOX_DISABLE;
     }
+}
+
+int portOnlineEndHolds(void) { /* (port/field_windows.h) */
+    return E.keysOff || sLetterHeld;
 }
 
 static void close_(void) {

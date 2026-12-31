@@ -65,11 +65,19 @@ void fitName(char* name, size_t cap) {
 
 } // namespace
 
+// (one that is there and can't be read now, held by another program, is asked for again and nothing goes over it: until
+// then the player has a name for now, and what he changes meanwhile stays his)
 void loadPrefs() {
+  static Prefs sFirst; // (as made here, before the player's own were read)
   if (gPrefs.loaded) {
     return;
   }
-  gPrefs.loaded = true;
+  const bool late = sFirst.name[0] != '\0';
+  const std::string text = portfile::readKept(prefsPath(), gPrefs.loaded);
+  if (late && !gPrefs.loaded) {
+    return;
+  }
+  const Prefs mine = gPrefs;
   // (never this computer's user name: it's often the player's real one, and the room showed it to everybody)
   const bool madeUp = portOnl(PORT_ONL_FRIEND) != 0;
   bool named = false;
@@ -80,7 +88,10 @@ void loadPrefs() {
     std::snprintf(gPrefs.name, sizeof(gPrefs.name), "%s", "Player");
   }
   fitName(gPrefs.name, sizeof(gPrefs.name));
-  const std::string text = portfile::readFile(prefsPath());
+  if (!gPrefs.loaded) {
+    sFirst = gPrefs;
+    return;
+  }
   size_t at = 0;
   while (at < text.size()) {
     size_t end = text.find('\n', at);
@@ -106,7 +117,21 @@ void loadPrefs() {
       gPrefs.listMine = v == "1";
     }
   }
-  if (madeUp && !named) {
+  bool changed = false;
+  if (late) {
+    if (std::strcmp(mine.name, sFirst.name) != 0) {
+      std::snprintf(gPrefs.name, sizeof(gPrefs.name), "%s", mine.name);
+      changed = named = true;
+    }
+    if (std::strcmp(mine.address, sFirst.address) != 0) {
+      std::snprintf(gPrefs.address, sizeof(gPrefs.address), "%s", mine.address);
+      changed = true;
+    }
+    changed = changed || mine.port != sFirst.port || mine.listMine != sFirst.listMine;
+    gPrefs.port = mine.port != sFirst.port ? mine.port : gPrefs.port;
+    gPrefs.listMine = mine.listMine != sFirst.listMine ? mine.listMine : gPrefs.listMine;
+  }
+  if (changed || (madeUp && !named)) {
     savePrefs(); // (the same made-up name next time)
   }
 }
