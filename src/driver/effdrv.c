@@ -16,6 +16,8 @@
 #include "version.h"
 #ifdef TARGET_PC
 #include "port/companion_menu.h"
+#include "port/disp_forget.h"
+#include "port/eff_held.h"
 #include "driver/dispdrv.h"
 #include "port/remake_fx.h" /* the PORT_REMAKE_FX_* calls past the entry line (effdrv.h has only that) */
 #endif
@@ -257,6 +259,10 @@ static EffectWork work;
 
 //.sdata
 static EffectWork* wp = &work;
+#ifdef TARGET_PC
+static u32 sStamps[0x200]; /* each entry's effect by number (port/eff_held.h) */
+static u32 sLastStamp;
+#endif
 #if VERSION >= VERSION_US
 const char* prefix_tbl[7] = {"jp", "us", "ge", "fr", "sp", "it", "du"};
 #else
@@ -435,6 +441,11 @@ EffectEntry* effEntry(void) {
 #ifdef TARGET_PC
     portRemakeFxRelease(entry); /* (an entry cleared by hand, taken again) */
 #endif
+#ifdef TARGET_PC
+    if (i < wp->count) {
+        sStamps[i] = ++sLastStamp;
+    }
+#endif
     entry->flags = EFFECT_FLAG_IN_USE;
     entry->inBattle = gp->inBattle != 0;
     entry->type = 0;
@@ -444,6 +455,29 @@ EffectEntry* effEntry(void) {
     entry->name[0] = '\0';
     return entry;
 }
+
+#ifdef TARGET_PC
+u32 portEffStamp(const EffectEntry* effect) {
+    if (effect < wp->entries || effect >= wp->entries + wp->count || !effect->flags) {
+        return 0;
+    }
+    return sStamps[effect - wp->entries];
+}
+
+void* portEffHeld(const EffectEntry* effect, u32 stamp) {
+    return stamp != 0 && portEffStamp(effect) == stamp ? effect->userdata : NULL;
+}
+
+EffectEntry* portEffNext(const EffectEntry* after, EffectCallback callback) {
+    EffectEntry* entry = after != NULL ? (EffectEntry*)after + 1 : wp->entries;
+    for (; entry < wp->entries + wp->count; entry++) {
+        if (entry->flags && entry->callback == callback) {
+            return entry;
+        }
+    }
+    return NULL;
+}
+#endif
 
 /**
  * Gives an effect the name scripts use to find it again (effNameToPtr).
@@ -527,6 +561,7 @@ void effDelete(EffectEntry* effect) {
     if (effect && effect->flags) {
 #ifdef TARGET_PC
         portRemakeFxRelease(effect);
+        portDispForget(effect); /* (ours can go after this frame's effects have queued their draws) */
         if (effect->userdata != NULL) /* (as effAutoRelease) */
 #endif
         __memFree(HEAP_EFFECT, effect->userdata);

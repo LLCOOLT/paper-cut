@@ -97,6 +97,7 @@
 #include "port/hud.h"
 #include "port/remake_icons.h" /* remake mode: the choice in the remake's layout */
 #include "port/remake_text_lang.h"
+#include "port/shown_text.h" /* portMsgGameText */
 /* PC port: Shift-JIS text is a byte stream; read a double-byte code big-endian. */
 #define SJIS_CODE(p) portBE16(p)
 #else
@@ -2457,13 +2458,13 @@ const char* PORT_HOOKABLE(msgSearch)(const char* tag) {
                 original = NULL;
             }
             if (original == NULL || strstr(original, "<select") == NULL) {
-                const char* remake = portRemakeTextLangMsg(tag, language_dir[gp->language],
 #if VERSION <= VERSION_JP
-                                                           0,
+                const char* remake = portRemakeTextLangMsg(tag, language_dir[gp->language], 0, original);
 #else
-                                                           gp != NULL ? (int)gp->language : 1,
+                /* (in the language of the text on the screen: the US release's may be the European disc's) */
+                const int shown = portShownLanguage(NULL);
+                const char* remake = portRemakeTextLangMsg(tag, language_dir[shown], shown, original);
 #endif
-                                                           original);
                 if (remake != NULL) {
                     return portTextOwn(portLuigiTextTag(tag, portModsFitMessage(remake, original)));
                 }
@@ -2679,6 +2680,17 @@ int portMsgHas(const char* tag) {
     found = msgSearch(tag);
     sMsgQuiet--;
     return found != ErrMessage[gp->language];
+}
+
+/* The game's own text for tag, no mod's, text pack's or the remake's over it (port/include/port/shown_text.h), or NULL */
+const char* portMsgGameText(const char* tag) {
+    const char* own;
+    sMsgGameOnly++;
+    sMsgQuiet++;
+    own = msgSearch(tag);
+    sMsgQuiet--;
+    sMsgGameOnly--;
+    return own != ErrMessage[gp->language] ? own : NULL;
 }
 
 /* A choice's text (evt_msg_select, a co-op copy of another game's choice): text, msgSearch's for tag, as it is when it
@@ -3196,6 +3208,13 @@ s32 PORT_HOOKABLE(msgWindow_Entry)(const char* msg, EvtWord callback, u16 priori
                     printf("[choice] remake frame x %d..%d, rows %d wide on buttons of %d: %s\n", (int)rc.x0,
                            (int)rc.x1, (int)rc.textW, (int)(rc.btnX1 - rc.btnX0),
                            rc.textW <= rc.textBoxW + 0.5f && rc.textW <= rc.btnX1 - rc.btnX0 ? "fits" : "TOO WIDE");
+                    if (rc.cancelW > 0.0f) {
+                        const f32 end = rc.textX + 0.5f * (rc.textBoxW + rc.cancelW);
+                        printf("[choice] cancel row's letters to %d, its button mark from %d: %s\n", (int)end,
+                               (int)(rc.keyX - 0.5f * rc.keySize), end <= rc.keyX - 0.5f * rc.keySize ? "clear" : "ON THEM");
+                    }
+                } else {
+                    printf("[choice] the game's window, %d rows\n", (int)WIN_DATA(window)->numSel);
                 }
             }
 #endif
@@ -3940,6 +3959,9 @@ static int portChoiceRemake(WindowEntry* window, PortRemakeChoice* rc) {
         if (hi[k] > lo[k] && hi[k] - lo[k] > rc->textW) {
             rc->textW = hi[k] - lo[k];
         }
+        if (k == data->cancel && hi[k] > lo[k]) {
+            rc->cancelW = hi[k] - lo[k];
+        }
     }
     rc->cx = window->x + 0.5f * window->height;
     rc->cy = window->y - 0.5f * window->width;
@@ -4444,6 +4466,35 @@ int portMsgWindowUp(void) {
         }
     }
     return 0;
+}
+
+/* PC port: a battle is over: a unit's speech still up goes with it. The game's own battles never end over one, but
+ * one cut short does (online, a raid left behind while its boss spoke): the window asked the battle that was gone
+ * for its speaker in the field, and the game closed */
+static BOOL unitSpeech(WindowEntry* w) {
+    return (w->flags & WINDOW_FLAG_USED) && (w->main == msgWindow_Main || w->main == msgWindow_Clear_Main) &&
+           w->userdata != NULL && WIN_DATA(w) != NULL && (WIN_DATA(w)->flags & MSG_WIN_FLAG_BATTLE_UNIT);
+}
+
+int portMsgUnitSpeaks(void) { /* (a test's: port/src/aurora/mode_leave_aurora.c) */
+    int i;
+    for (i = 0; i < PORT_WINDOW_SLOTS; i++) {
+        if (unitSpeech(windowGetPointer(i))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void portMsgBattleOver(void) {
+    int i;
+    for (i = 0; i < PORT_WINDOW_SLOTS; i++) {
+        if (unitSpeech(windowGetPointer(i))) {
+            printf("[message] the battle is over: its unit's speech closed (window %d)\n", i);
+            fflush(stdout);
+            windowDeleteID(i);
+        }
+    }
 }
 
 /* PC port, Skip any scene (port/src/common/scene_skip_pc.c): a choice window is up in any state (fading in

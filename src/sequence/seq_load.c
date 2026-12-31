@@ -722,6 +722,10 @@ static void loadMain(SequenceWork* seq) {
 #endif
                             wp->state = 0x1e;
                             SFX_AS(0x12, RMS_FILE_CHOSEN);
+#ifdef TARGET_PC
+                        } else if (portOpenPlanAsks(wp->slot)) {
+                            SFX_AS(0x13, RMS_FILE_NO); /* (its randomizer's plan isn't here: port/open_world.h) */
+#endif
                         } else {
                             wp->state = 0x14;
                             SFX_AS(0x12, RMS_FILE_CHOSEN);
@@ -867,6 +871,8 @@ static void loadMain(SequenceWork* seq) {
                 sAutoNew = 0;
                 strcpy((char*)gp->playerName, VERSION == VERSION_JP ? "\x83\x7D\x83\x8A\x83\x49" : "Mario");
                 gp->lastSlot = wp->slot;
+                /* (the curtain held shut under the save's words: the one that closed, state 0x1e, is drawn over them) */
+                fadeEntry(FADE_CURTAIN_SIDES_Z1_3D, 0, (GXColor){0, 0, 0, 255});
                 psndBGMOff_f_d(PSND_FADE_OUT, 3000, 0);
                 loadNewGameSetup();
                 gp->saveSlot = wp->slot;

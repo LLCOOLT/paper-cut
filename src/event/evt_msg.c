@@ -19,6 +19,7 @@
 #include "port/remake_roadcam.h" /* the remake cameras: a shot answered after a given line */
 #include "port/remake_talk.h"
 #include "port/clue_notebook.h"    /* a clue read: the Journal's Notes keep it */
+#include "port/shown_text.h"       /* the language of the text on the screen */
 #include <stdint.h>
 void portCoopTextOpened(s32 window); /* port/src/common/second_player_pc.c */
 const char* portMsgSelectText(const char* tag, const char* text); /* src/driver/msgdrv.c */
@@ -274,7 +275,7 @@ static const char* battlePartyMsgPad[6] = {0};
 #include "mario/mariost.h"
 // US-only localized article/plural helpers (evt_msg_fmt_int / evtMsgFmtInt, evt_msg_fmt_str / evtMsgFmtStr, below).
 // clang-format off
-#if VERSION >= VERSION_DEMO_EU
+#if VERSION >= VERSION_DEMO_EU || defined(TARGET_PC) /* PC: the US release can show the European text */
 // PAL: a seventh German form (<PL...>, no article), a dative table and the French plural "des"
 const char* msg_de_article_nom_cap_tbl[7] = {"Ein ", "Eine ", "Ein ", "Die ", "Die ", "Die ", ""};
 const char* msg_de_article_nom_tbl[7] = {"ein ", "eine ", "ein ", "die ", "die ", "die ", ""};
@@ -714,8 +715,10 @@ void evtMsgFmtStr(char* buf, const char* name) {
      * back: a message without one came back as whatever the stack held (on PC garbage text, or a
      * crash on a long unterminated run). No marker now leaves the message as it is. */
     strcpy(tmp, buf);
-#endif
+    switch (portShownLanguage(buf)) { /* (the text's: the US release's may be the European disc's) */
+#else
     switch (gp->language) {
+#endif
         case 1:
         case 6:
             switch ((signed char)*name) {
@@ -778,7 +781,7 @@ void evtMsgFmtStr(char* buf, const char* name) {
                 form = 4;
             } else if (strstr(name, "<NPLdie>") != NULL) {
                 form = 5;
-#if VERSION >= VERSION_DEMO_EU
+#if VERSION >= VERSION_DEMO_EU || defined(TARGET_PC) /* PC: the US release can show the European text */
             } else if (strstr(name, "<PL") != NULL) {
                 form = 6;
 #endif
@@ -825,7 +828,7 @@ void evtMsgFmtStr(char* buf, const char* name) {
                 strcat(tmp, msg_de_article_acc_tbl[form]);
                 strcat(tmp, name);
                 strcat(tmp, marker + 12);
-#if VERSION >= VERSION_DEMO_EU
+#if VERSION >= VERSION_DEMO_EU || defined(TARGET_PC) /* PC: the US release can show the European text */
             } else if ((marker = strstr(buf, "<einem_ITEM>")) != NULL) {
                 len = strlen(buf) - strlen(marker);
                 strncpy(tmp, buf, len);
@@ -850,7 +853,7 @@ void evtMsgFmtStr(char* buf, const char* name) {
                 form = 1;
             } else if (strstr(name, "<PLles>") != NULL) {
                 form = 2;
-#if VERSION >= VERSION_DEMO_EU
+#if VERSION >= VERSION_DEMO_EU || defined(TARGET_PC) /* PC: the US release can show the European text */
             } else if (strstr(name, "<PLdes>") != NULL) {
                 form = 3;
 #endif
@@ -1016,8 +1019,10 @@ void evtMsgFmtInt(char* buf, s32 count) {
      * copied back, so a <NUM> text without one showed the last formatted text instead (a Paper Cut
      * or language-pack text, or a language past the table's). No marker keeps the number filled in. */
     strcpy(msg_plural_buf, msg_num_buf);
-#endif
+    switch (portShownLanguage(buf)) { /* (the text's, as in evtMsgFmtStr) */
+#else
     switch (gp->language) {
+#endif
         case 1:
         case 4:
         case 6:

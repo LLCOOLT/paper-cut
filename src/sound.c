@@ -24,6 +24,7 @@
 #include "port/ai_pc.h"
 #include "port/audio_mix.h"
 #include "port/bedecode.h"
+#include "port/disc_error.h"
 #include "port/music.h"
 #include "port/musyx_swap_pc.h"
 #include "port/niceties.h"
@@ -332,13 +333,26 @@ void SoundSetFadeTime(u16 in, u16 out) {
  */
 static void* loadDVD_callback(u32 offset, u32 bytes) {
     DVDFileInfo info;
+#ifdef TARGET_PC
+    s32 read;
+#endif
 
     if (!DVDOpen(sound.filepath, &info)) {
         return NULL;
     }
+#ifdef TARGET_PC
+    /* a read that fails: the player asked (port/include/port/disc_error.h). Failing still, this piece's sounds stay silent:
+       a damaged disc image whose other files are whole is played on */
+    read = portDiscReadAsking(sound.filepath, &info, sound.filedata, (s32)bytes, (s32)offset, 3);
+    if (read <= 0) {
+        DVDClose(&info);
+        return NULL;
+    }
+#else
     if (DVDRead(&info, sound.filedata, (s32)bytes, (s32)offset) <= 0) {
         return NULL;
     }
+#endif
     DVDClose(&info);
     return sound.filedata;
 }
@@ -2139,6 +2153,9 @@ void SoundSSPlayChEx(s32 chan, const char* name, s32 aram);
 static void ssCarryOn(SoundStream* stream, int chan) {
     unsigned pos;
     int k;
+    if (chan < 0 || chan >= (int)(sizeof(ssName) / sizeof(ssName[0]))) {
+        return; /* (the header came in after its track was stopped: no channel has it) */
+    }
     if ((stream->flags & (SOUND_SS_FLAG_ARAM | SOUND_SS_FLAG_DPCM)) || !portMusicCarryFrom(ssName[chan], &pos)) {
         return;
     }

@@ -1443,7 +1443,16 @@ EVT_END()
  * -1: the dance starts */
 static USER_FUNC(port_dance_cue) {
     const s32 dir = evtGetValue(event, event->args[0]);
+    if (dir < 0) {
+        portMinigameMark(PORT_MINIGAME_DANCE); /* (Minigame assists: slowed from its start, port/minigame_assist.h) */
+    }
     portInputDanceCue(dir < 0 ? 0 : dir == 1 ? PAD_BUTTON_A : dir == 2 ? PAD_BUTTON_B : PAD_BUTTON_X);
+    return EVT_RETURN_DONE;
+}
+
+/* Minigame assists: the dance's last step done; TEC's results at the game's speed */
+static USER_FUNC(port_dance_over) {
+    portMinigameEnd(PORT_MINIGAME_DANCE);
     return EVT_RETURN_DONE;
 }
 #endif
@@ -1609,6 +1618,9 @@ EVT_BEGIN(peach_evt_dance)
         DELETE_EVENT(LW(12))
     END_LOOP
     DELETE_EVENT(LW(13))
+#ifdef TARGET_PC
+    CALL(port_dance_over)
+#endif
     // The dance ends and the normal music returns.
     CALL(evt_snd_bgmoff, PSND_FADE_OUT | PSND_CH(1))
     CALL(evt_snd_bgmon, PSND_FADE_RESUME | PSND_FADE_IN, 0)
@@ -3764,7 +3776,6 @@ static s32 btn_check(EventEntry* event, BOOL isFirstCall) {
 
 #ifdef TARGET_PC
     portSceneSkipListening(); /* Peach's dance takes the buttons: no scene to skip (port/scene_skip.h) */
-    portMinigameMark(PORT_MINIGAME_DANCE); /* (Minigame assists: the dance slowed, port/minigame_assist.h) */
 #endif
     switch (dir) {
         case 1:

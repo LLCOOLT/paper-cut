@@ -689,6 +689,9 @@ USER_FUNC(btlevtcmd_GetHitPos) {
     id = BattleTransID(event, id);
     partId = evtGetValue(event, args[1]);
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
+#ifdef TARGET_PC
+    PC_UNIT_OR_DONE(unit); /* (a foe gone in the middle of the move: the spot asked last stays) */
+#endif
     part = BattleGetUnitPartsPtr(id, partId);
     indexX = args[2];
     indexY = args[3];
@@ -760,6 +763,11 @@ USER_FUNC(btlevtcmd_GetWidth) {
     id = evtGetValue(event, args[0]);
     index = args[1];
     unit = BattleGetUnitPtr(wp, BattleTransID(event, id));
+#ifdef TARGET_PC
+    if (unit == NULL) {
+        width = 0;
+    } else
+#endif
     width = BtlUnit_GetWidth(unit);
     evtSetValue(event, index, width);
     return EVT_RETURN_DONE;
@@ -776,6 +784,11 @@ USER_FUNC(btlevtcmd_GetHeight) {
     index = args[1];
     id = BattleTransID(event, id);
     unit = BattleGetUnitPtr(wp, id);
+#ifdef TARGET_PC
+    if (unit == NULL) {
+        height = 0;
+    } else
+#endif
     height = BtlUnit_GetHeight(unit);
     evtSetValue(event, index, height);
     return EVT_RETURN_DONE;
@@ -1929,6 +1942,12 @@ USER_FUNC(btlevtcmd_GetUnitWork) {
     i = evtGetValue(event, args[1]);
     index = args[2];
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
+#ifdef TARGET_PC
+    if (unit == NULL) {
+        evtSetValue(event, index, 0); /* (its unit is gone) */
+        return EVT_RETURN_DONE;
+    }
+#endif
     evtSetValue(event, index, unit->work[i]);
     return EVT_RETURN_DONE;
 }
@@ -1946,6 +1965,9 @@ USER_FUNC(btlevtcmd_SetUnitWork) {
     index = evtGetValue(event, args[1]);
     value = evtGetValue(event, args[2]);
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
+#ifdef TARGET_PC
+    PC_UNIT_OR_DONE(unit);
+#endif
     unit->work[index] = value;
     return EVT_RETURN_DONE;
 }
@@ -1961,6 +1983,9 @@ USER_FUNC(btlevtcmd_AddUnitWork) {
     index = evtGetValue(event, args[1]);
     value = evtGetValue(event, args[2]);
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
+#ifdef TARGET_PC
+    PC_UNIT_OR_DONE(unit);
+#endif
     unit->work[index] += value;
     return EVT_RETURN_DONE;
 }
@@ -1976,6 +2001,12 @@ USER_FUNC(btlevtcmd_GetUnitWorkFloat) {
     i = evtGetValue(event, args[1]);
     index = args[2];
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
+#ifdef TARGET_PC
+    if (unit == NULL) {
+        evtSetFloat(event, index, 0.0f); /* (its unit is gone) */
+        return EVT_RETURN_DONE;
+    }
+#endif
     evtSetFloat(event, index, *(f32*)&unit->work[i]);
     return EVT_RETURN_DONE;
 }
@@ -1990,6 +2021,9 @@ USER_FUNC(btlevtcmd_SetUnitWorkFloat) {
     id = BattleTransID(event, btlId);
     index = evtGetValue(event, args[1]);
     value = evtGetFloat(event, args[2]);
+#ifdef TARGET_PC
+    PC_UNIT_OR_DONE(BattleGetUnitPtr(_battleWorkPointer, id));
+#endif
     *(f32*)&BattleGetUnitPtr(_battleWorkPointer, id)->work[index] = value;
     return EVT_RETURN_DONE;
 }
@@ -2113,6 +2147,9 @@ USER_FUNC(btlevtcmd_StartAvoid) {
     id = evtGetValue(event, args[0]);
     id = BattleTransID(event, id);
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
+#ifdef TARGET_PC
+    PC_UNIT_OR_DONE(unit);
+#endif
     damageCode = args[1] | DAMAGE_FLAG_LAST_HIT;
     if ((u8)damageCode == 0x26) {
         BtlUnit_GetPos(unit, &pos.x, &pos.y, &pos.z);
@@ -2143,6 +2180,9 @@ USER_FUNC(btlevtcmd_RunHitEventDirect) {
     id = evtGetValue(event, args[0]);
     id = BattleTransID(event, id);
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
+#ifdef TARGET_PC
+    PC_UNIT_OR_DONE(unit);
+#endif
     damageCode = args[1];
     code = (void*)evtGetValue(event, args[2]);
     unit->damagePattern = evtGetValue(event, args[3]);
@@ -2487,12 +2527,24 @@ USER_FUNC(btlevtcmd_CalculateFaceDirection) {
     }
 
     thisUnit = BattleGetUnitPtr(_battleWorkPointer, thisId);
+#ifdef TARGET_PC
+    if (thisUnit == NULL) {
+        evtSetValue(event, index, 1);
+        return EVT_RETURN_DONE;
+    }
+#endif
     if (thisPartId != -1) {
         thisPart = BtlUnit_GetPartsPtr(thisUnit, thisPartId);
     }
 
     if (flags & FACE_DIR_TOWARD_UNIT) {
         targetUnit = BattleGetUnitPtr(_battleWorkPointer, tid);
+#ifdef TARGET_PC
+        if (targetUnit == NULL) { /* (the foe is gone: as it faces now) */
+            evtSetValue(event, index, thisPart != NULL ? thisPart->faceDirection : thisUnit->faceDirection);
+            return EVT_RETURN_DONE;
+        }
+#endif
         if (targetPartId != -1) {
             targetPart = BtlUnit_GetPartsPtr(targetUnit, targetPartId);
         }
@@ -4674,6 +4726,12 @@ USER_FUNC(btlevtcmd_GetDataFromDataTable) {
     id = BattleTransID(event, id);
     unit = BattleGetUnitPtr(_battleWorkPointer, id);
     index = args[1];
+#ifdef TARGET_PC
+    if (unit == NULL) {
+        evtSetValue(event, index, 0); /* (its unit is gone) */
+        return EVT_RETURN_DONE;
+    }
+#endif
     type = evtGetValue(event, args[2]);
     evtSetValue(event, index, (EvtWord)BtlUnit_GetData(unit, type));
     return EVT_RETURN_DONE;
@@ -4944,6 +5002,9 @@ USER_FUNC(btlevtcmd_MarioJumpPosition) {
  * args[1]: in front of the target's hit position,
  * moved up to the nearest unit in the way and stepped 30 or 60 units back toward the attacker's side.
  */
+#ifdef TARGET_PC
+int gPortTakeoffPos; /* (reading where to take off from: pm64_bosses_aurora.c keeps that in front of a wide body) */
+#endif
 USER_FUNC(btlevtcmd_GetTakeoffPosition) {
     EvtWord* args = event->args;
     BattleWork* wp = _battleWorkPointer;
@@ -4975,6 +5036,9 @@ USER_FUNC(btlevtcmd_GetTakeoffPosition) {
     target = BattleGetUnitPtr(wp, id2);
     part = BtlUnit_GetPartsPtr(target, pno);
     BtlUnit_GetHomePos(unit, &hx, &hy, &hz);
+#ifdef TARGET_PC
+    gPortTakeoffPos = 1;
+#endif
     BtlUnit_GetHitPos(target, part, &hx, &y, &hz);
     belong = (s8)BtlUnit_GetEnemyBelong(unit);
     back = BattleSamplingEnemy(
@@ -4987,6 +5051,9 @@ USER_FUNC(btlevtcmd_GetTakeoffPosition) {
         u2 = BattleGetUnitPtr(wp, cid);
         p2 = BtlUnit_GetPartsPtr(u2, cpno);
         BtlUnit_GetHitPos(u2, p2, &tx, &y, &y);
+#ifdef TARGET_PC
+        gPortTakeoffPos = 0;
+#endif
         if (__fabs(x - hx) > __fabs(x - tx)) {
             hx = tx;
         }
@@ -5004,6 +5071,9 @@ USER_FUNC(btlevtcmd_GetTakeoffPosition) {
     } else {
         hx += wp->alliances[belong].attackDirection * 60;
     }
+#ifdef TARGET_PC
+    gPortTakeoffPos = 0;
+#endif
     evtSetValue(event, ox, (s32)hx);
     evtSetValue(event, oy, (s32)hy);
     evtSetValue(event, oz, (s32)hz);
@@ -6144,6 +6214,13 @@ USER_FUNC(btlevtcmd_AnimeChangePoseType) {
     type = evtGetValue(event, args[2]);
     BtlUnit_GetPoseNameFromType(part, type);
     BtlUnit_SetAnimType(part, type);
+#ifdef TARGET_PC
+    if (type == 35) {
+        /* (tests: a harmless status, Attack or Defense raised: the disc's cheer, with either look) */
+        const char* name = BtlUnit_GetPoseNameFromType(part, type);
+        printf("[battle] a harmless status: unit %d's pose is %s\n", (int)id, name != NULL ? name : "none");
+    }
+#endif
     return EVT_RETURN_DONE;
 }
 

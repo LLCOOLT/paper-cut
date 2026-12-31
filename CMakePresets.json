@@ -55,12 +55,27 @@
       "inherits": "headless-asan-unix",
       "binaryDir": "${sourceDir}/build-pc-us-headless-asan",
       "cacheVariables": {"TTYD_VERSION": "G8ME01"}
+    },
+    {
+      "name": "aurora-asan-us",
+      "displayName": "US drawn game, memory checker, no save states (build-pc-us-aurora-asan)",
+      "generator": "Ninja",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/windows-clang.cmake",
+      "binaryDir": "${sourceDir}/build-pc-us-aurora-asan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "TTYD_VERSION": "G8ME01",
+        "TTYD_BACKEND": "aurora",
+        "TTYD_SANITIZE": "address"
+      },
+      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"}
     }
   ],
   "buildPresets": [
     {"name": "headless-asan-us", "configurePreset": "headless-asan-us"},
     {"name": "headless-asan-jp", "configurePreset": "headless-asan-jp"},
     {"name": "headless-asan-eu", "configurePreset": "headless-asan-eu"},
-    {"name": "headless-asan-us-unix", "configurePreset": "headless-asan-us-unix"}
+    {"name": "headless-asan-us-unix", "configurePreset": "headless-asan-us-unix"},
+    {"name": "aurora-asan-us", "configurePreset": "aurora-asan-us"}
   ]
 }

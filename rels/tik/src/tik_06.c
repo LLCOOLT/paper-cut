@@ -40,6 +40,15 @@ static EVT_BEGIN(oshimodo_event)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/** Exit event of the pipe to the Pit: always to floor 1 (as jon.c's floor_clear), whatever took Mario out of it last. */
+static EVT_BEGIN(pit_floor_first)
+    SET_VALUE(GSW(GSW_JON_FLOOR), 0)
+    SET_VALUE(LW(0), 0)
+    RETURN
+EVT_END()
+#endif
+
 /**
  * Doors of this room: the pipe to the Pit of 100 Trials (jon_00), the pipe to tik_18, the pipe Mario comes out
  * of from tik_10 and tik_14 (entering it only shows "You can't enter from here!") and the east exit to the
@@ -56,7 +65,11 @@ static BeroEntry bero_entry_data[] = {
         -1, // length
         NULL, // enterEvent
         6, // caseType
+#ifdef TARGET_PC
+        (s32*)pit_floor_first, // exitEvent
+#else
         NULL, // exitEvent
+#endif
         "jon_00", // nextMapName
         "dokan_2", // nextBeroName
         1, // enterAnimeType

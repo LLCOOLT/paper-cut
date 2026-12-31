@@ -27,8 +27,10 @@
 #include "battle/sac/sac_common.h"
 #ifdef TARGET_PC
 #include "wide_x.h"
+#include "port/view.h"     /* mirror mode */
 #include "port/platform.h"
 #include "port/sac_sync.h" /* a shared online battle: the player's minigame on every screen */
+#include "port/ui_kit.h"   /* portUiHalfWidth: the picture's own edges */
 #include <stdio.h>
 #endif
 #include "evt/evt_img.h"
@@ -936,6 +938,52 @@ static void scissor_disp_region(CameraId camera, void* param);
  */
 #ifdef TARGET_PC
 static s32 sPortDrawing; /* scissor_control ran this frame (portArtAttackDraw) */
+
+/* How far the star goes left and right: the game's 300, 4 short of its 4:3 picture's edge; the same 4 short of a wider
+   picture's, so a big foe at its side can be circled there too. Never less than 300, nor past the 900 the loop's own
+   sums allow for (they take 1000 as beyond every point). In a shared battle the drawing player's, on every screen. */
+static f32 sPortArtLimit = 300.0f;
+/* A shared battle's other screens may be of another shape, and a wider one's camera stands nearer the stage's middle
+   (battleCameraMain): the drawing player's points stand this far to the side of the same place here, so the star
+   starts there and its limits move with it, and the line goes round what it goes round for them. 0 in one's own */
+static f32 sPortArtShift;
+
+static f32 portArtEdge(void) {
+    const f32 edge = portUiHalfWidth() - 4.0f;
+    return edge < 300.0f ? 300.0f : edge > 900.0f ? 900.0f : (f32)(s32)edge;
+}
+
+/* the word every game of the battle has alike (portSacStart): the limit, and the camera's x over it, by 3 */
+static int portArtWord(void) {
+    const s32 at = (s32)((camGetPtr(CAMERA_3D)->cameraPos.x + 97.5f) / 3.0f);
+    return (int)sPortArtLimit | (at < 0 ? 0 : at > 63 ? 63 : at) << 10;
+}
+
+static void portArtFollow(ScissorWork* w, int word) {
+    const CameraEntry* cam = camGetPtr(CAMERA_3D);
+    const int limit = word & 0x3FF;
+    if (limit < 300 || limit > 900) {
+        return;
+    }
+    sPortArtLimit = (f32)limit;
+    if (cam->cameraPos.z > 1.0f) {
+        const f32 theirs = (f32)((word >> 10 & 63) * 3 - 96);
+        sPortArtShift = (theirs - cam->cameraPos.x) * 304.0f * cam->projection[0][0] / cam->cameraPos.z;
+        sPortArtShift = __fabs(sPortArtShift) < 3.0 ? 0.0f : portViewMirrored() ? -sPortArtShift : sPortArtShift;
+        w->stars.headX += sPortArtShift;
+    }
+    printf("[artattack] the star goes %d to each side of %d, as in the drawing player's game\n", limit,
+           (int)sPortArtShift);
+}
+
+f32 portArtAttackLimit(void) {
+    return sPortArtLimit;
+}
+#define ART_LEFT (sPortArtShift - sPortArtLimit)
+#define ART_RIGHT (sPortArtShift + sPortArtLimit)
+#else
+#define ART_LEFT -300.0f
+#define ART_RIGHT 300.0f
 #endif
 static s32 scissor_control(EventEntry* evt, BOOL first) {
     ScissorWork* w = GetScissorPtr();
@@ -962,9 +1010,16 @@ static s32 scissor_control(EventEntry* evt, BOOL first) {
     if (portSacCut() && w->timer > 60) {
         w->timer = 60; /* (the player's is over, and nothing more of it to follow) */
     }
-    if (portSacBegin(NULL)) {
-        dispEntry(CAMERA_2D, 0, 0.0f, scissor_disp_control, NULL);
-        return 0; /* (another player's: held until their next presses are here) */
+    {
+        int word = -1;
+        const int held = portSacBegin(&word);
+        if (word >= 0) {
+            portArtFollow(w, word);
+        }
+        if (held) {
+            dispEntry(CAMERA_2D, 0, 0.0f, scissor_disp_control, NULL);
+            return 0; /* (another player's: held until their next presses are here) */
+        }
     }
 #endif
     w->stars.prevStickX = w->stars.stickX;
@@ -983,11 +1038,11 @@ static s32 scissor_control(EventEntry* evt, BOOL first) {
     w->stars.velY *= 0.86f;
     w->stars.headX += w->stars.velX;
     w->stars.headY += w->stars.velY;
-    if (w->stars.headX < -300.0f) {
-        w->stars.headX = -300.0f;
+    if (w->stars.headX < ART_LEFT) {
+        w->stars.headX = ART_LEFT;
     }
-    if (w->stars.headX > 300.0f) {
-        w->stars.headX = 300.0f;
+    if (w->stars.headX > ART_RIGHT) {
+        w->stars.headX = ART_RIGHT;
     }
     if (w->stars.headY < -200.0f) {
         w->stars.headY = -200.0f;
@@ -1278,8 +1333,8 @@ static void scissor_capture(CameraId camera, void* param) {
     if (portInterpInBetween() || w->smart == NULL) {
         return;
     }
-    /* the game's 4:3 picture, where the 2D camera (the loop drawn, the copy's texture coordinates) puts it */
-    portTexCopySrcGame(0, 0, 0x260, 0x1E0);
+    /* the whole picture, as wide as the star goes; scissor_disp_region's texture coordinates span the same */
+    GXSetTexCopySrc(0, 0, 0x260, 0x1E0);
 #else
     GXSetTexCopySrc(0, 0, 0x260, 0x1E0);
 #endif
@@ -1459,7 +1514,14 @@ static void scissor_disp_region(CameraId camera, void* param) {
     GXLoadTexObj(&texObj, 0);
     GXSetNumChans(1);
     GXSetNumTexGens(1);
+#ifdef TARGET_PC
+    {
+        const f32 half = 304.0f / portWidescreenScaleX(); /* (the capture's: the whole picture) */
+        C_MTXLightOrtho(mtx, -240.0f, 240.0f, -half, half, 0.5f, 0.5f, 0.5f, 0.5f);
+    }
+#else
     C_MTXLightOrtho(mtx, -240.0f, 240.0f, -304.0f, 304.0f, 0.5f, 0.5f, 0.5f, 0.5f);
+#endif
     PSMTXConcat(mtx, camGetPtr(CAMERA_2D)->view, mtx);
     GXLoadTexMtxImm(mtx, 0x1E, 0);
     GXSetTexCoordGen2(0, 0, 0, 0x1E, 0, 0x7D);
@@ -1535,7 +1597,10 @@ static s32 star_stone_appear(void) {
 static s32 wait_star_standby(void) {
 #ifdef TARGET_PC
     if (GetScissorPtr()->phase == 5) {
-        portSacStart(0); /* (the drawing begins) */
+        sPortArtLimit = portArtEdge();
+        printf("[artattack] the star goes %d to each side\n", (int)sPortArtLimit);
+        sPortArtShift = 0.0f;
+        portSacStart(portArtWord()); /* (the drawing begins) */
     }
 #endif
     return GetScissorPtr()->phase == 5 ? 2 : 0;

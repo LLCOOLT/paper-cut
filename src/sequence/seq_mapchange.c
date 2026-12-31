@@ -9,6 +9,8 @@
 #include "evt/evt_lecture.h" /* (portLectureMapLeft) */
 #include "port/hud.h"        /* (portStatusWinSnap) */
 #include "port/area_maps.h"  /* (portAreaRoomMapName) */
+#include "port/resume.h"     /* (portGlitzRoomIn) */
+#include "port/room_visit.h" /* (gPortRoomVisit) */
 #include "port/express_dusk.h" /* (portExpressDuskMapChange) */
 void portSeqGameLoadedWatch(void); /* seq_game.c */
 void portCardLoadModesRoom(void);
@@ -96,6 +98,7 @@ static struct {
     char map[sizeof(gp->currentMapName)];
     char bero[sizeof(gp->beroEnterName)]; /* the entrance he had come in by, as the save has it */
 } sLoadPlace;
+static BOOL sShutHouseLoad; /* this load's Mario comes in by an entrance instead (inShutHouse, gPortLoadAtEntrance) */
 #endif
 
 #ifdef TARGET_PC
@@ -428,6 +431,9 @@ void PORT_HOOKABLE(seq_mapChangeMain)(SequenceWork* work) {
 #if VERSION >= VERSION_JP
                 psndMapChange();
 #endif
+#ifdef TARGET_PC
+                portGlitzRoomIn(); /* a Glitz Pit match booked and its guard gone (port/resume.h) */
+#endif
                 evtCode = mapDataPtr(_next_map)->eventAddr;
                 if (evtCode) {
                     gp->mapEventId = evtEntry(evtCode, 0, 0)->eventId;
@@ -566,6 +572,15 @@ void PORT_HOOKABLE(seq_mapChangeMain)(SequenceWork* work) {
                 portSeqGameLoadedWatch(); /* (a room's field battle mode after a load: seq_game.c) */
 #endif
             }
+#ifdef TARGET_PC
+            else if (sShutHouseLoad) {
+                /* (a load all the same, though he walks in: the file's numbers as they are, and his state the save's,
+                   not the one of the game before it, in a boat or 8-bit) */
+                portStatusWinSnap();
+                portCardLoadModesBefore();
+                portSeqGameLoadedWatch();
+            }
+#endif
             marioEntry();
 #ifdef TARGET_PC
             portCardLoadModesAfter(); /* (8-bit Mario: only after a load's Before) */
@@ -749,6 +764,22 @@ static const char* lostEntrance(const char* saved, const Vec* place) {
     return best != NULL ? best : resumeEntrance(saved[0] != '\0' ? saved : "*");
 }
 
+/* Keelhaul Key's shop or inn: they open by the room's own script, so releases before 1.0 let a snapshot be made in
+ * there (portTripIndoors none since); the room comes up with both shut, and Mario stood unseen behind the front. Their
+ * floors are their own, with none of the camp's under them */
+static BOOL inShutHouse(const Vec* at) {
+    const HitEntry* hit;
+    const char* name;
+    f32 y;
+    if (strcmp(gp->currentMapName, "muj_01") != 0) {
+        return FALSE;
+    }
+    hit = searchUnder2(&y, at->x, at->y, at->z);
+    name = hit != NULL && hit->joint != NULL ? hit->joint->name : "";
+    return strncmp(name, "A_mise_", 7) == 0 || strncmp(name, "A_item_", 7) == 0 ||
+           strncmp(name, "A_yado_in_", 10) == 0 || strncmp(name, "A_yado_bed", 10) == 0;
+}
+
 /* marioBottomless, each frame: the entrance to come in by instead when the loaded place is such a one, else NULL */
 const char* portLoadPlaceLost(void) {
     const MarioWork* m = marioGetPtr();
@@ -801,6 +832,8 @@ void _load(const char* prevMapName, const char* newMapName, const char* beroName
 
     map = mapDataPtr(newMapName);
 #ifdef TARGET_PC
+    gPortRoomVisit++;
+    sShutHouseLoad = FALSE;
     sLoadPlace.on = 0;
     sLoadPlace.latest = gPortLoadLatest;
     gPortLoadLatest = 0;
@@ -841,12 +874,32 @@ void _load(const char* prevMapName, const char* newMapName, const char* beroName
         gPortLoadAtEntrance[0] = '\0';
         if (in != NULL) {
             gp->flags &= ~GLOBAL_FLAG_LOADED;
+            sShutHouseLoad = TRUE;
             strcpy(gp->beroEnterName, in);
             beroName = in;
             printf("[resume] entering %s by %s\n", gp->currentMapName, in);
             fflush(stdout);
         }
     }
+    portHitListEarly(TRUE); /* (floors to look for, before the room's first frame) */
+    if ((gp->flags & GLOBAL_FLAG_LOADED) && inShutHouse(&gp->savePlayerPos)) {
+        Vec at;
+        const char* in = NULL;
+        /* (not following another player online: at their place, the door as they have it) */
+        if ((beroName != NULL && beroName[0] != '\0') || !portStateSyncArrivePlace(newMapName, &at.x, &at.y, &at.z)) {
+            in = lostEntrance(gp->beroEnterName, &gp->savePlayerPos);
+        }
+        if (in != NULL) {
+            gp->flags &= ~GLOBAL_FLAG_LOADED;
+            sShutHouseLoad = TRUE;
+            strcpy(gp->beroEnterName, in);
+            beroName = in;
+            printf("[resume] the save was made in a house of %s, shut now: Mario comes in by %s\n", gp->currentMapName,
+                   in);
+            fflush(stdout);
+        }
+    }
+    portHitListEarly(FALSE);
 #endif
     if (gp->flags & GLOBAL_FLAG_LOADED) {
         MarioWork* mario;

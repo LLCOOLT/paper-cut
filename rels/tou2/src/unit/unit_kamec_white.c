@@ -21,6 +21,9 @@
 #include "evt/evt_sub.h"
 #include "eff/n64/eff_pokopi_pcharge_n64.h"
 #include "eff/n64/eff_thunderflare_n64.h"
+#ifdef TARGET_PC
+#include "port/eff_held.h"
+#endif
 
 // Unit work slots of the White Magikoopa and its clones (btlevtcmd_SetUnitWork / GetUnitWork, unit->work)
 enum {
@@ -1905,8 +1908,16 @@ static USER_FUNC(eff_staff2) {
 
     if (isFirstCall) {
         unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT] = (EvtWord)effPokopiPchargeN64Entry(0, 60, 0.0f, -1000.0f, 0.0f, 1.0f);
+#ifdef TARGET_PC
+        event->userdata[0] = (EvtWord)portEffStamp((EffectEntry*)unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT]);
+#endif
     }
+#ifdef TARGET_PC
+    /* (or its entry is another effect's by now) */
+    if (portEffHeld((EffectEntry*)unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT], (u32)event->userdata[0]) == NULL) {
+#else
     if (!(((EffectEntry*)unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT])->flags & 1)) {
+#endif
         return EVT_RETURN_DONE;
     }
     wk = ((EffectEntry*)unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT])->userdata;
@@ -1929,8 +1940,16 @@ static USER_FUNC(eff_staff1) {
 
     if (isFirstCall) {
         unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT] = (EvtWord)effThunderflareN64Entry(0, 60, 0.0f, -1000.0f, 0.0f, 1.0f);
+#ifdef TARGET_PC
+        event->userdata[0] = (EvtWord)portEffStamp((EffectEntry*)unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT]);
+#endif
     }
+#ifdef TARGET_PC
+    /* (or its entry is another effect's by now) */
+    if (portEffHeld((EffectEntry*)unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT], (u32)event->userdata[0]) == NULL) {
+#else
     if (!(((EffectEntry*)unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT])->flags & 1)) {
+#endif
         return EVT_RETURN_DONE;
     }
     wk = ((EffectEntry*)unit->work[UW_KAMEC_WHITE_CHARGE_EFFECT])->userdata;

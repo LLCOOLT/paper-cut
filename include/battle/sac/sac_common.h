@@ -47,6 +47,8 @@ int portSweetTreatAim(s32 delay);
  * place and speed (screen space, y up), the points of this line so far and
  * the frames left; the foes it can hit as screen boxes (x0, y0, x1, y1) */
 int portArtAttackDraw(f32* x, f32* y, f32* vx, f32* vy, s32* points, s32* timer);
+/* how far the star goes left and right now: 300, or a wider picture's edge (sac_scissor.c) */
+f32 portArtAttackLimit(void);
 int portArtAttackTargets(f32 (*box)[4], s32 max);
 /* Supernova (sac_zubastar.c): 1 while A fills the gauge */
 int portSupernovaWants(void);

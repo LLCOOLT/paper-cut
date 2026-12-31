@@ -306,6 +306,9 @@ static f32 sRowsOpenAcc, sRowsOpenShown;
 static f32 sCardsAcc, sCardsShown;
 
 static void portRowsPublish(void) {
+    if (portDrawnCount() == sRowsAtN) {
+        return; /* (no frame drawn since: a slow screen's undrawn frames say nothing of the rows) */
+    }
     sRowsShown = sRowsAcc;
     sRowsAcc = 0.0f;
     if (sRowsOpenAcc > 0.0f) {
@@ -379,6 +382,15 @@ float portHudCardsBottom(void) {
         return 0.0f;
     }
     return sCardsShown > sCardsAcc ? sCardsShown : sCardsAcc;
+}
+
+/* how far the bar has slid up from where it stands open, in units at the HUD's size; -1 when it isn't on the picture */
+float portHudStatusBarAway(void) {
+    if (gp == NULL || wp == NULL || (wp->flags & STATUSWIN_FLAG_DISP_OFF) || wp->y >= wp->closeY - 0.5f ||
+        portDrawnLapsed((unsigned)gp->retraceCount, sRowsAt, sRowsAtN, 3u)) {
+        return -1.0f;
+    }
+    return wp->y > wp->openY ? (wp->y - wp->openY) * gPortHudStatusScale : 0.0f;
 }
 
 /* the bar's rows alone (no cards), in units below the screen's top at the HUD's size; 0 with no bar */
@@ -1431,12 +1443,45 @@ void PORT_HOOKABLE(statusWinForceUpdateCoin)(void) {
     wp->cur.coins = v.coins;
 }
 
+#ifdef TARGET_PC
+/* PC port: that place as the bar is drawn. The game's bar: with the widescreen HUD's spread; the remake's: the orb
+ * that is filling; then the HUD size and split screen's place (hud_aurora.c portHudDraw). The sparkle is the bar's own
+ * star icon at 0.9, standing on its foot and never scaled with the HUD: the two are met middle to middle. At 4:3 with
+ * the HUD at its own size: the game's place, unchanged */
+static void portApPosDrawn(Vec* pos) {
+    const f32 z = gPortHudStatusScale;
+    f32 tx, ty, edge, half, x, y;
+    u16 w = 0, h = 0;
+    iconGetWidthHight(&w, &h, ICON_1B2);
+    half = 0.5f * alwaysDt[12].scale * (f32)h;
+    pos->x = HUD_SP_X(pos->x);
+    if (portRemakeHudOn() && portRemakeHudApPos(wp->y - wp->openY, wp->cur.ap, &x, &y)) {
+        pos->x = x;
+        pos->y = y - half;
+    }
+    portHudSplitPlace(&tx, &ty, &edge);
+    if (z != 1.0f || tx != 0.0f || ty != 0.0f) {
+        pos->x = z * pos->x + 304.0f * tx;
+        pos->y = z * (pos->y + half) + 240.0f * (1.0f - z + ty) - half;
+    }
+    if (getenv("TTYD_AP_POS_LOG") != NULL) {
+        printf("[hud] Star Power sparkle to %.1f %.1f (the game's %.1f %.1f; bar %s, size %.2f)\n", pos->x, pos->y,
+               wp->x + (f32)alwaysDt[12].xpos, wp->y - (f32)alwaysDt[12].ypos,
+               portRemakeHudOn() ? "the remake's" : "the game's", z);
+        fflush(stdout);
+    }
+}
+#endif
+
 /** Returns the screen position of the Star Power gauge, where the audience's Star Power sparkles fly to. */
 Vec PORT_HOOKABLE(statusGetApPos)(void) {
     Vec pos;
     pos.x = wp->x + (f32)alwaysDt[12].xpos;
     pos.y = wp->y - (f32)alwaysDt[12].ypos;
     pos.z = 0.0f;
+#ifdef TARGET_PC
+    portApPosDrawn(&pos);
+#endif
     return pos;
 }
 

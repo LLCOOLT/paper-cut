@@ -22,8 +22,8 @@ static s32 lotteryUnused;
 #include <stdio.h>
 #include "port/platform.h"
 #include "port/lottery_practice.h" /* (portLotteryNow) */
-/* PC port: the lottery keeps its days by the real clock (portLockstepClock: the real time; the shared virtual
- * clock online, in a replay and with $TTYD_FAST), as the GameCube's OSGetTime is its real-time clock. The port's
+/* PC port: the lottery keeps its days by the real clock (portCalendarClock: the real time; the virtual
+ * clock in a replay and with $TTYD_FAST), as the GameCube's OSGetTime is its real-time clock. The port's
  * game clock (OSGetTime here, os_time_aurora.c) runs ahead with fast-forward and behind with slow speed, and the
  * lottery saves its times (lastTime, buyTime, times[]): after a fast-forwarded session the next start's clock read
  * behind them, as a clock set back, and an honest player's lottery was marked and void. At normal speed the two
@@ -34,7 +34,7 @@ static s32 lotteryUnused;
 #define LOTTERY_PC_REAL_CLOCK 0x01
 
 long long portLotteryNow(void) {
-    const OSTime now = (OSTime)portLockstepClock();
+    const OSTime now = (OSTime)portCalendarClock();
     lottery_info* lot = &gp->lotteryInfo;
     int k, moved = 0;
     if (!(lot->pad_0x2[0] & LOTTERY_PC_REAL_CLOCK)) {

@@ -73,8 +73,17 @@ s32 battleAcMain_ShotTarget(BattleWork* work) {
                 _ac_disp_init(work);
                 ac->result = 1;
                 unit = BattleGetUnitPtr(work, work->actionCommands.params[0]);
+#ifdef TARGET_PC
+                if (unit == NULL) { /* (the foe is gone: nothing to aim at, a miss) */
+                    hit.x = hit.z = 0.0f;
+                    hit.y = -1000.0f;
+                } else {
+#endif
                 parts = BtlUnit_GetPartsPtr(unit, work->actionCommands.params[1]);
                 BtlUnit_GetHitPos(unit, parts, &hit.x, &hit.y, &hit.z);
+#ifdef TARGET_PC
+                }
+#endif
                 cw->hitPos = hit;
                 cw->inRange = 0;
                 {

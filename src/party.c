@@ -2,6 +2,7 @@
 // appear positions.
 #ifdef TARGET_PC
 #include "port/mario_lead.h"
+#include "port/battle_aids.h" /* Low HP warnings */
 #endif
 #include "port_hook.h"
 #include "port/keep_str.h"
@@ -35,6 +36,7 @@
 /* The port's own party slots past the game's two (port/include/port/players.h):
  * player 4's companion and Brothers mode's Luigi, one each */
 #include "port/brothers.h"
+#include "port/disp_forget.h"
 #include "port/players.h"
 #include "port/rando_pool.h"
 #include "port/alone.h"
@@ -216,6 +218,11 @@ void PORT_HOOKABLE(partyPaperLightOff)(PartyEntry* party) {
 static inline BOOL partyIsPinch(PartyEntry* party) {
     BOOL pinch = FALSE;
 
+#ifdef TARGET_PC
+    if (!portLowHpShown()) { /* Low HP warnings off: the usual poses */
+        return FALSE;
+    }
+#endif
     if (party->currentMemberId < 8) {
         if (partyGetHp(party->currentMemberId) <= PARTY_PINCH_HP)
             pinch = TRUE;
@@ -283,6 +290,9 @@ static inline const char* partyChgPoseIdNoPinch_inl(PartyEntry* party, s32 index
         if (partyGetHp(party->currentMemberId) <= PARTY_PINCH_HP)
             v5 = TRUE;
     }
+#ifdef TARGET_PC
+    v5 = v5 && portLowHpShown();
+#endif
     if (v5 == TRUE) {
         if (index == 1) {
             poseIdx = 12;
@@ -498,6 +508,9 @@ s32 PORT_HOOKABLE(partyEntryPos)(s32 memberId, f32 x, f32 y, f32 z) {
         if (party->currentMemberId < 8 && partyGetHp(party->currentMemberId) <= PARTY_PINCH_HP) {
             lowHp = TRUE;
         }
+#ifdef TARGET_PC
+        lowHp = lowHp && portLowHpShown();
+#endif
         if (lowHp == TRUE) {
             index = 12;
         }
@@ -558,6 +571,7 @@ s32 PORT_HOOKABLE(partyKill)(s32 id) {
     if (mario == NULL) {
         partyPtrTbl[id] = NULL;
         animPoseRelease(party->paperAnimGroup);
+        portDispForget(party);
         __memFree(HEAP_DEFAULT, party);
         return 0;
     }
@@ -580,6 +594,9 @@ s32 PORT_HOOKABLE(partyKill)(s32 id) {
     mario->currPartySlotId[id] = -1;
     partyPtrTbl[id] = NULL;
     animPoseRelease(party->paperAnimGroup);
+#ifdef TARGET_PC
+    portDispForget(party); /* (queued, if he goes after his turn: port/disp_forget.h) */
+#endif
     __memFree(HEAP_DEFAULT, party);
     return 0;
 }
@@ -601,6 +618,7 @@ s32 PORT_HOOKABLE(partyKill2)(s32 id) {
     if (mario == NULL) {
         partyPtrTbl[id] = NULL;
         animPoseRelease(party->paperAnimGroup);
+        portDispForget(party);
         __memFree(HEAP_DEFAULT, party);
         return 0;
     }
@@ -619,6 +637,9 @@ s32 PORT_HOOKABLE(partyKill2)(s32 id) {
     mario->currPartySlotId[id] = -1;
     partyPtrTbl[id] = NULL;
     animPoseRelease(party->paperAnimGroup);
+#ifdef TARGET_PC
+    portDispForget(party); /* (queued, if he goes after his turn: port/disp_forget.h) */
+#endif
     __memFree(HEAP_DEFAULT, party);
     return 0;
 }
@@ -986,6 +1007,7 @@ void portPartyKillExtraAt(s32 slot) {
     }
     partyPtrTbl[slot] = NULL;
     animPoseRelease(party->paperAnimGroup);
+    portDispForget(party);
     __memFree(HEAP_DEFAULT, party);
 }
 void portPartyKillExtra(void) {

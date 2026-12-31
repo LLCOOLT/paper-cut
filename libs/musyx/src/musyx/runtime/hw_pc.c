@@ -734,35 +734,64 @@ static void setDeviceRate(int rate48) {
   }
 }
 
+static int sOpenFails;   /* tries in a row that found no device: told once */
+static Uint64 sOpenNext; /* the next one, in SDL's ms (salPcOutputFrame) */
+
+/* tests, $TTYD_AUDIO_OPEN_FAILS=<n>: the first n tries find no device, as with none plugged in */
+static int openFailsAsked(void) {
+  static int sLeft = -1;
+  if (sLeft < 0) {
+    const char* v = getenv("TTYD_AUDIO_OPEN_FAILS");
+    sLeft = v != NULL ? atoi(v) : 0;
+  }
+  return sLeft > 0 ? sLeft-- : 0;
+}
+
 /* the device's stream for the speakers and rate set now */
 static void openOutput(void) {
   SDL_AudioSpec spec;
+  sOpenNext = SDL_GetTicks() + 2000;
   spec.format = SDL_AUDIO_S16;
   spec.channels = sSpeakers;
   spec.freq = sDeviceRate;
   if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-    fprintf(stderr, "MusyX: SDL audio init failed: %s\n", SDL_GetError());
+    if (sOpenFails++ == 0) {
+      fprintf(stderr, "MusyX: SDL audio init failed: %s\n", SDL_GetError());
+    }
     return;
   }
   sPush = portLockstep(); /* online: fed per frame, no callback */
   if (sRunLock == NULL) {
     sRunLock = SDL_CreateMutex(); /* (before the callback can run) */
   }
-  sStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, sPush ? NULL : audioCallback, NULL);
+  sStream = openFailsAsked()
+                ? NULL
+                : SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, sPush ? NULL : audioCallback, NULL);
   if (sStream == NULL) {
-    fprintf(stderr, "MusyX: no audio device: %s\n", SDL_GetError());
+    if (sOpenFails++ == 0) {
+      fprintf(stderr, "MusyX: no audio device: %s (tried again every 2 s)\n", SDL_GetError());
+    }
   } else {
     SDL_SetAudioStreamGain(sStream, sMuted ? 0.0f : sGain);
+    if (sOpenFails) {
+      printf("[audio] a device is there now: opened (after %d tries)\n", sOpenFails);
+      fflush(stdout);
+    }
+    sOpenFails = 0;
   }
 }
 
 /* Each video frame (the game's thread, salPcAuroraPump): Speakers or Output rate changed in the settings: the
  * device's stream made again for them at once, the game's sound going on where it was. The old stream is
  * destroyed first (SDL waits for a callback still running), so the device thread never reads the channels or the
- * rate while they change. */
+ * rate while they change. With no device yet (headphones plugged in after the start) it is tried again every 2 s: SDL
+ * tells of a new device, but not of when it is the default one. Never without SDL's audio itself, whose start takes
+ * its time. */
 static void salPcOutputFrame(void) {
   static int* sSpeakersSetting;
   static int* sRateSetting;
+  const int pushOver = sStream != NULL && sPush && !portLockstep(); /* (a recording saved, the game going on: the
+    device pulls again, or the music would run as fast as a fast-forwarded game) */
   int speakers, rate48, reopen;
   if (sSpeakersSetting == NULL) {
     sSpeakersSetting = portSettingsDeclare("speakers", 0, 0, 3);
@@ -770,11 +799,17 @@ static void salPcOutputFrame(void) {
   }
   speakers = *sSpeakersSetting;
   rate48 = *sRateSetting;
-  if (sSpeakersChoice < 0 || (speakers == sSpeakersChoice && rate48 == sRate48)) {
+  if (sOpenFails && sStream == NULL && SDL_GetTicks() >= sOpenNext && SDL_WasInit(SDL_INIT_AUDIO)) {
+    openOutput();
+    if (sStream != NULL && sStarted && !sPaused) {
+      SDL_ResumeAudioStreamDevice(sStream);
+    }
+  }
+  if (sSpeakersChoice < 0 || (speakers == sSpeakersChoice && rate48 == sRate48 && !pushOver)) {
     return; /* (before salInitAi, or nothing changed) */
   }
-  reopen = sStream != NULL;
-  if (reopen) {
+  reopen = sStream != NULL || sOpenFails;
+  if (sStream != NULL) {
     SDL_DestroyAudioStream(sStream);
     sStream = NULL;
   }

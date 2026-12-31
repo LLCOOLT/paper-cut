@@ -1335,6 +1335,7 @@ ItemEntry* PORT_HOOKABLE(itemNearDistCheck)(f32 x, f32 y, f32 z, f32 range) {
 #ifdef TTYD_BACKEND_AURORA
 #include "port/remake_icons.h"
 #include "port/view.h" /* portViewMirrored */
+f32 portIconDrawnHeight(const IconEntry* entry); /* icondrv.c */
 /* Remake mode (port/src/aurora/remake_battle2d_aurora.c): the item get's name plate is the remake's Info_GetItem and
  * the got item stands on its Info_GetItem_Icon burst. The window's frame is left out (winMgrDisp asks
  * portItemRemakeFrame); the text stays the game's. Returns FALSE for the game's own window. */
@@ -1353,12 +1354,14 @@ static BOOL portGetItemRemake(WinMgrEntry* win, ItemEntry* entry, u16 width, u16
              * item held up is drawn by an effect camera (ICON_FLAG_EFFECT_A/B, itemseq_GetItem), not the field's;
              * projected as btlGetScreenPoint does (its clip space times the 2D camera's half size) */
             Vec at = icon->position;
-            Vec screen;
+            Vec screen, hands;
             s32 kind = 0;
             CameraEntry* cam = camGetPtr((icon->flags & ICON_FLAG_EFFECT_B)   ? CAMERA_3D_EFFECTB
                                          : (icon->flags & ICON_FLAG_EFFECT_A) ? CAMERA_3D_EFFECTA
                                                                               : CAMERA_3D);
-            at.y += 0.5f * (f32)icon->height * icon->scale;
+            PSMTXMultVec(cam->view, &at, &hands);
+            PSMTX44MultVec(cam->projection, &hands, &hands);
+            at.y += 0.5f * portIconDrawnHeight(icon) * icon->scale;
             PSMTXMultVec(cam->view, &at, &screen);
             PSMTX44MultVec(cam->projection, &screen, &screen);
             screen.x *= 304.0f;
@@ -1377,7 +1380,18 @@ static BOOL portGetItemRemake(WinMgrEntry* win, ItemEntry* entry, u16 width, u16
             } else if (id < ITEM_MIN) {
                 kind = 2;
             }
-            portRemakeGetItemIconDisp(win, kind, screen.x, screen.y, icon->iconId, win->alpha);
+            portRemakeGetItemIconDisp(win, kind, screen.x, screen.y, 240.0f * hands.y, icon->iconId, win->alpha);
+            if (*ready) {
+                static const ItemEntry* sTold; /* (once an item: the tests' check) */
+                static s32 sTimes;
+                if (entry != sTold && sTimes < 16) {
+                    sTold = entry;
+                    sTimes++;
+                    printf("[remake ui] item get burst about the item's middle: %.1f up, the item %.1f tall\n",
+                           at.y - icon->position.y, portIconDrawnHeight(icon) * icon->scale);
+                    fflush(stdout);
+                }
+            }
         }
     }
     return TRUE;
@@ -1437,7 +1451,7 @@ static void winNameDisp(WinMgrEntry* win) {
     {
         f32 top;
         BOOL ready;
-        if (portGetItemRemake(win, entry, width, lines, TRUE, &top, &ready)) {
+        if (portGetItemRemake(win, entry, width, lines + 1, TRUE, &top, &ready)) {
             if (ready && !winMgrAction(entry->winId[0])) {
                 FontDrawStart();
                 FontDrawColor((GXColor){0x00, 0x00, 0x00, 0xFF});
@@ -1529,7 +1543,7 @@ static void winNameDisp2(WinMgrEntry* win) {
     {
         f32 top;
         BOOL ready;
-        if (portGetItemRemake(win, entry, width, lines, FALSE, &top, &ready)) {
+        if (portGetItemRemake(win, entry, width, lines + 1, FALSE, &top, &ready)) {
             if (ready && !winMgrAction(entry->winId[0])) {
                 FontDrawStart();
                 FontDrawColor((GXColor){0x00, 0x00, 0x00, 0xFF});
@@ -2325,6 +2339,7 @@ static void itemseq_GetItem(ItemEntry* entry) {
                     itemGetPouch(entry);
                 } else {
                     /* the new one eaten: picked up as far as the map knows */
+                    portApItemLeft(entry, 1);
                     if (entry->flags & ITEM_FLAG_COLLECT_GSWF) {
                         swSet(entry->collectFlag);
                     } else if (entry->flags & ITEM_FLAG_COLLECT_LSWF) {
@@ -2344,6 +2359,9 @@ static void itemseq_GetItem(ItemEntry* entry) {
             }
 #endif
             if (select < 0) {
+#ifdef TARGET_PC
+                portApItemLeft(entry, 0); /* Archipelago: found, whether or not it ever lies here again */
+#endif
                 if (entry->status & ITEM_STATUS_SAVED_BADGE_RETURN) {
                     entry->flags |= ITEM_FLAG_BADGE_RETURN;
                 }

@@ -21,6 +21,7 @@
 #include "port/ap_native.h" /* (an Archipelago seed's Dazzle: portApDazzleNext) */
 #include "port/nostalgic.h"  /* (Nostalgic Tunes in Dazzle's list) */
 #include "port/star_finder.h" /* (Star Finder in Dazzle's list) */
+#include <stdio.h>
 #endif
 #ifdef PORT_MODS
 #include "port/hooks/src_event_evt_badgeshop.h"
@@ -662,6 +663,9 @@ USER_FUNC(evt_badgeShop_starmaniac_dec) {
         portApDazzleTaken();
         return EVT_RETURN_DONE;
     }
+    if (portRandoDazzleTake(value)) { /* (the built-in randomizer's: port/rando_pool.h) */
+        return EVT_RETURN_DONE;
+    }
 #endif
     badgeShop_add(bdsw->starmaniac_table, (s16)value, -1);
     return EVT_RETURN_DONE;
@@ -738,9 +742,20 @@ USER_FUNC(evt_badgeShop_starmaniac_get_kind_cnt) {
 #ifdef TARGET_PC
     portDirectorsCutDazzle(); /* Director's Cut's restored badges counted too */
     /* an Archipelago seed's Dazzle: his next reward, one at a time (none: all given) */
-    if ((portApNativeOn() && portApNativePlaceOf(PORT_AP_PLACE_DAZZLE, 0) >= 0) || portRandoPoolDazzle(0) != 0) {
+    if (!portApDazzleSeeds() && portRandoPoolDazzle(0) != 0) {
+        /* the built-in randomizer's: every reward not taken yet (port/rando_pool.h) */
+        count = portRandoDazzleLeft();
+        printf("[randopool] Dazzle's rewards left: %d\n", count);
+        fflush(stdout);
+        evtSetValue(event, *args, count + portStarFinderOffered());
+        return EVT_RETURN_DONE;
+    }
+    if (portApDazzleSeeds()) {
         /* (and Star Finder beside it, port/star_finder.h) */
-        evtSetValue(event, *args, portApDazzleNext(NULL, NULL, NULL) + portStarFinderOffered());
+        count = portApDazzleNext(NULL, NULL, NULL);
+        printf("[ap] Dazzle's next reward: %s\n", count ? "on offer" : "none now");
+        fflush(stdout);
+        evtSetValue(event, *args, count + portStarFinderOffered());
         return EVT_RETURN_DONE;
     }
 #endif

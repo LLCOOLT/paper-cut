@@ -1063,6 +1063,11 @@ static void _mapLoad(MapWork* wp, BOOL group, const char* map) {
     if (!wp->entries[group].dat) {
         sprintf(str2, "%s/%s", ".", str1);
         dvd = DVDMgrOpen(str2, 2, 0);
+#ifdef TARGET_PC
+        if (dvd == NULL) { /* PC port: a mod's room whose file is damaged and that the disc hasn't */
+            OSPanic(__FILE__, __LINE__, "map %s: no map file that can be read (%s)", map, str1);
+        }
+#endif
         wp->entries[group].datSize = DVDMgrGetLength(dvd);
         wp->entries[group].dat = _mapAllocTail(OSRoundUp32B(wp->entries[group].datSize));
         DVDMgrRead(dvd, wp->entries[group].dat, OSRoundUp32B(wp->entries[group].datSize), 0);

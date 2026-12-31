@@ -331,6 +331,19 @@ inline void hitPreCheck(void) {
     }
 #endif
 }
+#ifdef TARGET_PC
+/** Paper Cut: a room just loaded has no list before its first frame, and every search finds nothing. early TRUE: built for
+ * searches there; FALSE: as it was, so that the game's own there find what they always did. */
+void portHitListEarly(BOOL early) {
+    static HitEntry* sBefore;
+    if (early) {
+        sBefore = hitActiveListTop;
+        hitPreCheck();
+    } else {
+        hitActiveListTop = sBefore;
+    }
+}
+#endif
 /** hitNameToPtr without its NULL check: the first live collision object named name in any loaded map, or NULL. */
 inline HitEntry* hitNameToPtrNoChk(const char* name) {
     MapWork* wp = mapGetWork();

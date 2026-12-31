@@ -28,6 +28,9 @@
 #include "unit/party/unit_party_vivian.h"
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
+#ifdef TARGET_PC
+#include "port/battle_aids.h" /* Low HP warnings */
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_disp.h"
 #endif
@@ -550,6 +553,11 @@ void PORT_HOOKABLE(btlDispMain)(void) {
                 if (unit->currentKind >= UNIT_GOOMBA && unit->currentKind < UNIT_UNUSED_TREE) {
                     poseName = searchPoseTbl(part->poseTable, type);
                 } else {
+#ifdef TARGET_PC
+                    if (!portLowHpShown()) { /* Low HP warnings off: the usual stance (enemies aren't here) */
+                        poseName = searchPoseTbl(part->poseTable, type);
+                    } else
+#endif
                     if (type == BTL_POSE_NORMAL && !BtlUnit_CheckStatus(unit, STATUS_HOLD_FAST) && (unit->statusFlags & STATUS_FLAG_PERIL)) {
                         poseName = BtlUnit_GetPoseNameFromType(part, BTL_POSE_PERIL);
                         if (!poseName)

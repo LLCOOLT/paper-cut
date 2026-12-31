@@ -17,6 +17,7 @@
 #include "driver/shadowdrv.h"
 #include "eff/n64/eff_stardust_n64.h"
 #ifdef TARGET_PC
+#include "port/eff_held.h"
 #include "port/remake_fx.h" /* the PORT_REMAKE_FX_* calls past the entry line (effdrv.h has only that) */
 #include "port/remake_evf.h" /* the remake look's event filter marks */
 #endif
@@ -344,6 +345,9 @@ static void effStarStoneMain(EffectEntry* effect) {
         if (w->flags & STARSTONE_FLAG_SFX_ON) {
             psndSFXOff(w->sfx);
         }
+#ifdef TARGET_PC
+        portMahojinStoneGone(effect);
+#endif
         effDelete(effect);
         return;
     }

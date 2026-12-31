@@ -23,12 +23,20 @@ int portHoldSpringStay(int newMot);       /* port/src/common/hold_spring_pc.c */
 #include "mario/mario_pouch.h"
 #include "version.h"
 #include <dolphin/pad.h>
+#ifdef TARGET_PC
+#include "port/battle_aids.h" /* Low HP warnings */
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_motion_mot_stay.h"
 #endif
 
 /** TRUE when Mario is at 5 HP or less, which switches his idle to the tired pose (M_S_3) and breathing sounds. */
 static inline BOOL lowHP(void) {
+#ifdef TARGET_PC
+    if (!portLowHpShown()) { /* Low HP warnings off: his usual idle, no panting */
+        return FALSE;
+    }
+#endif
     BOOL r = pouchGetHP() <= 5;
     return r;
 }

@@ -909,10 +909,10 @@ static BeroEntry bero_entry_data[] = {
 
 #ifdef TARGET_PC
 /* Paper Cut, Mario's top bunk (GitHub #81, port/include/port/special_places.h): on a Special places visit, {A} at
-   the bunk bed asks; a yes plays an inn's rest (evt_kinopio.c's): Mario jumps up onto the top bunk (the middle of
-   its mattress, y 98-105 over x -150..-110, z -400..-360 in the collision), with the inn's jump flags, lies
-   flat, the sleep tune and a spotlight close in, HP, FP and the partners are restored in the dark, and he wakes on
-   his feet before the bed, in the inside camera's view */
+   the bunk bed asks; a yes plays an inn's rest (evt_kinopio.c's): Mario jumps up onto the top bunk's
+   pillow end (portEvtBunkSpot), with the inn's jump flags, lies flat, his head on the pillow, the rest of him under
+   the turned-down blanket, the sleep tune and a spotlight close in, HP, FP and the partners are restored in the
+   dark, and he wakes on his feet before the bed, in the inside camera's view */
 static EVT_BEGIN(aaa_00_top_bunk)
     CALL(evt_mario_key_onoff, 0)
     CALL(portEvtBunkText, 0, LW(12))
@@ -933,8 +933,9 @@ static EVT_BEGIN(aaa_00_top_bunk)
     CALL(evt_mario_get_pos, 0, LW(0), LW(1), LW(2))
     CALL(evt_snd_sfxon_3d, STRING("SFX_VOICE_MARIO_FLD_JUMP2"), LW(0), LW(1), LW(2), 0)
     CALL(evt_mario_flag_onoff, 1, 1792)
-    CALL(evt_mario_jump_pos, -135, 103, -380, FLOAT(400.0f), 0, -1000)
-    CALL(evt_mario_set_pos, -135, 103, -380)
+    CALL(portEvtBunkSpot, LW(5), LW(6), LW(7))
+    CALL(evt_mario_jump_pos, LW(5), LW(6), LW(7), FLOAT(400.0f), 0, -1000)
+    CALL(evt_mario_set_pos, LW(5), LW(6), LW(7))
     WAIT_MS(200)
     CALL(evt_mario_dispflag_onoff, 1, MARIO_DISP_FLAG_NO_SHADOW)
     BEGIN_INLINE_EVENT_GET_ID(LW(10))
@@ -942,11 +943,11 @@ static EVT_BEGIN(aaa_00_top_bunk)
            ceiling's beams over the bunk) */
         CALL(portEvtBunkLie, FLOAT(330.0f))
     END_INLINE_EVENT
-    CALL(evt_snd_sfxon_3d, STRING("SFX_OFF_MARIO_SLEEP1"), -135, 103, -380, 0)
+    CALL(evt_snd_sfxon_3d, STRING("SFX_OFF_MARIO_SLEEP1"), LW(5), LW(6), LW(7), 0)
     CALL(evt_snd_bgmoff, PSND_FADE_HOLD)
     CALL(evt_snd_bgmon, PSND_CH(1), STRING("BGM_FF_GO_SLEEPING1"))
     CALL(evt_fade_entry, FADE_OUT_SPOT, 3000, 0, 0, 0)
-    CALL(evt_fade_set_spot_pos, -135, 103, -380)
+    CALL(evt_fade_set_spot_pos, LW(5), LW(6), LW(7))
     CALL(evt_fade_end_wait)
     CALL(evt_fade_entry, FADE_OUT_BLACK_2D, 0, 0, 0, 0)
     CALL(evt_fade_end_wait)
@@ -971,6 +972,9 @@ static EVT_BEGIN(aaa_00_top_bunk)
     CALL(evt_snd_bgmon, PSND_FADE_RESUME | PSND_FADE_IN, 0)
     CALL(evt_fade_entry, FADE_IN_BLACK_2D, 1000, 0, 0, 0)
     CALL(evt_fade_end_wait)
+    /* evt_mario_set_party_pos puts a partner back standing still (run mode 0): both follow again, as an inn's */
+    CALL(evt_party_run, 0)
+    CALL(evt_party_run, 1)
     CALL(evt_mario_key_onoff, 1)
     RETURN
 EVT_END()

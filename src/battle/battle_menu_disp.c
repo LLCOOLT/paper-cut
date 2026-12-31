@@ -18,8 +18,10 @@
  * (port/src/aurora/remake_battle2d_aurora.c); each falls back to the game's drawing when it returns 0 */
 #include "port/remake_icons.h"
 #define REMAKE_ROW_X(what, gcX) portRemakeCmdRowX((what), (gcX))
+#define COST_SHIFT +costShift /* (DrawSubIconSub) */
 #else
 #define REMAKE_ROW_X(what, gcX) (gcX)
+#define COST_SHIFT
 #endif
 #include "port_hook.h"
 #include "version.h"
@@ -128,6 +130,44 @@ static void portSpeakBattleRow(const char* name, s32 cost, const char* help) {
     snprintf(sLastBattleRow, sizeof(sLastBattleRow), "%s", line);
     portSpeechMenu(line);
 }
+
+#if defined(TTYD_BACKEND_AURORA) && VERSION > VERSION_DEMO_JP
+/* (the tests' check: each cost's row on the remake's, once) */
+static void portCostRowTold(f32 nameEnd, f32 number, f32 costEnd) {
+    static s32 sTold[48];
+    static s32 sCount;
+    s32 i;
+    const f32 end = REMAKE_ROW_X(3, 0.0f);
+    const s32 sig = (s32)nameEnd * 1000000 + (s32)number * 1000 + (s32)costEnd;
+    for (i = 0; i < sCount; i++) {
+        if (sTold[i] == sig) {
+            return;
+        }
+    }
+    if (sCount >= 48) {
+        return;
+    }
+    sTold[sCount++] = sig;
+    printf("[remake ui] battle list: a name to %.0f, its cost from %.0f to %.0f, the row's end at %.0f: %s\n", nameEnd,
+           number, costEnd, end, nameEnd < number && costEnd <= end - 4.0f ? "inside" : "OUTSIDE");
+    fflush(stdout);
+}
+
+/* (the tests' check: the first partner row on the remake's row as it is drawn, and one that isn't inside it: where its
+ * name ends, its "HP" begins and its last digit ends) */
+static void portPartyRowTold(f32 nameEnd, f32 hpLeft, f32 hpEnd) {
+    static int sTold;
+    const f32 end = REMAKE_ROW_X(3, 0.0f);
+    const BOOL in = nameEnd <= hpLeft && hpEnd <= end;
+    if (end <= 0.0f || sTold == 2 || (sTold == 1 && in)) {
+        return;
+    }
+    sTold = in ? 1 : 2;
+    printf("[remake ui] battle list: a name to %.0f, HP from %.0f to %.0f, the row's end at %.0f: %s\n", nameEnd, hpLeft,
+           hpEnd, end, in ? "inside" : "PAST");
+    fflush(stdout);
+}
+#endif
 
 #include "mario/mario_pouch.h"
 /* $TTYD_PARTY_HP_LOG (tests, GitHub #42): the Change Partner list's HP as each row draws it, against the
@@ -454,6 +494,9 @@ static void DrawSubMenuCommonProcessSub1(BattleSubMenu* menu, BattleCursor* curs
 #include "mario/mariost.h"
 #include "sdk/texPalette.h"
 #include "icon_ids.h"
+#ifdef TARGET_PC
+#include "port/battle_aids.h" /* Low HP warnings */
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_menu_disp.h"
 #endif
@@ -1027,6 +1070,12 @@ static void DrawSubIconSub(BattleSubMenu* menu, s32 i, Mtx m, s32 enabled, u16 i
     char buf3[2];
     s32 j;
     s32 n;
+#ifdef TTYD_BACKEND_AURORA
+    f32 hpShift = 0.0f; /* (the partner list's HP numbers on the remake's row) */
+    f32 costShift = 0.0f; /* (a cost and its unit there: the row is shorter than the game's) */
+    f32 nameEnd = 0.0f;
+    Mtx hpAt;
+#endif
 
     cam = camGetPtr(CAMERA_2D);
     frac = menu->scrollPos - ((s32)menu->scrollPos);
@@ -1131,10 +1180,49 @@ static void DrawSubIconSub(BattleSubMenu* menu, s32 i, Mtx m, s32 enabled, u16 i
     /* (a list that squeezes no name, the items', the moves' and tactics' before the European release: a name past the
        row, a Paper Mario 64 item's in a player's language, ran over its edge) */
     {
-        const f32 room = 0.8f * (cost != 0 || p34 != 0 ? 220.0f : 295.0f); /* (up to its cost, or the row's end) */
+        f32 room = 0.8f * (cost != 0 || p34 != 0 ? 220.0f : 295.0f); /* (up to its cost, or the row's end) */
+#ifdef TTYD_BACKEND_AURORA
+        if (party != NULL) {
+            /* the partner list on the remake's row, shorter than the game's: the HP numbers moved left to end inside
+             * it, the name up to them */
+            const s32 most = ((const BattleCommandParty*)party)[j].maxHp;
+#if VERSION <= VERSION_DEMO_JP
+            const f32 right = 102.0f + (((u32)gp->language) == 1 ? 10.0f : 0.0f) + (most > 99 ? 28.0f : 21.0f) +
+                              (f32)FontGetMessageWidth("0");
+#else
+            const f32 right = (((u32)gp->language) == 0 ? 106.0f : 108.0f) + (most > 99 ? 28.0f : 21.0f) +
+                              (f32)FontGetMessageWidth("0");
+#endif
+            const f32 nameX = REMAKE_ROW_X(1, -104.0f);
+            hpShift = REMAKE_ROW_X(2, right) - right;
+            if ((nameX != -104.0f || hpShift != 0.0f) && 26.0f + hpShift - nameX < room) {
+                room = 26.0f + hpShift - nameX;
+            }
+        } else if (cost != 0 || p34 != 0) {
+            /* a cost on the remake's row: the unit, as wide as its words are, ends where the row's cost does, the
+             * number as far before it as ever; the name up to the coloured end they stand on (or to the number) */
+            const f32 unitW = 0.8f * (f32)FontGetMessageWidth(msgSearch(cost != 0 ? "btl_cost_disp_FP" : "btl_cost_disp_AP"));
+            const f32 end = 120.0f + unitW, at = REMAKE_ROW_X(4, end), nameX = REMAKE_ROW_X(1, -104.0f);
+            const s32 most = cost != 0 ? cost : p34;
+            if (at < end) {
+                costShift = at - end;
+            }
+            if (nameX != -104.0f || costShift != 0.0f) {
+                const f32 number = 76.0f + costShift + (most > 9 ? 0.0f : 14.0f) - 4.0f;
+                const f32 colour = REMAKE_ROW_X(5, number) - 3.0f;
+                room = (number < colour ? number : colour) - nameX;
+                portCostRowTold(nameX + FontGetMessageWidth(name) * scl[0][0] < nameX + room
+                                    ? nameX + FontGetMessageWidth(name) * scl[0][0] : nameX + room, number + 4.0f,
+                                end + costShift);
+            }
+        }
+#endif
         if (FontGetMessageWidth(name) * scl[0][0] > room) {
             PSMTXScale(scl, room / FontGetMessageWidth(name), 0.8f, 0.8f);
         }
+#ifdef TTYD_BACKEND_AURORA
+        nameEnd = REMAKE_ROW_X(1, -104.0f) + FontGetMessageWidth(name) * scl[0][0];
+#endif
     }
 #endif
     PSMTXConcat(m, trn, out);
@@ -1164,12 +1252,12 @@ static void DrawSubIconSub(BattleSubMenu* menu, s32 i, Mtx m, s32 enabled, u16 i
         for (j = 0; j < n; j++) {
             buf1[0] = d1[j] + '0';
             buf1[1] = 0;
-            PSMTXTrans(trn, 4.0f + (72.0f + o1[j]), 25.0f, 0.0f);
+            PSMTXTrans(trn, 4.0f + (72.0f + o1[j]) COST_SHIFT, 25.0f, 0.0f);
             PSMTXConcat(m, trn, out);
             PSMTXConcat(out, scl, out);
             FontDrawStringMtx(out, buf1);
         }
-        PSMTXTrans(trn, 120.0f, 22.0f, 0.0f);
+        PSMTXTrans(trn, 120.0f COST_SHIFT, 22.0f, 0.0f);
         PSMTXScale(scl, 0.8f, 0.8f, 0.8f);
         PSMTXConcat(m, trn, out);
         PSMTXConcat(out, scl, out);
@@ -1200,17 +1288,24 @@ static void DrawSubIconSub(BattleSubMenu* menu, s32 i, Mtx m, s32 enabled, u16 i
         for (j = 0; j < n; j++) {
             buf2[0] = d2[j] + '0';
             buf2[1] = 0;
-            PSMTXTrans(trn, 4.0f + (72.0f + o2[j]), 25.0f, 0.0f);
+            PSMTXTrans(trn, 4.0f + (72.0f + o2[j]) COST_SHIFT, 25.0f, 0.0f);
             PSMTXConcat(m, trn, out);
             PSMTXConcat(out, scl, out);
             FontDrawStringMtx(out, buf2);
         }
-        PSMTXTrans(trn, 120.0f, 22.0f, 0.0f);
+        PSMTXTrans(trn, 120.0f COST_SHIFT, 22.0f, 0.0f);
         PSMTXScale(scl, 0.8f, 0.8f, 0.8f);
         PSMTXConcat(m, trn, out);
         PSMTXConcat(out, scl, out);
         FontDrawStringMtx(out, msgSearch("btl_cost_disp_AP"));
     }
+#ifdef TTYD_BACKEND_AURORA
+    if (party != NULL && hpShift != 0.0f) {
+        PSMTXTrans(trn, hpShift, 0.0f, 0.0f);
+        PSMTXConcat(m, trn, hpAt);
+        m = hpAt;
+    }
+#endif
     // Two copies: the demos place the HP numbers from a running x; the releases use fixed spots per language.
 #if VERSION <= VERSION_DEMO_JP
     if (party != NULL) {
@@ -1382,6 +1477,11 @@ static void DrawSubIconSub(BattleSubMenu* menu, s32 i, Mtx m, s32 enabled, u16 i
             PSMTXConcat(m, trn, out);
             PSMTXConcat(out, scl, out);
             FontDrawStringMtx(out, buf3);
+#ifdef TTYD_BACKEND_AURORA
+            if (j == 0) { /* (the last digit) */
+                portPartyRowTold(nameEnd, 30.0f + hpShift, trn[0][3] + FontGetMessageWidth(buf3) + hpShift);
+            }
+#endif
         }
     }
 #endif
@@ -2709,6 +2809,9 @@ void DrawMainMenu(BattleWork* wp_) {
 #endif
     DrawMainIcon(menu, menu->acts, mtx, pos, z);
     DrawMenuPartyChangeButton();
+#ifdef TARGET_PC
+    if (portLowHpShown()) /* Low HP warnings off: no DANGER or PERIL sign */
+#endif
     DrawMenuPinchMark();
 }
 

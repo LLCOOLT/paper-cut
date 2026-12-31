@@ -11878,6 +11878,11 @@ static void psndSFXMain(void) {
                     psndSFXOff(i);
                 }
             }
+#ifdef TARGET_PC
+            if (sfx[0]->listId == 0xFFFFFFFF) {
+                continue; /* faded out and stopped just now: it has no channel (-1) for what follows */
+            }
+#endif
         }
         if ((psnd.flags & PSND_FLAG_MUTE_DOOR_SFX) && (sfx[0]->flags & PSND_SFX_DOOR_MUTE)) {
             f = e->fxId;
@@ -12519,6 +12524,13 @@ static void psndENVMain(void) {
         e = &psenv[i];
         if (e->id == 0)
             continue;
+#ifdef TARGET_PC
+        /* Its sound is over and the slot another sound's now: let go of it. The console holds on to the slot, and its
+           volume (0 in a battle) silenced whatever sound came there: a bomb's blast, a fuse. */
+        if (e->sfx != 0xFFFFFFFF && psndSFXChk(e->sfx) != 0) {
+            e->sfx = -1;
+        }
+#endif
         switch (e->type) {
             case 0:
                 switch (e->state) {

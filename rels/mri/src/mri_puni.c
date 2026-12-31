@@ -1089,12 +1089,30 @@ static void puniMapBlk2Pos(s32 bx, s32 bz, f32* x, f32* z) {
     }
 }
 
+#ifdef TARGET_PC
+/* PC port: the maze entry at idx. A Puni outside the room has block -1 across or down, and an entry before the grid was
+ * read: on the GameCube the 32 bytes the map heap keeps before each block (memory.c's MapAllocEntry), 0 there (none reached)
+ * but for its "in use", 1, 12 entries before the grid, and on JP the number of the allocation after it, 11 before (mri_06's
+ * block 2, -1 only): no fixed number, so 0 here, one the GameCube can have too. Ours holds an 8-byte pointer and other
+ * places: the GameCube's values are given instead. What lies further back is only asked for as the neighbour of a block
+ * that is outside itself, and not used. */
+static u16 portPuniMapCell(s32 idx) {
+    if (idx >= 0 && idx < (s32)(Punimap->size / sizeof(u16))) {
+        return Punimap->data[idx];
+    }
+    return idx == -12 ? 1 : 0;
+}
+#define PUNI_MAP_CELL(idx) portPuniMapCell(idx)
+#else
+#define PUNI_MAP_CELL(idx) Punimap->data[idx]
+#endif
+
 /**
  * Reads the maze entry for block (x, y) from Punimap->data;
  * an entry whose distance byte is 0 (not yet reached) is returned as 0xFFFF.
  */
 static u16 puniMapGetInfo(s32 x, s32 y) {
-    u16 v = Punimap->data[x + y * Punimap->width];
+    u16 v = PUNI_MAP_CELL(x + y * Punimap->width);
     if (!(v & 0xFF)) {
         v |= 0xFFFF;
     }
@@ -1153,8 +1171,12 @@ static void puniMapFindbuff(Vec pos) {
         } else {
 #ifdef TARGET_PC
             /* PC port: the cells only (u16 each); size counts 4 bytes a cell, twice
-             * the table, and the GameCube copied what follows it too, unused */
-            memcpy(Punimap->data, Punimap->src, Punimap->width * Punimap->height * sizeof(u16));
+             * the table, and the GameCube copied what follows it too, unused. The tables
+             * are bytes, high byte first: a floor of height 2 read as 32 steps walked */
+            const u8* cell = (const u8*)Punimap->src;
+            for (i = 0; i < Punimap->width * Punimap->height; i++, cell += 2) {
+                Punimap->data[i] = (u16)(cell[0] << 8 | cell[1]);
+            }
 #else
             memcpy(Punimap->data, Punimap->src, Punimap->size);
 #endif
@@ -2790,7 +2812,7 @@ static void puniModeSearch(PuniData* p) {
         return;
     }
     puniMapPos2Blk(p->pos.x, p->pos.z, &bx, &bz);
-    c = Punimap->data[bz * Punimap->width + bx];
+    c = PUNI_MAP_CELL(bz * Punimap->width + bx);
     if (!(c & 0xFF)) {
         c |= 0xFFFF;
     }
@@ -2807,12 +2829,12 @@ static void puniModeSearch(PuniData* p) {
     k = bz * Punimap->width;
     k = bx + k;
     k--;
-    cl = Punimap->data[k];
+    cl = PUNI_MAP_CELL(k);
     if (!(cl & 0xFF)) {
         cl |= 0xFFFF;
     }
     m0 = cl;
-    cu = Punimap->data[(bz - 1) * Punimap->width + bx];
+    cu = PUNI_MAP_CELL((bz - 1) * Punimap->width + bx);
     if (!(cu & 0xFF)) {
         cu |= 0xFFFF;
     }
@@ -2820,12 +2842,12 @@ static void puniModeSearch(PuniData* p) {
     k = bz * Punimap->width;
     k = bx + k;
     k++;
-    cr = Punimap->data[k];
+    cr = PUNI_MAP_CELL(k);
     if (!(cr & 0xFF)) {
         cr |= 0xFFFF;
     }
     m2 = cr;
-    cd = Punimap->data[(bz + 1) * Punimap->width + bx];
+    cd = PUNI_MAP_CELL((bz + 1) * Punimap->width + bx);
     if (!(cd & 0xFF)) {
         cd |= 0xFFFF;
     }
@@ -2918,7 +2940,11 @@ static void puniModeSearch(PuniData* p) {
  */
 static void puniModeMass(PuniData* p) {
     Vec v;
+#ifdef TARGET_PC
+    PuniTarget* t = &Punigp->targets[p->massTarget < 0 ? 0 : p->massTarget]; /* (-1: none, and it leaves below) */
+#else
     PuniTarget* t = &Punigp->targets[p->massTarget];
+#endif
     s32 a, b;
     if (p->massTarget == -1) {
         if (p->prevMode == PUNI_MODE_TRAP) {
@@ -3106,7 +3132,11 @@ static void puniModeAway(PuniData* p) {
     f32 nz, ny, nx, hz, hy, hx, dist;
     PuniTarget* t;
     s32 idx = p->awayTarget;
+#ifdef TARGET_PC
+    t = &Punigp->targets[idx < 0 ? 0 : idx]; /* (-1: none, and it leaves below) */
+#else
     t = &Punigp->targets[idx];
+#endif
     if (idx == -1) {
         {
             Vec v = {0.0f, 0.0f, 0.0f};

@@ -127,6 +127,17 @@ static s32 tattlePage; /* (the Tattle Log's page before the frame's step, for it
 #define LOG_AND_NOT_POINTED(p)
 #endif
 
+#ifdef TARGET_PC
+#include "port/open_world.h"
+#endif
+#ifdef TARGET_PC
+/* the story before a step, for what the Journal knows in any room: an open-world file's by the step's own chapter,
+ * not by the room Mario is in (port/include/port/open_world.h) */
+#define LOG_STORY_BEFORE(step) (!portStoryReached(step))
+#else
+#define LOG_STORY_BEFORE(step) (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < (step))
+#endif
+
 typedef struct TubuDt {
     s16 x;
     s16 y;
@@ -314,6 +325,63 @@ TubuDt tubuDt[] = {
 
 #ifdef TARGET_PC
 static BOOL tubuCheck(u8 type);
+#include "port/area_maps.h"
+#include "port/fast_travel.h"
+#define LOG_DOTS ((s32)(sizeof(tubuDt) / sizeof(TubuDt)))
+/* A dot of the map shows: by the story, as in the game. In an open-world file the story read here is the chapter's of
+ * the room Mario is in, so the map had other places in every room (GitHub #157): there a place shows once Mario has
+ * been in a room of it, or its own chapter's story has come to it, and a path's dots with the place they lead to. */
+static BOOL logDotShown(s32 k) {
+    s32 i;
+    if (!portOpenOn()) {
+        return swByteGet(GSW_STORY_PROGRESS) >= tubuDt[k].id || tubuCheck(tubuDt[k].type);
+    }
+    while (!tubuDt[k].big && k < LOG_DOTS - 1) {
+        k++;
+    }
+    /* (Petal Meadows' value is the prologue's end too, which any chapter's room has: chapter 1's next one) */
+    if (portStoryReached(tubuDt[k].id == STORY_STG1_00_PETAL_MEADOWS ? STORY_STG1_00_01_THE_SHADOW_OF_HOOKTAIL
+                                                                     : tubuDt[k].id) ||
+        tubuCheck(tubuDt[k].type)) {
+        return TRUE;
+    }
+    for (i = 0; i < portAreaRoomCount; i++) {
+        if (strncmp(portAreaRooms[i].area, tubuDt[k].map, 3) == 0 && portTravelRoomKnown(i)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+#define LOG_DOT_SHOWN(t) logDotShown((s32)((t) - tubuDt))
+/* an open-world file's map: the game's picture with the land of every place shown (map1 has chapter 1's, map7 all) */
+static s32 logOpenMap(void) {
+    static const s32 kFirst[] = {STORY_STG2_00_BOGGLY_WOODS, STORY_STG3_00_WELCOME_TO_GLITZVILLE,
+                                 STORY_STG4_00_WELCOME_TO_STAGE_4, STORY_STG5_00_LOGBOOK, STORY_STG6_00_START,
+                                 STORY_STG7_00_START};
+    s32 k, n, map = 1;
+    for (k = 0; k < LOG_DOTS; k++) {
+        if (tubuDt[k].big && logDotShown(k)) {
+            for (n = 0; n < 6 && tubuDt[k].id >= kFirst[n]; n++) {
+            }
+            map = n + 1 > map ? n + 1 : map;
+        }
+    }
+    return map;
+}
+/* the log (tests): the map as it opens */
+static void logMapNote(const char* tpl) {
+    s32 k;
+    printf("[journal] map: %s:", tpl);
+    for (k = 0; k < LOG_DOTS; k++) {
+        if (tubuDt[k].big && logDotShown(k)) {
+            printf(" %s", tubuDt[k].map);
+        }
+    }
+    printf("\n");
+    fflush(stdout);
+}
+#else
+#define LOG_DOT_SHOWN(t) (swByteGet(GSW_STORY_PROGRESS) >= (t)->id || tubuCheck((t)->type))
 #endif
 #ifdef TTYD_BACKEND_AURORA
 #include "port/remake_worldmap.h"
@@ -331,7 +399,7 @@ static int logPlaceShown(const char* area) {
     s32 k;
     for (k = 0; k < (s32)(sizeof(tubuDt) / sizeof(TubuDt)); k++) {
         if (tubuDt[k].big && !strcmp(tubuDt[k].map, area)) {
-            return swByteGet(GSW_STORY_PROGRESS) >= tubuDt[k].id || tubuCheck(tubuDt[k].type);
+            return logDotShown(k);
         }
     }
     return 0;
@@ -488,7 +556,7 @@ int portJournalMapGoto(const char* area) {
 #endif
     for (k = 0; k < (s32)(sizeof(tubuDt) / sizeof(TubuDt)); k++) {
         if (tubuDt[k].big && !strcmp(tubuDt[k].map, area) &&
-            (swByteGet(GSW_STORY_PROGRESS) >= tubuDt[k].id || tubuCheck(tubuDt[k].type))) {
+            LOG_DOT_SHOWN(&tubuDt[k])) {
             f32 px, py;
             logDotPos(k, &px, &py);
             w->log.mapX = LOG_MAP_W / 2.0f + px;
@@ -801,14 +869,14 @@ void PORT_HOOKABLE(winLogInit)(WindowWork* w) {
         t = battleGetUnitMonosiriPtr(i);
         if (!t->tattleLogTag)
             continue;
-        if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG8_07_BELDAM_CONFRONTATION) {
+        if (LOG_STORY_BEFORE(STORY_STG8_07_BELDAM_CONFRONTATION)) {
             if (i == UNIT_BELDAM_CHAPTER8 || i == UNIT_MARILYN_CHAPTER8 || i == UNIT_DOOPLISS_CHAPTER8)
                 continue;
         } else {
             if (i == UNIT_BELDAM_CHAPTER2 || i == UNIT_MARILYN_CHAPTER2 || i == UNIT_DOOPLISS_CHAPTER4_FIGHT1)
                 continue;
         }
-        if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG8_15_GRODUS) {
+        if (LOG_STORY_BEFORE(STORY_STG8_15_GRODUS)) {
             if (i == UNIT_BOWSER_CHAPTER8)
                 continue;
         } else {
@@ -1453,6 +1521,9 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
 #else
                 w->mapRes = fileAllocf(4, WIN_DIR "jp/%s", getMarioStDvdRoot(), winGetMapTplName());
 #endif
+#ifdef TARGET_PC
+                logMapNote(winGetMapTplName());
+#endif
             }
             if (w->log.pose == -1) {
                 if (w->flags & WIN_FLAG_8BIT_MARIO) {
@@ -1592,7 +1663,7 @@ s32 PORT_HOOKABLE(winLogMain)(WindowWork* w) {
                     break;
                 {
 #else
-                if (swByteGet(GSW_STORY_PROGRESS) >= t->id || tubuCheck(t->type)) {
+                if (LOG_DOT_SHOWN(t)) {
 #endif
                     if (t->big) {
 #ifdef TTYD_BACKEND_AURORA
@@ -2663,6 +2734,13 @@ void PORT_HOOKABLE(winLogDisp)(s32 camId, void* param, s32 idx) {
  * Preloaded by winMain and loaded by the Journal map.
  */
 const char* PORT_HOOKABLE(winGetMapTplName)(void) {
+#ifdef TARGET_PC
+    if (portOpenOn() && swByteGet(GSW_STORY_PROGRESS) >= STORY_STG0_16_FRANKLYS_HOUSE) {
+        static const char* const kMaps[] = {"map1.tpl", "map2.tpl", "map3.tpl", "map4.tpl",
+                                            "map5.tpl", "map6.tpl", "map7.tpl"};
+        return kMaps[logOpenMap() - 1];
+    }
+#endif
     if (swByteGet(GSW_STORY_PROGRESS) < STORY_STG0_16_FRANKLYS_HOUSE)
         return "map0.tpl";
     if (swByteGet(GSW_STORY_PROGRESS) < STORY_STG1_31_FRANKLYS_HOUSE)
@@ -2841,7 +2919,7 @@ static void mapGX(WindowWork* w, f32 x, f32 y) {
                 break;
             {
 #else
-            if (swByteGet(GSW_STORY_PROGRESS) >= t->id || tubuCheck(t->type)) {
+            if (LOG_DOT_SHOWN(t)) {
 #endif
                 if (w->log.mapSel == i) {
 #ifdef TARGET_PC /* Less flashing (port/calm.h): the chosen place lit, not blinking */
@@ -3043,7 +3121,7 @@ names:
         if (swGet(id + GSWF_TATTLE_BASE)) {
 #if VERSION >= VERSION_JP
             if (id == UNIT_DOOPLISS_CHAPTER4_FIGHT1 || id == UNIT_DOOPLISS_CHAPTER8) {
-                if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_14_NAME_GUESSING) {
+                if (LOG_STORY_BEFORE(STORY_STG4_14_NAME_GUESSING)) {
                     name = msgSearch("btl_un_hatena");
                 } else {
                     name = msgSearch("btl_un_rampell");
@@ -3798,7 +3876,7 @@ static void monosiri_disp(CameraId camera, void* param) {
         id = m->id;
         te = battleGetUnitMonosiriPtr(id);
         if (id == UNIT_DOOPLISS_CHAPTER4_FIGHT1 || id == UNIT_DOOPLISS_CHAPTER8) {
-            if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_14_NAME_GUESSING) {
+            if (LOG_STORY_BEFORE(STORY_STG4_14_NAME_GUESSING)) {
                 sprintf(buf, (u32)gp->language != 0 ? "%d. %s" : "%d．%s", enemy_monoshiri_sort_table[id], msgSearch("btl_un_hatena"));
             } else {
                 sprintf(buf, (u32)gp->language != 0 ? "%d. %s" : "%d．%s", enemy_monoshiri_sort_table[id], msgSearch("btl_un_rampell"));
@@ -3814,7 +3892,7 @@ static void monosiri_disp(CameraId camera, void* param) {
         id = m->id;
         te = battleGetUnitMonosiriPtr(id);
         if (id == UNIT_DOOPLISS_CHAPTER4_FIGHT1 || id == UNIT_DOOPLISS_CHAPTER8) {
-            if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_14_NAME_GUESSING) {
+            if (LOG_STORY_BEFORE(STORY_STG4_14_NAME_GUESSING)) {
                 sprintf(buf, "%d．%s", enemy_monoshiri_sort_table[id], msgSearch("btl_un_hatena"));
             } else {
                 sprintf(buf, "%d．%s", enemy_monoshiri_sort_table[id], msgSearch("btl_un_rampell"));

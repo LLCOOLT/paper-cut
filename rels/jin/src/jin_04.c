@@ -448,6 +448,16 @@ EVT_BEGIN(ranperu_lastbattle)
     CALL(evt_mario_key_onoff, 0)
     CALL(evt_mario_normalize)
     CALL(evt_mario_get_party, LW(0))
+#ifdef TARGET_PC
+    // Only Vivian can be with him here in the game. With another partner out (a shuffled file's), Vivian came into
+    // the fight as a second one beside him: he steps out for her.
+    IF_INT_NOT_EQUAL(LW(0), 0)
+        IF_INT_NOT_EQUAL(LW(0), 6)
+            CALL(evt_mario_goodbye_party, 0)
+            SET_VALUE(LW(0), 0)
+        END_IF
+    END_IF
+#endif
     IF_INT_EQUAL(LW(0), 0)
         CALL(evt_mario_hello_party, 0, 6)
     END_IF

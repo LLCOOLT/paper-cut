@@ -1280,11 +1280,19 @@ static USER_FUNC(moamoa_on) {
         strcpy(wp->groups[wp->numGroups].pose, pose);
         wp->groups[wp->numGroups].start = start;
         wp->groups[wp->numGroups].num = j - start + 1;
+#ifdef TARGET_PC
+        /* PC port: elem is one past the last of the 750 here (the loop above ended): the game asks for the type 12 bytes
+         * into the next block of the battle's memory, 0 unless something freed lay there before (US and PAL clear that
+         * memory as a battle starts). That's from the code, not seen on a GameCube; it only sets how fast the sprites
+         * play, and each group gets its own speed */
+        wp->groups[wp->numGroups].speed = d->speed;
+#else
         if (elem->type >= 2 && elem->type != 10) {
             wp->groups[wp->numGroups].speed = 12.0f;
         } else {
             wp->groups[wp->numGroups].speed = d->speed;
         }
+#endif
         j++;
     } while ((++d)->anim != NULL);
     wp->numGroups++;

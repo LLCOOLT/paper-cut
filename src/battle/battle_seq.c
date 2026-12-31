@@ -63,6 +63,9 @@
 #include "eff/eff_recovery.h"
 #include "eff/n64/eff_freeze_n64.h"
 #include "battle/battle_seq_end.h"
+#ifdef TARGET_PC
+#include "port/battle_aids.h" /* Low HP warnings */
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_seq.h"
 #endif
@@ -288,6 +291,9 @@ static void BattleCheckAllPinchStatus(BattleWork* wp, BOOL a2) { // 1:1, needs s
         if (wp->alertTick <= 0) {
             wp->alertTick = 60;
             if (wp->commandMenu.flags & CMD_MENU_FLAG_ACT) {
+#ifdef TARGET_PC
+                if (portLowHpShown())
+#endif
                 psndSFXOn("SFX_BTL_DANGER1");
             }
         }
@@ -315,6 +321,9 @@ static void BattleCheckAllPinchStatus(BattleWork* wp, BOOL a2) { // 1:1, needs s
             if (wp->alertTick <= 0) {
                 wp->alertTick = 60;
                 if (wp->commandMenu.flags & CMD_MENU_FLAG_ACT) {
+#ifdef TARGET_PC
+                    if (portLowHpShown())
+#endif
                     psndSFXOn("SFX_BTL_PINCH1");
                 }
             }

@@ -191,6 +191,9 @@ static inline void mapallocInit(void) {
 #endif
     entry = OSAllocFromHeap(heapHandle[HEAP_MALLOC], size);
     if (entry) {
+#ifdef TARGET_PC
+        PORT_ASAN_UNPOISON(entry, size); /* (Aurora's OSAlloc doesn't: a heap made anew still had the last one's marks) */
+#endif
         memset(entry, 0, size);
         DCFlushRange(entry, size);
     }

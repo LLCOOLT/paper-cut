@@ -57,6 +57,9 @@ static int portRemakeGcSideCurtain(void) {
 static int portRemakeCurtainOn(void) {
     return portRemakeModelsOn() && (portRemakeLookParts() & 1) && !portRemakeGcSideCurtain();
 }
+/* the remake's curtain fell in the place of a side curtain under the windows (FADE_CURTAIN_SIDES_A1_3D, _Z1_3D): on
+   that one's camera too. On the fade camera it hid a new file's "Your progress was saved.", which waits for a button */
+static BOOL portRemakeCurtainUnder;
 /* Less flashing (port/include/port/rules.h): the colour fade in slot 0 is a flash, a short fade in from a
  * bright colour (lightning, a laser, a Special's burst: the scripts' FADE_IN_WHITE of a fraction of a second, as
  * the game's longer white fades between rooms are not); drawn at the toned-down alpha */
@@ -190,6 +193,9 @@ void PORT_HOOKABLE(fadeTexSetup)(void) {
 void PORT_HOOKABLE(fadeEntry)(s32 type, s32 duration, GXColor color) {
     FadeEntry* entry;
     s32 id;
+#ifdef TARGET_PC
+    BOOL under = FALSE;
+#endif
 
     if (!type) {
         return;
@@ -228,11 +234,13 @@ void PORT_HOOKABLE(fadeEntry)(s32 type, s32 duration, GXColor color) {
         } else {
             if (type == FADE_CURTAIN_SIDES_Z1_3D && portRemakeCurtainOn() && wp != NULL &&
                 wp->entries[1].type == FADE_CURTAIN_VERTICAL_A1) {
+                portRemakeCurtainUnder = TRUE;
                 return; /* (already shut by the remake's curtain) */
             }
             if ((type == FADE_CURTAIN_SIDES_A1 || type == FADE_CURTAIN_SIDES_A2 || type == FADE_CURTAIN_SIDES_A1_3D ||
                  type == FADE_CURTAIN_SIDES_A2_3D) &&
                 portRemakeCurtainOn()) {
+                under = type == FADE_CURTAIN_SIDES_A1_3D;
                 type = type == FADE_CURTAIN_SIDES_A2 || type == FADE_CURTAIN_SIDES_A2_3D ? FADE_CURTAIN_VERTICAL_A2
                                                                                         : FADE_CURTAIN_VERTICAL_A1;
             }
@@ -383,6 +391,9 @@ void PORT_HOOKABLE(fadeEntry)(s32 type, s32 duration, GXColor color) {
 #ifdef TARGET_PC
     if (entry == NULL) {
         return;
+    }
+    if (id == 1) {
+        portRemakeCurtainUnder = under;
     }
     if (id == 0) {
         const BOOL flash = portFadeIsFlash(type, duration, color);
@@ -1568,6 +1579,12 @@ void PORT_HOOKABLE(fadeMain)(void) {
         }
         switch (entry->type) {
             case FADE_CURTAIN_VERTICAL_A1:
+#ifdef TARGET_PC
+                if (portRemakeCurtainUnder) {
+                    dispEntry(CAMERA_3D_IMAGE, 0.0f, 0, disp_maku, entry);
+                    break;
+                }
+#endif
             case FADE_CURTAIN_VERTICAL_A2:
             case FADE_CURTAIN_CENTER_A1:
             case FADE_CURTAIN_CENTER_A2:
@@ -1661,7 +1678,11 @@ void PORT_HOOKABLE(fadeMain)(void) {
  * and nothing more once a fade-in has finished.
  */
 static void disp_texture(CameraId camId, void* param) {
+#ifdef TARGET_PC
+    static u8 i4tex[32] ATTRIBUTE_ALIGN(32) = {0xFF}; /* PC port: a whole block, as the texture's reader takes one */
+#else
     static u8 i4tex[1] ATTRIBUTE_ALIGN(32) = {0xFF}; // GX texture data; 32-aligned in every version
+#endif
     FadeWork* work;
     CameraEntry* camera;
     f32 scale;

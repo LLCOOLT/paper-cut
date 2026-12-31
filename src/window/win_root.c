@@ -81,6 +81,13 @@
 #include "addr_word.h"
 #include "win/win_root.h"
 #include "evt/evt_story.h"
+#ifdef TARGET_PC
+#include "port/open_world.h"
+/* (win_log.c's: an open-world file's by the step's own chapter, not by the room Mario is in) */
+#define LOG_STORY_BEFORE(step) (!portStoryReached(step))
+#else
+#define LOG_STORY_BEFORE(step) (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < (step))
+#endif
 #include <dolphin/pad.h>
 #include <demo/DEMOPad.h>
 #ifdef TARGET_PC
@@ -126,6 +133,10 @@ static void sort_8_2_func(WindowWork* wp);
 
 #if VERSION >= VERSION_JP
 void winRootBgDrawDisp(CameraId camId, void* param);
+#ifdef TARGET_PC
+static const f32* sBackdropPart; /* the part of the picture the backdrop is drawn in (2D units: left, bottom, right,
+                                    top); NULL the whole of it */
+#endif
 void winRootBgCaptureDisp(CameraId camId, void* param);
 #endif
 
@@ -1599,6 +1610,35 @@ int portPauseHelpTopPage(float* y) {
 }
 #endif
 
+#ifdef TTYD_BACKEND_AURORA
+/* The remake's Party page has a stage open to the menu's backdrop (the field, dimmed). While it slides over another
+ * page that page showed through it, its words behind the partner: the backdrop is put back in the stage's part first,
+ * so the stage looks as it does at rest. x0..y1 the part, 2D units; idx the page's place in the menu */
+static float sBackdropDim;
+void portWinBackdropUnder(struct WindowWork* wp, int idx, float x0, float y0, float x1, float y1) {
+    f32 part[4];
+    s32 i, under = 0;
+    for (i = idx + 1; i < 5; i++) {
+        under |= wp->menu[i].state != -1 && (u32)(wp->menu[i].state - 10) > 1;
+    }
+    if (!under || wp->menu[idx].state == 100 || !wp->texBufValid) {
+        return; /* (nothing drawn under it; or the second screen's menu, which has a background of its own) */
+    }
+    part[0] = x0 < x1 ? x0 : x1;
+    part[1] = y0 < y1 ? y0 : y1;
+    part[2] = x0 < x1 ? x1 : x0;
+    part[3] = y0 < y1 ? y1 : y0;
+    sBackdropPart = part;
+    winRootBgDrawDisp(CAMERA_2D, wp);
+    sBackdropPart = NULL;
+    portRemakeMenuDimPart(sBackdropDim, part);
+    if (getenv("TTYD_MENU_SLIDE_LOG") != NULL) {
+        printf("[menu] the backdrop put back in the stage, over the page under it (slide %.0f)\n", wp->menu[idx].x);
+        fflush(stdout);
+    }
+}
+#endif
+
 /**
  * Draws the whole pause menu for winDisp (win_main.c):
  * the open pages back to front (menu slots 4..0, skipping ones covered by a fully slid-in page or sliding out),
@@ -1633,7 +1673,8 @@ void PORT_HOOKABLE(winRootDisp)(s32 camId, WindowWork* wp) {
             int kinds[WIN_ROOT_TABS];
             float ys[WIN_ROOT_TABS];
             if (winRemakeTabKinds(wp, kinds, ys) > 0) {
-                portRemakeMenuDim((300.0f - ys[0]) / 115.0f);
+                sBackdropDim = (300.0f - ys[0]) / 115.0f;
+                portRemakeMenuDim(sBackdropDim);
             }
         }
 #endif
@@ -4529,14 +4570,14 @@ static s32 compare_func3(const void* a, const void* b) {
     pouchHiraToKata(msgSearch(ta->enemyTag), buf1);
     pouchHiraToKata(msgSearch(tb->enemyTag), buf2);
     if (ea->id == UNIT_DOOPLISS_CHAPTER4_FIGHT1 || ea->id == UNIT_DOOPLISS_CHAPTER8) {
-        if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_14_NAME_GUESSING) {
+        if (LOG_STORY_BEFORE(STORY_STG4_14_NAME_GUESSING)) {
             pouchHiraToKata(msgSearch("btl_un_hatena"), buf1);
         } else {
             pouchHiraToKata(msgSearch("btl_un_rampell"), buf1);
         }
     }
     if (eb->id == UNIT_DOOPLISS_CHAPTER4_FIGHT1 || eb->id == UNIT_DOOPLISS_CHAPTER8) {
-        if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_14_NAME_GUESSING) {
+        if (LOG_STORY_BEFORE(STORY_STG4_14_NAME_GUESSING)) {
             pouchHiraToKata(msgSearch("btl_un_hatena"), buf2);
         } else {
             pouchHiraToKata(msgSearch("btl_un_rampell"), buf2);
@@ -4557,14 +4598,14 @@ static s32 compare_func3_r(const void* a, const void* b) {
     pouchHiraToKata(msgSearch(ta->enemyTag), buf1);
     pouchHiraToKata(msgSearch(tb->enemyTag), buf2);
     if (ea->id == UNIT_DOOPLISS_CHAPTER4_FIGHT1 || ea->id == UNIT_DOOPLISS_CHAPTER8) {
-        if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_14_NAME_GUESSING) {
+        if (LOG_STORY_BEFORE(STORY_STG4_14_NAME_GUESSING)) {
             pouchHiraToKata(msgSearch("btl_un_hatena"), buf1);
         } else {
             pouchHiraToKata(msgSearch("btl_un_rampell"), buf1);
         }
     }
     if (eb->id == UNIT_DOOPLISS_CHAPTER4_FIGHT1 || eb->id == UNIT_DOOPLISS_CHAPTER8) {
-        if (evtGetValue(NULL, GSW(GSW_STORY_PROGRESS)) < STORY_STG4_14_NAME_GUESSING) {
+        if (LOG_STORY_BEFORE(STORY_STG4_14_NAME_GUESSING)) {
             pouchHiraToKata(msgSearch("btl_un_hatena"), buf2);
         } else {
             pouchHiraToKata(msgSearch("btl_un_rampell"), buf2);
@@ -5122,6 +5163,11 @@ static void winMailDisp(WindowWork* wp) {
 void winRootBgCaptureDisp(CameraId camId, void* param) {
     WindowWork* bg = param;
 
+#ifdef TARGET_PC
+    if (bg->texBuf == NULL) {
+        return; /* (the menu wiped since this was queued: no picture to copy to, and the field stays on) */
+    }
+#endif
     GXSetTexCopySrc(0, 0, gp->fbWidth, gp->efbHeight);
     GXSetTexCopyDst(gp->fbWidth, gp->efbHeight, GX_TF_RGB565, GX_FALSE);
     GXCopyTex(bg->texBuf->address, GX_FALSE);
@@ -5184,6 +5230,21 @@ void winRootBgDrawDisp(CameraId camId, void* param) {
 #ifdef TARGET_PC
         /* widescreen: the copy holds the widened frame, so the quad spans its
          * edges (include/wide_x.h), not the 4:3 middle */
+        if (sBackdropPart != NULL) {
+            const f32 l = WIDE_X(-w / 2.0f), r = WIDE_X(w / 2.0f);
+            const f32 x0 = sBackdropPart[0], y0 = sBackdropPart[1], x1 = sBackdropPart[2], y1 = sBackdropPart[3];
+            const f32 u0 = (x0 - l) / (r - l), u1 = (x1 - l) / (r - l);
+            const f32 v0 = 0.5f - y0 / h, v1 = 0.5f - y1 / h;
+            GXPosition3f32(x0, y0, 0.0f);
+            GXTexCoord2f32(u0, v0);
+            GXPosition3f32(x1, y0, 0.0f);
+            GXTexCoord2f32(u1, v0);
+            GXPosition3f32(x1, y1, 0.0f);
+            GXTexCoord2f32(u1, v1);
+            GXPosition3f32(x0, y1, 0.0f);
+            GXTexCoord2f32(u0, v1);
+            return;
+        }
         GXPosition3f32(WIDE_X(-w / 2.0f), -h / 2.0f, 0.0f);
         GXTexCoord2f32(0.0f, 1.0f);
         GXPosition3f32(WIDE_X(w / 2.0f), -h / 2.0f, 0.0f);

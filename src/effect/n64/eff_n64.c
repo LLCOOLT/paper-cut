@@ -416,7 +416,13 @@ eff_set* effGetSetN64(const char* name) {
 
 /** Returns a repeatable pseudo-random value in 0..rand taken from a fixed 128-entry table at index (mod 128). */
 u32 effTblRandN64(u32 rand, s32 index) {
+#ifdef TARGET_PC
+    /* PC port: a negative index (from a point's place left of, under or behind the middle: the Water
+     * Block's drops) read the words before the table, one fixed number each: the table's own are as good */
+    s32 val = _rand_table[index & 127];
+#else
     s32 val = _rand_table[index % 128];
+#endif
     if (val < 0)
         val = -val;
     return val % (s32)(rand + 1);

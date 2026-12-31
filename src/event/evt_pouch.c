@@ -181,8 +181,9 @@ SETTER(evt_pouch_set_ap, RAW_SET(pouchSetAP))
  * was there, not partners not found yet (port/include/port/open_world.h) */
 USER_FUNC(evt_pouch_party_join) {
     const s32 partner = GET_ARG0;
-    portSpmPixlJustJoined(partner); /* (itself through its join and primer, never its Pixl: port/spm.h) */
+    const int back = portOpenPartyBack(partner);
     if (!portOpenPartyJoin(partner)) {
+        portSpmPixlJustJoined(partner, back); /* (itself through its join and primer, never its Pixl: port/spm.h) */
         partyJoin(partner);
     }
     return EVT_RETURN_DONE;

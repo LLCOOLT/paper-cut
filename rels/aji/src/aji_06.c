@@ -1609,6 +1609,50 @@ EVT_BEGIN(peach_evt_memo4)
     RETURN
 EVT_END()
 
+#ifdef TARGET_PC
+/* Potion LW(0) out of Peach's things, if it's there */
+static EVT_BEGIN(port_potion_away)
+    CALL(evt_pouch_check_item, LW(0), LW(1))
+    IF_INT_GREATER(LW(1), 0)
+        CALL(evt_pouch_remove_item, LW(0), LW(1))
+    END_IF
+    RETURN
+EVT_END()
+
+/* The puzzle from its beginning: the area's words (the potions held, LSWF(1) to 4, those in the slots, LSW(1) to 4,
+ * the machine ready, running or done, LSWF(5) to 10) and the potions in Peach's things. The game never saves in here
+ * and its door is shut until the puzzle is done, so they are 0 whenever it starts. A quick resume or crash-safe
+ * snapshot made at the machine has them as they were, but the script that ran it is gone: with LSWF(6) or LSWF(10)
+ * left on, no potion went in or out and the machine never started again, with no way out of the room.
+ * Only on a load: online, another player's words here are the machine they stand at. */
+static EVT_BEGIN(port_potions_anew)
+    SET_VALUE(LSWF(1), 0)
+    SET_VALUE(LSWF(2), 0)
+    SET_VALUE(LSWF(3), 0)
+    SET_VALUE(LSWF(4), 0)
+    SET_VALUE(LSWF(5), 0)
+    SET_VALUE(LSWF(6), 0)
+    SET_VALUE(LSWF(7), 0)
+    SET_VALUE(LSWF(8), 0)
+    SET_VALUE(LSWF(9), 0)
+    SET_VALUE(LSWF(10), 0)
+    SET_VALUE(LSW(1), 0)
+    SET_VALUE(LSW(2), 0)
+    SET_VALUE(LSW(3), 0)
+    SET_VALUE(LSW(4), 0)
+    SET_VALUE(LSW(5), 0)
+    SET_VALUE(LW(0), ITEM_RED_POTION)
+    CALL_CHILD(port_potion_away)
+    SET_VALUE(LW(0), ITEM_BLUE_POTION)
+    CALL_CHILD(port_potion_away)
+    SET_VALUE(LW(0), ITEM_ORANGE_POTION)
+    CALL_CHILD(port_potion_away)
+    SET_VALUE(LW(0), ITEM_GREEN_POTION)
+    CALL_CHILD(port_potion_away)
+    RETURN
+EVT_END()
+#endif
+
 /**
  * Chapter 5 setup of the potion lab (Peach's potion puzzle):
  * hides the dummy bottles (S_dami), puts the red, blue, orange and green potions on their four shelves,
@@ -1977,6 +2021,12 @@ EVT_BEGIN(aji_06_init_evt)
         CALL(evt_mario_set_mode, 1)
         CALL(evt_mario_kill_party, 0)
         CALL(evt_npc_check_delete, STRING("軍団ザコ魔法使い"))
+#ifdef TARGET_PC
+        CALL(evt_sub_get_system_flag, LW(0))
+        IF_BITS_SET(LW(0), GLOBAL_FLAG_LOADED)
+            CALL_CHILD(port_potions_anew) /* (Continue in here: quick resume, a crash-safe snapshot, autosave) */
+        END_IF
+#endif
         SPAWN_EVENT(peach_evt_stg5)
     END_IF
     // Potion puzzle: Peach is invisible from now on.

@@ -257,9 +257,9 @@ static void effBreakDisp(CameraId cameraId, EffectEntry* effect) {
         GXLoadTexObj(&texObj, GX_TEXMAP0);
 #ifdef TARGET_PC
         {
-            /* remake menus: the word dropped in and lifted out whole (remake_fx_break.h); else the game's letters */
+            /* remake menus: the letter dropped in and lifted out whole (remake_fx_break.h); else the game's way */
             f32 oy = work->offsetY, dy = 0.0f;
-            portRemakeFxBreakLetter(((EffBreakWork*)effect->userdata)[1].counter, scale, &oy, &dy);
+            portRemakeFxBreakLetter(work->counter, scale, &oy, &dy);
             PSMTXTrans(mtx, 0.0f, oy, 0.0f);
             GXLoadTexMtxImm(mtx, GX_TEXMTX0, GX_MTX2x4);
             PSMTXTrans(mtx, work->position.x, work->position.y + dy, work->position.z);

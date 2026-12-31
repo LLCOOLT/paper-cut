@@ -782,6 +782,12 @@ static EVT_BEGIN(peach_evt_stg3)
         CALL(evt_mapobj_flag_onoff, MAPOBJ_SINGLE, 0, STRING("R_fuku_g"), MAPOBJ_FLAG_HIDE)
         CALL(evt_hitobj_onoff, STRING("A_R_fuku_g"), 1, 1)
         CALL(evt_run_case_evt, CASE_COND_FRONT_A, 1, STRING("A_R_fuku_g"), 0, PTR(peach_evt_fuku_g), 0)
+#ifdef TARGET_PC
+        /* (Continue in the booth, changed and not yet out of it: she was in her dress again) */
+        IF_INT_EQUAL(GSWF(GSWF_AJI09_PEACH3_DISGUISED), 1)
+            CALL(evt_peach_transform_gundan_on)
+        END_IF
+#endif
     ELSE
         IF_INT_EQUAL(GSWF(GSWF_AJI09_PEACH3_DISGUISED), 0)
             IF_INT_EQUAL(GSWF(GSWF_AJI09_PEACH3_CHANGED_IN_BOOTH1), 0)

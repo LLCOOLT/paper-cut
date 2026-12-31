@@ -565,6 +565,12 @@ static void PORT_HOOKABLE(viPostCallback)(u32 retraceCount) {
 
     time = OSGetTime();
     gp->retraceDeltaTime = time - gp->retraceTime;
+#ifdef TARGET_PC
+    if (gp->retraceDeltaTime > (OSTime)OS_TIMER_CLOCK * 10) {
+        /* PC port: the computer slept with the game open (Windows' clock goes on meanwhile): no play time */
+        gp->retraceDeltaTime = OS_TIMER_CLOCK / 60;
+    }
+#endif
     gp->retraceLocalTime += gp->retraceDeltaTime;
     if (gp->retraceLocalTime > (OS_TIMER_CLOCK * (OSTime)359999999)) {
         gp->retraceLocalTime = (OS_TIMER_CLOCK * (OSTime)359999999);

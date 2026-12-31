@@ -17,6 +17,7 @@
 #endif
 #ifdef TARGET_PC
 #include <string.h>
+#include "port/item_wheel.h" /* portItemNameText */
 #include "port/port_text.h"
 // PC port: the announcement is a message a mod can replace, so it is written bounded to its buffer
 // (and port/mods/mods.cpp escapes a mod message's stray printf conversions)
@@ -63,6 +64,8 @@ USER_FUNC(btlevtcmd_AnnounceMessage) {
                     MSG_COPY_N(announce->text, 0x9A, text);
                     evtMsgFmtStr(announce->text, msgSearch(itemDataTable[announce->params[0]].name));
                 }
+#elif defined(TARGET_PC)
+                MSG_SPRINTF(announce->text, text, portItemNameText(announce->params[0])); /* (Paper Cut's own items too) */
 #else
                 MSG_SPRINTF(announce->text, text, itemDataTable[announce->params[0]].id);
 #endif

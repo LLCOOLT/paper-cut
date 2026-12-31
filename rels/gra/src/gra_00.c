@@ -482,8 +482,9 @@ EVT_BEGIN(evt_machibuse)
             SET_VALUE(LW(2), STRING("Rumpel"))
         END_SWITCH
 #ifdef TARGET_PC
-        // Paper Cut: a text pack's name for him, when it gives one (docs/DELOCALIZATION.md)
-        CALL(portEvtNameAnswer, LW(2), LW(2))
+        // Paper Cut: his name as the text on the screen has it is right too (the European disc's text on the US
+        // release says Rumpel), or a text pack's, when it gives one (docs/DELOCALIZATION.md)
+        CALL(portEvtNameAnswer, LW(0), LW(2), LW(2))
 #endif
         IF_STR_EQUAL(LW(0), LW(2))
 #else

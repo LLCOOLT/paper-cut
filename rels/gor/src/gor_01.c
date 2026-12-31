@@ -21,6 +21,7 @@
 #include "port/recipe_cook.h" /* Cook from the recipe book (pc_book_*) */
 #include "port/discover.h"
 #include "win/win_main.h" /* (the Recipe Log's flags: WIN_RECIPE_MIN, WIN_RECIPE_COOKED_SW) */
+#include "port/item_wheel.h" /* portItemNameText */
 #include "port/shop_books.h" /* (a seed's shelves beside a Super Luigi book) */
 #include "port/badge_try.h" /* Try a badge before you buy: the shelves' Try it first */
 #endif
@@ -340,6 +341,8 @@ static USER_FUNC(get_value) {
 
 #if VERSION >= VERSION_US
     evtSetValue(event, args[1], (EvtWord)msgSearch(itemDataTable[wp->items[wp->sel]].name));
+#elif defined(TARGET_PC)
+    evtSetValue(event, args[1], (EvtWord)portItemNameText(wp->items[wp->sel])); /* (Paper Cut's own items too) */
 #else
     evtSetValue(event, args[1], (EvtWord)itemDataTable[wp->items[wp->sel]].id);
 #endif
@@ -7923,6 +7926,8 @@ static USER_FUNC(get_item_name) {
 #if VERSION >= VERSION_US
     ItemData* data = &itemDataTable[item];
     evtSetValue(event, args[1], (EvtWord)msgSearch(data->name));
+#elif defined(TARGET_PC)
+    evtSetValue(event, args[1], (EvtWord)portItemNameText(item)); /* (Paper Cut's own dishes too) */
 #else
     evtSetValue(event, args[1], (EvtWord)itemDataTable[item].id);
 #endif

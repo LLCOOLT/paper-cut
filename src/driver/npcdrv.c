@@ -2415,6 +2415,9 @@ talk_partner:
         if (wp->talkTarget && portTalkCooling()) {
             wp->talkTarget = NULL; /* (the A that closed the last line starts no new talk) */
         }
+        if (wp->talkTarget && portPipeByA() && portPipeUnder(mario->hitobjStandOn)) {
+            wp->talkTarget = NULL; /* remake: the pipe Mario stands on takes A, whoever is near (field_remake_pc.c) */
+        }
         askedNpc = portMarioLeadTalk(); /* online: the NPC a guest's Mario talks to */
         if (askedNpc != NULL) {
             wp->talkTarget = askedNpc;

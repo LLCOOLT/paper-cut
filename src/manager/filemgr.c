@@ -791,7 +791,8 @@ static FileEntry* _fileAlloc(const char* filename, s32 type, void (*callback)(Fi
 #endif
     for (search = afp->firstused; search; search = search->next) {
         if (search->state && !strcmp(search->filename, filename)) {
-#if VERSION >= VERSION_US
+#if VERSION >= VERSION_US || defined(TARGET_PC)
+            /* (PC port: the JP release too: its disc thread runs only when this one yields, not by an interrupt) */
             while (search->entry) {
                 OSYieldThread();
             }
@@ -1084,7 +1085,11 @@ FileEntry* fileAsync(const char* filename, s32 type, FileCallback callback) {
         test = size + ((size & 31) ? 32 - (size & 31) : 0);
         if (!test) {
             DVDMgrClose(entry);
+#ifdef TARGET_PC
+            return FILE_ASYNC_MISSING; /* PC port: a mod's empty file. NULL is "not read yet": asked for for ever */
+#else
             return NULL;
+#endif
         }
         DVDMgrClose(entry);
         if (test & 31) {

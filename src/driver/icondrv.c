@@ -265,6 +265,25 @@ int portIconFontSize(int iconId, int* width, int* height) {
     return w > 0 && h > 0;
 }
 
+/* how tall iconGX draws an icon, its own scale left out: its data's size or its texture's, a world icon's made
+ * smaller (the item get's burst goes about its middle: itemdrv.c portGetItemRemake) */
+f32 portIconDrawnHeight(const IconEntry* entry) {
+    f32 h = (f32)entry->height;
+    if (!entry->width && !entry->height) {
+        const TEXDescriptor* d = icon_tpl != NULL && icon_tpl_ok ? TEXGet(icon_tpl, entry->tplId) : NULL;
+        h = d != NULL && d->textureHeader != NULL ? (f32)d->textureHeader->height : 0.0f;
+    }
+    if (!(entry->uflags & ICON_FLAG_2D)) {
+        h *= 0.6f;
+        if (entry->iconId == ICON_18B) {
+            h *= 0.8f;
+        } else if (entry->iconId == ICON_18D) {
+            h *= 0.9f;
+        }
+    }
+    return h;
+}
+
 /* Button prompts (port/settings/features/button_prompts.cpp): the textures
  * of a GameCube button's icon (0 A, 1 B, 2 X, 3 Y, 4 Z, 5 L, 6 R, 7 Start),
  * released or pressed, as battle_ac.c's BattleACGetButtonIcon pairs them and

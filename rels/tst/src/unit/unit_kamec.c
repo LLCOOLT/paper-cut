@@ -20,6 +20,9 @@
 #include "evt/evt_sub.h"
 #include "eff/n64/eff_pokopi_pcharge_n64.h"
 #include "eff/n64/eff_thunderflare_n64.h"
+#ifdef TARGET_PC
+#include "port/eff_held.h"
+#endif
 
 // Unit work slots of this unit (btlevtcmd_SetUnitWork / GetUnitWork).
 enum {
@@ -1922,8 +1925,16 @@ static USER_FUNC(eff_staff2) {
 
     if (isFirstCall) {
         unit->work[UW_KAMEC_STAFF_EFFECT] = (EvtWord)effPokopiPchargeN64Entry(0, 60, 0.0f, -1000.0f, 0.0f, 1.0f);
+#ifdef TARGET_PC
+        event->userdata[0] = (EvtWord)portEffStamp((EffectEntry*)unit->work[UW_KAMEC_STAFF_EFFECT]);
+#endif
     }
+#ifdef TARGET_PC
+    /* (or its entry is another effect's by now) */
+    if (portEffHeld((EffectEntry*)unit->work[UW_KAMEC_STAFF_EFFECT], (u32)event->userdata[0]) == NULL) {
+#else
     if (!(((EffectEntry*)unit->work[UW_KAMEC_STAFF_EFFECT])->flags & EFFECT_FLAG_IN_USE)) {
+#endif
         return EVT_RETURN_DONE;
     }
     wk = ((EffectEntry*)unit->work[UW_KAMEC_STAFF_EFFECT])->userdata;
@@ -1950,8 +1961,16 @@ static USER_FUNC(eff_staff1) {
 
     if (isFirstCall) {
         unit->work[UW_KAMEC_STAFF_EFFECT] = (EvtWord)effThunderflareN64Entry(0, 60, 0.0f, -1000.0f, 0.0f, 1.0f);
+#ifdef TARGET_PC
+        event->userdata[0] = (EvtWord)portEffStamp((EffectEntry*)unit->work[UW_KAMEC_STAFF_EFFECT]);
+#endif
     }
+#ifdef TARGET_PC
+    /* (or its entry is another effect's by now) */
+    if (portEffHeld((EffectEntry*)unit->work[UW_KAMEC_STAFF_EFFECT], (u32)event->userdata[0]) == NULL) {
+#else
     if (!(((EffectEntry*)unit->work[UW_KAMEC_STAFF_EFFECT])->flags & EFFECT_FLAG_IN_USE)) {
+#endif
         return EVT_RETURN_DONE;
     }
     wk = ((EffectEntry*)unit->work[UW_KAMEC_STAFF_EFFECT])->userdata;

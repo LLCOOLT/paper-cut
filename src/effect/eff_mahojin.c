@@ -10,6 +10,8 @@
 #include <dolphin/gx.h>
 #include <dolphin/mtx.h>
 #ifdef TARGET_PC
+#include "eff/eff_starstone.h"
+#include "port/eff_held.h"
 #include "port/remake_fx.h"
 #endif
 
@@ -297,6 +299,31 @@ static void effMahojinMain(EffectEntry* effect) {
 #endif
     dispEntry(CAMERA_3D, dispCalcZ(&position), 2, (DispCallback)effMahojinDisp, effect);
 }
+
+#ifdef TARGET_PC
+/* the stars gone while their circle fades (tik_05's evt_starstone_set takes its star away as the circle starts its last 16
+ * frames), one for each of a circle's places (work[2] on) */
+static struct {
+    EffectEntry effect;
+    EffStarStoneWork work;
+} sKeptStones[7];
+
+void portMahojinStoneGone(const EffectEntry* stone) {
+    EffectEntry* effect = NULL;
+    while ((effect = portEffNext(effect, effMahojinMain)) != NULL) {
+        EffMahojinWork* p = effect->userdata;
+        s32 i;
+        for (i = 2; i < effect->count && i - 2 < 7; i++) {
+            if (p[i].arg == stone) {
+                sKeptStones[i - 2].effect = *stone;
+                sKeptStones[i - 2].work = *(const EffStarStoneWork*)stone->userdata;
+                sKeptStones[i - 2].effect.userdata = &sKeptStones[i - 2].work;
+                p[i].arg = &sKeptStones[i - 2].effect;
+            }
+        }
+    }
+}
+#endif
 
 /**
  * Draws the magic circle's front and back animation poses at the effect position,

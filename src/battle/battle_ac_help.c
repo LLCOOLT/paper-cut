@@ -11,6 +11,7 @@
 #ifdef TARGET_PC
 #include "mario/mariost.h"
 #include "port/menu_tap.h"
+#include "port/remake_fx_break.h" /* the remake's motion for the box */
 #include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 /* PC port (port/src/common/ui_kit_pc.c): where the hint box was last drawn (2D units, y up: left, bottom, right,
  * top) and the frame it was, so the port's low notices stand above it while it shows (it is drawn after them: the
@@ -19,6 +20,10 @@ static f32 sPortAcHelpRect[4];
 static u32 sPortAcHelpFrame;
 static unsigned sPortAcHelpFrameN; /* portDrawnCount() then (port/toggles.h) */
 static int sPortAcHelpDrawn;
+/* the box coming and going in the remake's motion (portRemakeHelpPop): how long it is there or gone, and what it said */
+static int sPortAcHelpThere, sPortAcHelpAge;
+static const char* sPortAcHelpMsg;
+static s32 sPortAcHelpType;
 int portAcHelpRect(float out[4]);
 int portAcHelpRect(float out[4]) {
     if (!sPortAcHelpDrawn || gp == NULL || portDrawnLapsed((unsigned)gp->retraceCount, sPortAcHelpFrame, sPortAcHelpFrameN, 2u)) {
@@ -56,6 +61,10 @@ void PORT_HOOKABLE(BattleAcHelpSetDispType)(s32 type) {
 /** Empty in the retail games; called once from battle setup. */
 void PORT_HOOKABLE(BattleAcHelpInit)(void) {
     // stubbed in retail
+#ifdef TARGET_PC
+    sPortAcHelpThere = 0;
+    sPortAcHelpMsg = NULL;
+#endif
 }
 static void _ac_help_disp(CameraId cameraId, void* param);
 /** Per-frame battle hook: queues the hint box draw when a hint is set and shown, except during a First Strike. */
@@ -65,14 +74,38 @@ void PORT_HOOKABLE(BattleAcHelpMain)(void) {
     if (wp->acHelpMsg && *type && !(wp->flags & BATTLE_FLAG_FIRST_ATTACK)) {
         dispEntry(CAMERA_2D, 498.0f, 1, _ac_help_disp, NULL);
 #ifdef TARGET_PC
+        sPortAcHelpAge = sPortAcHelpThere ? sPortAcHelpAge + 1 : 0;
+        sPortAcHelpThere = 1;
+        sPortAcHelpMsg = wp->acHelpMsg;
+        sPortAcHelpType = *type;
         /* its buttons are the action command's, pressed once the menu has closed, where the field has them: its
          * pictures the field's though a menu is still up (port/include/port/menu_buttons.h) */
         portMenuMarkFieldPictures(0xF);
+    } else if (sPortAcHelpMsg != NULL) {
+        f32 scale, text;
+        sPortAcHelpAge = sPortAcHelpThere ? 0 : sPortAcHelpAge + 1;
+        sPortAcHelpThere = 0;
+        if (portRemakeHelpPop(1, sPortAcHelpAge, &scale, &text)) {
+            dispEntry(CAMERA_2D, 498.0f, 1, _ac_help_disp, NULL);
+            portMenuMarkFieldPictures(0xF);
+        } else {
+            sPortAcHelpMsg = NULL;
+        }
 #endif
     }
     if (_ac_help_disp) {
     }
 }
+#ifdef TARGET_PC
+/** The hint's box, pop of its size about its middle (1 the whole box). */
+static void _ac_help_box(u8 alpha, f32 x, f32 y, f32 w, f32 h, f32 pop) {
+    if (pop > 0.1f) {
+        windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, alpha}, x + 0.5f * w * (1.0f - pop),
+                              y - 0.5f * h * (1.0f - pop), w * pop, h * pop, 10.0f * (pop < 1.0f ? pop : 1.0f));
+    }
+}
+#endif
+
 /**
  * Draws the action-command hint: a white framed window near the top of the screen sized to the message,
  * with the text centred inside. Falls back to a "message not found" string when the id is missing.
@@ -85,9 +118,22 @@ static void _ac_help_disp(CameraId cameraId, void* param) {
     u8 alpha;
     f32 x;
     f32 y;
+#ifdef TARGET_PC
+    const char** help = &sPortAcHelpMsg; /* (its last words while it goes) */
+    f32 pop = 1.0f, text = 1.0f;
+    portRemakeHelpPop(!sPortAcHelpThere, sPortAcHelpAge, &pop, &text);
+    if (*help == NULL) {
+        return;
+    }
+#else
     const char** help = &wp->acHelpMsg;
+#endif
     alpha = 0xFF;
+#ifdef TARGET_PC
+    if (sPortAcHelpType == 1) {
+#else
     if (wp->acHelpDispType == 1) {
+#endif
         alpha = 0x80;
     }
     msgs[0] = msgSearch(*help);
@@ -107,8 +153,7 @@ static void _ac_help_disp(CameraId cameraId, void* param) {
         if (width + 40 > most) {
             const f32 k = (f32)(most - 40) / (f32)width;
             x = -0.5f * (f32)(most - 40);
-            windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, alpha}, x - 20.0f, (-145.0f) + ((lines - 1) * 29), most,
-                                  (lines * 29) + 1, 10.0f);
+            _ac_help_box(alpha, x - 20.0f, (-145.0f) + ((lines - 1) * 29), most, (lines * 29) + 1, pop);
             sPortAcHelpRect[0] = x - 20.0f;
             sPortAcHelpRect[3] = -145.0f + (f32)((lines - 1) * 29);
             sPortAcHelpRect[2] = x - 20.0f + (f32)most;
@@ -120,7 +165,10 @@ static void _ac_help_disp(CameraId cameraId, void* param) {
                 /* (the text squeezed across only, its height the game's: FontDrawMessage draws at full size
                  * whatever FontDrawScale says, so through a matrix, as the shops' narrow labels are) */
                 Mtx m, sc;
-                FontDrawStart_alpha(alpha);
+                if (text <= 0.0f) {
+                    return;
+                }
+                FontDrawStart_alpha((u8)(alpha * text));
                 PSMTXTrans(m, x, -148.0f + (f32)((lines - 1) * 29), 0.0f);
                 PSMTXScale(sc, k, k < 0.8f ? 0.8f : k, 1.0f);
                 PSMTXConcat(m, sc, m);
@@ -130,7 +178,12 @@ static void _ac_help_disp(CameraId cameraId, void* param) {
         }
     }
 #endif
+#ifdef TARGET_PC
+    x = y - (width / 2);
+    _ac_help_box(alpha, x - 20.0f, (-145.0f) + ((lines - 1) * 29), width + 40, (lines * 29) + 1, pop);
+#else
     windowDispGX_Waku_col(0, (GXColor){0xFF, 0xFF, 0xFF, alpha}, (x = y - (width / 2)) - 20.0f, (-145.0f) + ((lines - 1) * 29), width + 40, (lines * 29) + 1, 10.0f);
+#endif
 #ifdef TARGET_PC
     sPortAcHelpRect[0] = x - 20.0f;
     sPortAcHelpRect[3] = -145.0f + (f32)((lines - 1) * 29);
@@ -141,6 +194,12 @@ static void _ac_help_disp(CameraId cameraId, void* param) {
     sPortAcHelpDrawn = 1;
 #endif
     y = -148.0f;
+#ifdef TARGET_PC
+    if (text <= 0.0f) {
+        return;
+    }
+    alpha = (u8)(alpha * text);
+#endif
     FontDrawStart_alpha(alpha);
     FontDrawMessage(x, ((s32)y) + ((lines - 1) * 29), msgs[1]);
 }

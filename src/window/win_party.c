@@ -2222,7 +2222,11 @@ static void winPartyDispRemake(WindowWork* wp, s32 idx) {
     const char* name = NULL;
     s32 i, j, pose, id;
 
-    /* the stage's backdrop through the sheet's opening, the sheet, the spotlight */
+    /* the stage's backdrop through the sheet's opening, the sheet, the spotlight (over another page as it slides: the
+       menu's own backdrop first, win_root.c) */
+    if (portRemakeMenuBox(1, "BG_1", px, &x0, &y0, &x1, &y1)) {
+        portWinBackdropUnder(wp, idx, x0, y0, x1, y1);
+    }
     portRemakeMenuPic(1, 21, "BG_1", px);
     portRemakeMenuPic(1, 20, "Sheet_Party", px);
     portRemakeMenuPic(1, 22, "Spotlight", px);

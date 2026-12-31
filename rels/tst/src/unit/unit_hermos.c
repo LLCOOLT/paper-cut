@@ -17,6 +17,9 @@
 #include "manager/evtmgr_cmd.h"
 #include "evt/evt_sub.h"
 #include "version.h"
+#ifdef TARGET_PC
+#include "port/eff_held.h"
+#endif
 
 static EffectEntry* eff;
 static EffectEntry* eff2[10];
@@ -668,8 +671,15 @@ static USER_FUNC(eff_fire) {
 #endif
         ((EffFireWork*)eff->userdata)->scaleX = 0.0f;
         ((EffFireWork*)eff->userdata)->scaleY = 0.0f;
+#ifdef TARGET_PC
+        event->userdata[0] = (EvtWord)portEffStamp(eff);
+#endif
     }
+#ifdef TARGET_PC
+    wk = portEffHeld(eff, (u32)event->userdata[0]); /* (its frames can end before the attack does) */
+#else
     wk = eff->userdata;
+#endif
     if (wk != NULL) {
         BtlUnit_GetPartsPos(part, &x, &y, &z);
         wk->position = (Vec){x, y, z};
@@ -821,8 +831,15 @@ static USER_FUNC(eff_all_fire) {
         eff2[index] = effFireEntry(6, 120, 0.0f, -1000.0f, 0.0f, 1.0f);
         ((EffFireWork*)eff2[index]->userdata)->scaleX = 2.0f;
         ((EffFireWork*)eff2[index]->userdata)->scaleY = unit->sizeMultiplier * scales[index];
+#ifdef TARGET_PC
+        event->userdata[0] = (EvtWord)portEffStamp(eff2[index]);
+#endif
     }
+#ifdef TARGET_PC
+    wk = portEffHeld(eff2[index], (u32)event->userdata[0]);
+#else
     wk = eff2[index]->userdata;
+#endif
     if (wk != NULL) {
         BtlUnit_GetPos(unit, &x, &y, &z);
         wk->position = (Vec){x + 24.0f * unit->faceDirection * (index + 1), y - 15.0f - 2.0f * scales[index], z - 10.0f};

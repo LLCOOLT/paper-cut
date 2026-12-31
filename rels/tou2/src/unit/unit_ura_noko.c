@@ -15,6 +15,9 @@
 #include "evt/evt_snd.h"
 #include "battle/battle_database_common.h"
 #include "manager/evtmgr_cmd.h"
+#ifdef TARGET_PC
+#include "port/eff_held.h"
+#endif
 
 // Unit work slots of the Shady Koopa (btlevtcmd_SetUnitWork / GetUnitWork, unit->work)
 enum {
@@ -787,10 +790,17 @@ static USER_FUNC(eff_aura) {
 
     if (isFirstCall) {
         unit->work[UW_URA_NOKO_AURA_EFFECT] = (EvtWord)effUranokoEntry(0, 120, 0.0f, -1000.0f, 0.0f);
+#ifdef TARGET_PC
+        event->userdata[0] = (EvtWord)portEffStamp((EffectEntry*)unit->work[UW_URA_NOKO_AURA_EFFECT]);
+#endif
     }
     BtlUnit_GetPos(unit, &x, &y, &z);
     eff = (EffectEntry*)unit->work[UW_URA_NOKO_AURA_EFFECT];
+#ifdef TARGET_PC
+    if (portEffHeld(eff, (u32)event->userdata[0]) == NULL) { /* (or its entry is another effect's by now) */
+#else
     if (!(eff->flags & 1)) {
+#endif
         return EVT_RETURN_DONE;
     }
     work = eff->userdata;

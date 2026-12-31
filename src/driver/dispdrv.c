@@ -111,6 +111,20 @@ void dispEntry(CameraId camId, f32 order, s32 renderMode, DispCallback callback,
     entry_n++;
 }
 
+#ifdef TARGET_PC
+#include "port/disp_forget.h"
+void portDispForget(const void* param) {
+    s32 i;
+
+    for (i = 0; i < entry_n; i++) {
+        if (pDispWork[i].param == param) {
+            pDispWork[i].cameraId = 0xFF; /* (no camera's) */
+            pDispWork[i].callback = NULL;
+        }
+    }
+}
+#endif
+
 /** qsort comparator for draw requests: ascending by their combined order. */
 static s32 _sort(const void* sortA, const void* sortB) {
     f32 orderB;

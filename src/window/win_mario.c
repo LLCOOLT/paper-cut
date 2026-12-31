@@ -16,6 +16,7 @@
 #include "driver/msgdrv.h"
 #include "manager/fontmgr.h"
 #include "pmario_sound.h"
+#include "port/remake_icons.h"
 #include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include <dolphin/gx.h>
 #include <string.h>
@@ -482,38 +483,70 @@ char* PORT_HOOKABLE(winZenkakuStrPad)(s32 n, s32 digits) {
 #endif
 #endif
 
-/** Draws a speech-bubble (fukidashi) with a curse's icon in it, plus a drop shadow. */
-static inline void fukiKey(WindowWork* w, u16 icon, f32 x, f32 y) {
-    winTexInit(*w->res->data);
-    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_C0);
-    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_A0, GX_CA_TEXA, GX_CA_ZERO);
-    winTexSet(0xB1, (Vec){x + 5.0f, y - 5.0f, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, (GXColor){0x00, 0x00, 0x00, 0x80});
-    winTexSet(0xB1, (Vec){x, y, 0.0f}, (Vec){0.8f, 0.8f, 0.8f}, (GXColor){0xE1, 0xE1, 0xE1, 0xFE});
-    winIconInit();
-    winIconSet(icon, (Vec){x + 6.0f, y, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
-}
-
-/** Mirrored speech bubble for the hammer or boots icon (the bubble texture flipped horizontally). */
-static inline void fukiTool(WindowWork* w, u16 icon, f32 x, f32 y) {
-    winTexInit(*w->res->data);
-    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_C0);
-    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_A0, GX_CA_TEXA, GX_CA_ZERO);
-    winTexSet(0xB1, (Vec){x + 5.0f, y - 5.0f, 0.0f}, (Vec){-0.8f, 0.8f, 0.8f}, (GXColor){0x00, 0x00, 0x00, 0x80});
-    winTexSet(0xB1, (Vec){x, y, 0.0f}, (Vec){-0.8f, 0.8f, 0.8f}, (GXColor){0xE1, 0xE1, 0xE1, 0xFE});
-    winIconInit();
-    winIconSet(icon, (Vec){x - 6.0f, y, 0.0f}, (Vec){0.7f, 0.7f, 0.7f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
-}
-
 #ifdef TTYD_BACKEND_AURORA
 /* the bubbles' places round Mario (he stands 150 left of x): the remake's page draws him smaller, so they come in
    with him (1: the game's) */
 static f32 sFukiScale = 1.0f;
+/* the remake's page: the four curses in one column between Mario and the stats, a little smaller, in the order the
+   cursor goes through them (Boat, Paper, Tube, Plane): two columns, the game's, lay over HP and FP there */
+static s32 sFukiColumn;
+#define FUKI_COLUMN_SIZE 0.76f
+#define FUKI_COLUMN_X -80.0f
+static const s8 kFukiColumnAt[4] = {2, 0, 3, 1}; /* Paper, Plane, Boat, Tube: their place from the lowest */
+/* (the page is smaller on a frame narrower than 16:9, and Paper Cut's two keys go up over Mario's feet there,
+   winMarioS3Key: the bubbles smaller too, and up clear of the keys) */
+#define FUKI_NARROW(k) ((k) * 1080.0f / 480.0f < 1.0f ? (k) * 1080.0f / 480.0f : 1.0f)
+#define FUKI_KEYS_UP(k) (48.0f * (1.0f - FUKI_NARROW(k)))
+static f32 fukiColumnY(s32 idx) {
+    const f32 k = portRemakeMenuK(), narrow = FUKI_NARROW(k), s = 1.8f * k;
+    const f32 low = narrow < 1.0f ? FUKI_KEYS_UP(k) + 7.0f : 17.0f * s;
+    return low + 42.0f * s * (narrow < 1.0f ? 0.92f : 1.0f) * (f32)kFukiColumnAt[idx - 7];
+}
+#define FUKI_CURSE_X(off) (sFukiColumn ? FUKI_COLUMN_X : (off))
+#define FUKI_CURSE_Y(idx, off) (sFukiColumn ? fukiColumnY(idx) / sFukiScale : (off))
+#define FUKI_TOOL_Y(off) (sFukiColumn ? (off) + FUKI_KEYS_UP(portRemakeMenuK()) / sFukiScale : (off))
 #define FUKI_X(x, off) ((x) - 150.0f + ((off) + 150.0f) * sFukiScale)
 #define FUKI_Y(y, off) ((y) + (off) * sFukiScale)
 #else
+#define FUKI_CURSE_X(off) (off)
+#define FUKI_CURSE_Y(idx, off) (off)
+#define FUKI_TOOL_Y(off) (off)
 #define FUKI_X(x, off) ((x) + (off))
 #define FUKI_Y(y, off) ((y) + (off))
 #endif
+
+/** Draws a speech-bubble (fukidashi) with a curse's icon in it, plus a drop shadow. */
+static inline void fukiKey(WindowWork* w, u16 icon, f32 x, f32 y) {
+#ifdef TTYD_BACKEND_AURORA
+    const f32 z = sFukiColumn ? FUKI_COLUMN_SIZE * FUKI_NARROW(portRemakeMenuK()) : 1.0f; /* (the remake's page) */
+#else
+    const f32 z = 1.0f;
+#endif
+    winTexInit(*w->res->data);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_C0);
+    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_A0, GX_CA_TEXA, GX_CA_ZERO);
+    winTexSet(0xB1, (Vec){x + 5.0f * z, y - 5.0f * z, 0.0f}, (Vec){0.8f * z, 0.8f * z, 0.8f}, (GXColor){0x00, 0x00, 0x00, 0x80});
+    winTexSet(0xB1, (Vec){x, y, 0.0f}, (Vec){0.8f * z, 0.8f * z, 0.8f}, (GXColor){0xE1, 0xE1, 0xE1, 0xFE});
+    winIconInit();
+    winIconSet(icon, (Vec){x + 6.0f * z, y, 0.0f}, (Vec){0.7f * z, 0.7f * z, 0.7f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+}
+
+/** Mirrored speech bubble for the hammer or boots icon (the bubble texture flipped horizontally). */
+static inline void fukiTool(WindowWork* w, u16 icon, f32 x, f32 y) {
+#ifdef TTYD_BACKEND_AURORA
+    const f32 z = sFukiColumn ? FUKI_NARROW(portRemakeMenuK()) : 1.0f;
+#else
+    const f32 z = 1.0f;
+#endif
+    winTexInit(*w->res->data);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_C0);
+    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_A0, GX_CA_TEXA, GX_CA_ZERO);
+    winTexSet(0xB1, (Vec){x + 5.0f * z, y - 5.0f * z, 0.0f}, (Vec){-0.8f * z, 0.8f * z, 0.8f}, (GXColor){0x00, 0x00, 0x00, 0x80});
+    winTexSet(0xB1, (Vec){x, y, 0.0f}, (Vec){-0.8f * z, 0.8f * z, 0.8f}, (GXColor){0xE1, 0xE1, 0xE1, 0xFE});
+    winIconInit();
+    winIconSet(icon, (Vec){x - 6.0f * z, y, 0.0f}, (Vec){0.7f * z, 0.7f * z, 0.7f}, (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
+}
+
 /**
  * Draws the bubble for Mario window entry idx if Mario owns it:
  * current hammer (2), current boots (3), or the Paper, Plane, Boat and Tube curses (7-10).
@@ -522,39 +555,38 @@ static void fukidashi(WindowWork* w, u32 idx, f32 x, f32 y) {
     switch (idx) {
         case 2:
             if (pouchGetHammerLv() > 0) {
-                fukiTool(w, itemDataTable[pouchGetHammerLv() + 8].icon_id, FUKI_X(x, -230.0f), FUKI_Y(y, 72.0f));
+                fukiTool(w, itemDataTable[pouchGetHammerLv() + 8].icon_id, FUKI_X(x, -230.0f), FUKI_Y(y, FUKI_TOOL_Y(72.0f)));
             }
             break;
         case 3:
             if (pouchGetJumpLv() > 0) {
-                fukiTool(w, itemDataTable[pouchGetJumpLv() + 5].icon_id, FUKI_X(x, -210.0f), FUKI_Y(y, 20.0f));
+                fukiTool(w, itemDataTable[pouchGetJumpLv() + 5].icon_id, FUKI_X(x, -210.0f), FUKI_Y(y, FUKI_TOOL_Y(20.0f)));
             }
             break;
         case 7:
             if (pouchCheckItem(ITEM_PAPER_CURSE)) {
-                fukiKey(w, itemDataTable[2].icon_id, FUKI_X(x, -80.0f), FUKI_Y(y, 90.0f));
+                fukiKey(w, itemDataTable[2].icon_id, FUKI_X(x, FUKI_CURSE_X(-80.0f)), FUKI_Y(y, FUKI_CURSE_Y(7, 90.0f)));
             }
             break;
         case 8:
             if (pouchCheckItem(ITEM_PLANE_CURSE)) {
-                fukiKey(w, itemDataTable[4].icon_id, FUKI_X(x, -80.0f), FUKI_Y(y, 20.0f));
+                fukiKey(w, itemDataTable[4].icon_id, FUKI_X(x, FUKI_CURSE_X(-80.0f)), FUKI_Y(y, FUKI_CURSE_Y(8, 20.0f)));
             }
             break;
         case 9:
             if (pouchCheckItem(ITEM_BOAT_CURSE)) {
-                fukiKey(w, itemDataTable[5].icon_id, FUKI_X(x, -30.0f), FUKI_Y(y, 130.0f));
+                fukiKey(w, itemDataTable[5].icon_id, FUKI_X(x, FUKI_CURSE_X(-30.0f)), FUKI_Y(y, FUKI_CURSE_Y(9, 130.0f)));
             }
             break;
         case 10:
             if (pouchCheckItem(ITEM_TUBE_CURSE)) {
-                fukiKey(w, itemDataTable[3].icon_id, FUKI_X(x, -30.0f), FUKI_Y(y, 60.0f));
+                fukiKey(w, itemDataTable[3].icon_id, FUKI_X(x, FUKI_CURSE_X(-30.0f)), FUKI_Y(y, FUKI_CURSE_Y(10, 60.0f)));
             }
             break;
     }
 }
 
 #ifdef TTYD_BACKEND_AURORA
-#include "port/remake_icons.h"
 /* Remake menus and windows: the Mario page in the remake's own layout (ui/menu/MainMenu_MAR, read at run time:
    port/src/aurora/remake_labels_aurora.c portRemakeMenuBox). The game's words and numbers in the game's font where
    the remake's text boxes are, each in its material's colour; the sheet and icons the remake's. Mario stands in the
@@ -635,6 +667,12 @@ static int winMarioRemakeLink(s32 sel, f32 gx, f32 gy, f32* x, f32* y) {
         winMarioRemakeStand(0.0f, &mx, &my, &s);
         *x = mx + (gx + 150.0f) * s;
         *y = my + gy * s;
+        if (sel >= 7 && sel <= 10) { /* (the curses' column) */
+            *x = mx + (FUKI_COLUMN_X - 18.0f + 150.0f) * s;
+            *y = my + fukiColumnY(sel);
+        } else {
+            *y += FUKI_KEYS_UP(portRemakeMenuK());
+        }
         return 1;
     }
     if (!portRemakeMenuBox(0, kBone[sel], 0.0f, &x0, &y0, &x1, &y1)) {
@@ -1004,6 +1042,7 @@ static void winMarioDispRemake(WindowWork* w, s32 idx) {
     /* Mario in the arch, his bubbles round him (the chosen one in front) */
     winMarioRemakeStand(px, &mx, &my, &ms);
     sFukiScale = ms;
+    sFukiColumn = 1;
     for (i = 0; i < 6; i++) {
         if (w->marioSel != pri[i]) {
             fukidashi(w, pri[i], mx + 150.0f, my);
@@ -1011,6 +1050,7 @@ static void winMarioDispRemake(WindowWork* w, s32 idx) {
     }
     fukidashi(w, w->marioSel, mx + 150.0f, my);
     sFukiScale = 1.0f;
+    sFukiColumn = 0;
     animPoseGetAnimPosePtr(w->mario.poseId);
     anim = animPoseGetAnimDataPtr(w->mario.poseId);
     if (w->mario.hammerHold == 0) {

@@ -34,6 +34,7 @@
 #include "kpa.h"
 #endif
 #ifdef TARGET_PC
+#include "mario/mariost.h"
 #include "port/special_places.h"
 #endif
 
@@ -1166,6 +1167,21 @@ EVT_BEGIN(kpa_01_init_evt)
     CALL(evt_run_case_evt, CASE_COND_FRONT_A, 1, STRING("a_zou_2"), 0, PTR(douzou_2_touch_evt), 0)
     CALL(evt_run_case_evt, CASE_COND_FRONT_A, 1, STRING("a_zou_3"), 0, PTR(douzou_3_touch_evt), 0)
     CALL_CHILD(shan_init)
+#ifdef TARGET_PC
+    /* Continue in here (quick resume, a crash-safe snapshot), Bowser walking the hall after his arrival: a load names
+       no entrance, and the scene of his departure began at once, far from its door. As by the hall's own door ("player"),
+       with the music his arrival started */
+    IF_INT_EQUAL(GSW(GSW_STORY_PROGRESS), STORY_STG1_19_01_BOWSER_CASTLE)
+        CALL(evt_sub_get_system_flag, LW(0))
+        IF_BITS_SET(LW(0), GLOBAL_FLAG_LOADED)
+            CALL(evt_mario_kill_party, 0)
+            CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STGK_CASTLE1"))
+            CALL(evt_snd_set_rev_mode, 2)
+            SPAWN_EVENT(kpa_01_pos_check)
+            RETURN
+        END_IF
+    END_IF
+#endif
     SWITCH(GSW(GSW_STORY_PROGRESS))
         CASE_EQUAL(STORY_STG1_19_PEACH_TEC)
         SPAWN_EVENT(kpa_01_touzyo_evt)

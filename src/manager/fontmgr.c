@@ -206,7 +206,8 @@ static inline FontWidthEntry* fontGetWidth(u16 code) {
     u32 i;
 
 #ifdef TARGET_PC
-    if (pfh == NULL) { /* (before the logos load the font: every glyph is 0 wide; see JUTFont_CodeToGlyph) */
+    if (pfh == NULL || pfi == NULL) { /* (before the logos load the font, and while its file is read in: every glyph is
+                                         0 wide; see JUTFont_CodeToGlyph) */
         static FontWidthEntry sNoFont;
         sNoFont.kerning = 0;
         sNoFont.width = 0;

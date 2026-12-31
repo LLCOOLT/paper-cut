@@ -309,12 +309,24 @@ static void yuka_main(void) {
             Vec d;
             Vec n;
             Vec t;
+#ifdef TARGET_PC
+            /* PC port: a row's first and last columns have the mesh's words beside them for a neighbour, as on the
+             * GameCube (the other row's end; vel's last; u's first three), not an index past the row */
+            const Vec* prev = &m->prev[0][0] + r * 129 + j;
+
+            PSVECSubtract(prev, prev + 1, &d);
+#else
 
             PSVECSubtract(&m->prev[r][j], &m->prev[r][j + 1], &d);
+#endif
             PSVECNormalize(&d, &n);
             PSVECScale(&n, &n, 1.0f - PSVECMag(&d));
             PSVECAdd(&acc, &n, &acc);
+#ifdef TARGET_PC
+            PSVECSubtract(prev, prev - 1, &d);
+#else
             PSVECSubtract(&m->prev[r][j], &m->prev[r][j - 1], &d);
+#endif
             PSVECNormalize(&d, &n);
             PSVECScale(&n, &n, 1.0f - PSVECMag(&d));
             PSVECAdd(&acc, &n, &acc);

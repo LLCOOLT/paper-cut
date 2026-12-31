@@ -165,6 +165,9 @@ EVT_BEGIN(jon_init_evt)
             SET_VALUE(GSW(GSW_JON_FLOOR), 99)
         END_IF
     END_IF
+#ifdef TARGET_PC
+    CALL(portEvtPitFloorMend) // a rest floor's number kept from a visit left another way: floor 1 again
+#endif
     // Remember the deepest floor reached, then set up the signboard, the mover, the trader and the enemies of
     // this floor.
     SET_VALUE(LSW(0), GSW(GSW_JON_FLOOR))

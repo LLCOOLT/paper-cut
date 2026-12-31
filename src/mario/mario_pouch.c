@@ -24,6 +24,7 @@
 #include "port/ap_native.h"
 #include "port/battlex.h"
 #include "port/gold_bump.h"
+#include "port/kana_key.h"
 #include "port/badge_builder.h"
 #include "port/levels.h" /* portLevelCoinsKept */
 #include "port/remake_icons.h" /* portStatusWinCoinFull */
@@ -1108,6 +1109,16 @@ void PORT_HOOKABLE(pouchSortItem)(s32 mode) {
                     s32 cb = b->bp_cost;
                     const char* ida = a->id;
                     const char* idb = b->id;
+#ifdef TARGET_PC
+                    /* (Paper Cut's own badges by their name's kana: their ids are letters, before every other) */
+                    char keyA[128], keyB[128];
+                    if ((u8)ida[0] < 0x80) {
+                        ida = portKanaKey(ida, msgSearch(a->name), keyA, sizeof(keyA));
+                    }
+                    if ((u8)idb[0] < 0x80) {
+                        idb = portKanaKey(idb, msgSearch(b->name), keyB, sizeof(keyB));
+                    }
+#endif
                     swap = FALSE;
                     if (mode == 4) {
                         if (strcmp(ida, idb) > 0)

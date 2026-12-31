@@ -8,6 +8,9 @@
 #ifdef PORT_MODS
 #include "port/mods.h"
 #endif
+#ifdef TARGET_PC
+#include "port/disc_error.h"
+#endif
 #include "version.h"
 
 //.bss
@@ -108,7 +111,11 @@ void DVDMgrMain(void) {
     for (table = array, i = 0; i < count; table++, i++) {
         valid = FALSE;
         entry = &dvdq[*table];
+#ifdef TARGET_PC
+        if (!(entry->status & DVDMGR_UNK_ERROR2) && entry->status & DVDMGR_READING && !portDiscErrorUp()) {
+#else
         if (!(entry->status & DVDMGR_UNK_ERROR2) && entry->status & DVDMGR_READING) {
+#endif
             size = entry->bytesLeft;
             if (entry->priority) {
                 if (size > 0x40000) {
@@ -116,7 +123,13 @@ void DVDMgrMain(void) {
                 }
             }
 
+#ifdef TARGET_PC
+            result = portDiscFailTest(entry->name)
+                         ? DVD_RESULT_FATAL_ERROR
+                         : DVDRead(&entry->info, entry->address, size, entry->offset + entry->position);
+#else
             result = DVDRead(&entry->info, entry->address, size, entry->offset + entry->position);
+#endif
             if (result == DVD_RESULT_CANCELED) {
                 entry->status &= ~DVDMGR_READING;
                 entry->status |= DVDMGR_FINISHED;
@@ -124,9 +137,29 @@ void DVDMgrMain(void) {
                     entry->callback(result, &entry->info);
                 }
             } else if (result < 0) {
+#ifdef TARGET_PC
+                /* the console's drive has a screen for this and reads on after it; here the player is asked, and the
+                 * same read is made again: marked as the console marks it, whatever waits for it waited for ever */
+                portDiscReadFailed(entry->name);
+#else
                 entry->status |= DVDMGR_UNK_ERROR1;
                 entry->status |= DVDMGR_UNK_ERROR2;
+#endif
             } else {
+#ifdef TARGET_PC
+                /* fewer bytes than asked, and the file isn't at its end (every last read asks for up to 31 more than
+                 * there are): the disc image or a mod's file was cut short. The rest of the buffer is whatever was in
+                 * it, which the console's drive never gave as a file: a read that failed */
+                if (result < size && (u32)(entry->offset + entry->position + result) < entry->info.length) {
+#ifdef PORT_DISC_ERROR_H
+                    portDiscReadFailed(entry->name);
+#else
+                    entry->status |= DVDMGR_UNK_ERROR1;
+                    entry->status |= DVDMGR_UNK_ERROR2;
+#endif
+                    break;
+                }
+#endif
                 entry->bytesLeft -= size;
                 entry->position += size;
                 entry->address = (u8*)entry->address + size;

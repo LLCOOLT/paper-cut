@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include "port/battlex.h"
 #include "port/pm64_spirits.h"
+#include "port/pixl.h" /* pixlBtlStart */
 #include "port/enemy_variant.h"
 #include "port/fire_breath.h"
 #include "port/battle_notes.h"
@@ -41,6 +42,7 @@
 #include "port/foe_place.h"
 #include "port/ap_native.h"
 #include "port/coop_extras.h" /* tests: players 3 and 4's extras (extra_sleep, extra_confuse, extra_hp) */
+void portMsgBattleOver(void); /* driver/msgdrv.c */
 #endif
 
 BattleWork* _battleWorkPointer;
@@ -193,6 +195,7 @@ void PORT_HOOKABLE(BattleEnd)(void) {
     BattleStageEnd();
     BattleAudience_End();
 #ifdef TARGET_PC
+    portMsgBattleOver();       /* a unit's speech still up as a battle is cut short (driver/msgdrv.c) */
     portGuardNotesBattleEnd(); /* the Tattle Log's Guard notes: the moves seen kept (port/include/port/guard_notes.h) */
     portTlogCountsFlush();     /* and its defeat counts (port/include/port/tlog_ledger.h) */
 #endif
@@ -254,12 +257,8 @@ BOOL PORT_HOOKABLE(Btl_UnitSetup)(BattleWork* wp) {
         {
             const s32 host = BattleTransPartyId((BattleUnitType)partyId);
             const s32 m = host > 0 ? portMemberWorn(host) : 0;
+            /* (NULL for a member whose unit isn't made too: never a unit with no kind, GitHub #148's class) */
             const BattleUnitSetup* memberSetup = m > 7 ? portMemberUnitSetup(m) : NULL;
-            if (memberSetup != NULL && memberSetup->unitKindParams == NULL) {
-                /* (a member's unit not made: the host's own, never a unit with no kind, GitHub #148's class) */
-                printf("[battle] member %d has no unit kind: the partner's own unit\n", (int)m);
-                memberSetup = NULL;
-            }
             party = BtlUnit_Entry(memberSetup != NULL ? (BattleUnitSetup*)memberSetup
                                                       : &entryunit_party[partyId - UNIT_GOOMBELLA]);
         }
@@ -327,6 +326,7 @@ BOOL PORT_HOOKABLE(Btl_UnitSetup)(BattleWork* wp) {
     portFireBreathBattleStart(); /* nothing of the field's breath goes on (port/include/port/fire_breath.h) */
     portBattleLogStart(); /* Battle log: a battle's own (port/include/port/battle_notes.h) */
     portPm64StarBeamBattleStart(); /* the Star Beam: no Peach Beam yet (port/include/port/pm64_spirits.h) */
+    pixlBtlStart(); /* a Pixl's bomb, spikes or pose of the last battle end with it (port/include/port/pixl.h) */
 #endif
 
     wp->activeUnitId = -1;
@@ -496,6 +496,11 @@ void PORT_HOOKABLE(BattleFree)(void* ptr) {
 
 /** Returns the unit in battle slot index, or NULL for negative or out-of-range slots. */
 BattleUnit* BattleGetUnitPtr(BattleWork* wp, s32 index) {
+#ifdef TARGET_PC
+    if (wp == NULL) {
+        return NULL; /* (no battle now: what outlives one asks) */
+    }
+#endif
     if (index == -1) {
         return NULL;
     }

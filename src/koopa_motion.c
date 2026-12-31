@@ -699,7 +699,11 @@ void kpa_powup(void) {
             if (--m->multiTimer > 0) {
                 break;
             }
+#ifdef TARGET_PC
+            k = scaleDt[(s32)m->currSubMotionId - 1]; /* (the same value: no pointer before the table) */
+#else
             k = (scaleDt - 1)[(s32)m->currSubMotionId];
+#endif
             m->multiTimer = 5;
             m->scale.x = step * k + base;
             m->scale.y = m->scale.x;
@@ -759,7 +763,11 @@ void kpa_powdown(void) {
             if (--m->multiTimer > 0) {
                 break;
             }
+#ifdef TARGET_PC
+            k = scaleDt[(s32)m->currSubMotionId - 1]; /* (the same value: no pointer before the table) */
+#else
             k = (scaleDt - 1)[(s32)m->currSubMotionId];
+#endif
             m->multiTimer = 5;
             m->scale.x = base - step * k;
             m->scale.y = m->scale.x;

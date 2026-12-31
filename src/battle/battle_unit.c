@@ -19,6 +19,9 @@
 #include "version.h"
 #include "battle/battle_status_effect.h"
 #include "unit/unit_koura.h"
+#ifdef TARGET_PC
+#include "port/battle_aids.h" /* Low HP warnings */
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_battle_battle_unit.h"
 #endif
@@ -35,6 +38,8 @@
 #include "port/remake_battle_pose.h"
 #include "port/battlex.h"
 #include "port/pm64_media.h"
+#include "port/pixl.h" /* pixlBtlUnitGone */
+#include "port/spm.h"  /* portSpmPixlUnitMade */
 #include "battle/battle_event_cmd.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -267,6 +272,9 @@ BattleUnit* PORT_HOOKABLE(BtlUnit_Entry)(BattleUnitSetup* setup) {
     unit->stayPose = BtlUnit_GetPoseNameFromType(body, BTL_POSE_STAY);
     unit->moveColorLv = 0xFF;
     unit->moveColorLvDisp = 0xFF;
+#ifdef TARGET_PC
+    portSpmPixlUnitMade(unit); /* whose a shell or bomb is, a partner's or a Pixl's (port/include/port/spm.h) */
+#endif
     btlDispEntAnime(unit);
     unit->countersetWeapon = NULL;
     unit->deleteFunc = NULL;
@@ -308,6 +316,9 @@ BOOL PORT_HOOKABLE(BtlUnit_Delete)(BattleUnit* unit) {
     if (i >= 64)
         return FALSE;
 
+#ifdef TARGET_PC
+    pixlBtlUnitGone(unit); /* what a Pixl's move left on it, or it on another (port/include/port/pixl.h) */
+#endif
     if (unit->waitEventId) {
         evtDeleteID(unit->waitEventId);
         unit->waitEventId = 0;
@@ -2356,6 +2367,11 @@ void PORT_HOOKABLE(BtlUnit_SetCommandAnimPose)(BattleUnit* unit) {
     if (!(unit->statusFlags & (STATUS_FLAG_DANGER | STATUS_FLAG_PERIL)) && _GetStatusPoseType(unit) == BTL_POSE_NORMAL) {
         special = TRUE;
     }
+#ifdef TARGET_PC
+    if (!portLowHpShown() && _GetStatusPoseType(unit) == BTL_POSE_NORMAL) {
+        special = TRUE; /* Low HP warnings off */
+    }
+#endif
     if (special) {
         BtlUnit_SetAnimType(part, BTL_POSE_COMMAND_WAIT);
         part->animFlags |= PART_ANIM_COMMAND_WAIT;

@@ -23,6 +23,9 @@
 #include "aji.h"
 #include "evt/evt_story.h"
 #include "driver/casedrv.h"
+#ifdef TARGET_PC
+#include "mario/mariost.h"
+#endif
 
 static USER_FUNC(peach_set_pose);
 
@@ -529,6 +532,14 @@ EVT_BEGIN(aji_16_init_evt)
     IF_INT_LESS(GSW(GSW_STORY_PROGRESS), STORY_STG7_00_START)
         CALL(evt_mario_kill_party, 0)
         CALL(evt_mario_set_mode, 1)
+#ifdef TARGET_PC
+        /* (Continue in here: her music, which a scene before it started, was gone) */
+        CALL(evt_sub_get_system_flag, LW(0))
+        IF_BITS_SET(LW(0), GLOBAL_FLAG_LOADED)
+            CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_EVT_PEACH1"))
+            CALL(evt_snd_envoff, PSND_FADE_OUT)
+        END_IF
+#endif
     ELSE
         CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_EVT_PEACH1"))
         CALL(evt_snd_envoff, PSND_FADE_OUT)

@@ -30,6 +30,9 @@
 #include "evt/evt_story.h"
 #include "driver/mapdrv.h"
 #include "driver/casedrv.h"
+#ifdef TARGET_PC
+#include "port/shown_text.h"
+#endif
 
 static USER_FUNC(get_password);
 static USER_FUNC(peach_evt_toumei);
@@ -2606,6 +2609,18 @@ EVT_END()
 static USER_FUNC(get_password) {
     EvtWord* args = event->args;
 
+#ifdef TARGET_PC
+    {
+        /* Paper Cut: the memo may be read in another text than the password (the remake's, a text pack's, one of
+         * them without the other): the shown text's word is right, and the disc's own */
+        const char* typed = (const char*)evtGetValue(event, LW(0));
+        const char* own = portMsgGameText("stg7_aji_password");
+        if (portTypedAnswerIs(typed, own, msgSearch("stg7_aji_password"), NULL)) {
+            evtSetValue(event, args[0], (EvtWord)typed);
+            return EVT_RETURN_DONE;
+        }
+    }
+#endif
     evtSetValue(event, args[0], (EvtWord)msgSearch("stg7_aji_password"));
     return EVT_RETURN_DONE;
 }

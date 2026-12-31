@@ -31,6 +31,7 @@
 int portNpcKeepClock(NpcEntry* entry); /* npcdrv.c: an NPC out of the view moved on as a drawn one */
 #include "port/remake_npc_tribe.h"
 #include "port/world_npc_clear.h"
+#include "port/rogue_foe_ground.h"
 /* evt_npc_battle_start gave a fight already won with the other players its result (no battle started):
    evt_npc_wait_battle_end leaves the field's music playing */
 static int sWonTogether;
@@ -2903,6 +2904,9 @@ USER_FUNC(evt_fbat_trans_floor_position) {
     if (hitCheckFilter(0, &hitX, &hitY, &hitZ, &distance, &hitNX, &hitNY, &hitNZ, x, 1.0f + y, z, 0.0f, -1.0f, 0.0f)) {
         y = (hitY + floor);
     }
+#ifdef PORT_MODS
+    portRogueFoeGround(evtNpcNameToPtr(event, "me"), &x, &y, &z, floor);
+#endif
 
     evtSetFloat(event, xArg, x);
     evtSetFloat(event, yArg, y);

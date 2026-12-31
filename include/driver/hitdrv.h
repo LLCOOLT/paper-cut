@@ -140,3 +140,6 @@ void hitGrpFlagOn(const char* name, u16 mask);
 void hitObjAttrOff(const char* name, u32 mask);
 void hitObjAttrOn(const char* name, u32 mask);
 void hitObjFlagOn(const char* name, u16 mask);
+#ifdef TARGET_PC
+void portHitListEarly(BOOL early); // PC port: floors to search for before a room's first frame
+#endif

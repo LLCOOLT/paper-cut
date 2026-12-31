@@ -1256,6 +1256,9 @@ static s32 BattleSetStatusDamage(u32* result, BattleUnit* unit, BattleUnitPart* 
     s8 prevStrength;
     s8 curTurns;
     s8 curStrength;
+#ifdef TARGET_PC
+    s32 portClears; /* a status taken off (Tasty Tonic, water on a burn): neither given nor resisted */
+#endif
 
 #if VERSION <= VERSION_DEMO_JP
     BtlUnit_GetStatus(unit, STATUS_CHARGE, NULL, &prevStrength);
@@ -1303,6 +1306,9 @@ static s32 BattleSetStatusDamage(u32* result, BattleUnit* unit, BattleUnitPart* 
             }
             break;
     }
+#endif
+#ifdef TARGET_PC
+    portClears = ok;
 #endif
     if (part->attributes & PART_ATTR_IMMUNE_TO_DAMAGE_OR_STATUS) {
         return 0;
@@ -1377,6 +1383,9 @@ static s32 BattleSetStatusDamage(u32* result, BattleUnit* unit, BattleUnitPart* 
     if (irand(100) >= chance) {
 #endif
 #ifdef TARGET_PC
+        if (portClears) {
+            return 0;
+        }
         portPopupResisted(unit, type); // Enhancements battle pop-ups
         portBattleLogStatus(unit, type, time, 0); // Battle log (port/include/port/battle_notes.h)
         /* Remake effects: the status's Condition _Miss set where its landing burst would be (nothing on GameCube) */
@@ -1407,7 +1416,7 @@ static s32 BattleSetStatusDamage(u32* result, BattleUnit* unit, BattleUnitPart* 
     }
 #ifdef TARGET_PC
     /* Battle log (port/include/port/battle_notes.h): landed (Fright and Gale Force land as the hit's result) */
-    if (ok || (u32)type == STATUS_FRIGHT || (u32)type == STATUS_GALE_FORCE) {
+    if ((ok && !portClears) || (u32)type == STATUS_FRIGHT || (u32)type == STATUS_GALE_FORCE) {
         portBattleLogStatus(unit, type, time, 1);
     }
 #endif

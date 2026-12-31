@@ -49,9 +49,10 @@ int portStateSyncSaveHeld(void); /* port/src/common/statesync_coop_pc.inc: a co-
 void portDefeatsTableSet(void);  /* port/src/common/statesync_room_pc.c: the defeat records a save brought */
 #include "port/special_places.h"   /* a special place's visit: nothing saved (every build) */
 void portCoopNotice(const char* english); /* port/src/common/second_player_pc.c: a notice over the picture */
+#include "port/mode_lending.h"     /* a mode lending: a Save Block saves nothing, and no image of it is a file's */
 #ifdef TTYD_BACKEND_AURORA
-#include "port/mode_lending.h"     /* a mode lending: a Save Block saves nothing */
 #include "port/journal_quests.h"   /* the map pins stamped with the save's id */
+#include "port/file_pay.h"         /* rewards the device counts, given for good once a save has them */
 #endif
 #endif
 /** Name of the game's save file on the memory card, used to find, create and delete it. */
@@ -152,6 +153,11 @@ static inline BOOL dataCheck(void);
  * and the four save slots the file select screen lists.
  */
 CardData* PORT_HOOKABLE(cardGetFilePtr)(void) {
+#ifdef TARGET_PC
+    if (wp == NULL) {
+        return NULL; /* (a page of the settings asks before the game has started) */
+    }
+#endif
     return wp->data;
 }
 
@@ -427,7 +433,7 @@ void PORT_HOOKABLE(cardCopy2Main)(s32 slot) {
     s32 backup6;
     u32 backup3;
     s32 language;
-#if VERSION >= VERSION_DEMO_EU
+#if VERSION >= VERSION_DEMO_EU || defined(TARGET_PC)
     s32 framerate;
 #endif
 #elif VERSION <= VERSION_DEMO_JP
@@ -458,9 +464,10 @@ void PORT_HOOKABLE(cardCopy2Main)(s32 slot) {
 #if defined(TARGET_PC) && VERSION < VERSION_US
     /* (a save brought over from another release has that one's: its menus' pictures aren't on the Japanese disc) */
     const s32 language = gp->language;
+    const s32 framerate = gp->framerate;
 #endif
-#if VERSION >= VERSION_DEMO_EU
-    framerate = gp->framerate;
+#if VERSION >= VERSION_DEMO_EU || (defined(TARGET_PC) && VERSION >= VERSION_US)
+    framerate = gp->framerate; /* (PC: a save brought over from the European game can have 50) */
 #endif
     backup4 = gp->soundMode;
     backup5 = gp->rumbleEnabled;
@@ -502,11 +509,14 @@ void PORT_HOOKABLE(cardCopy2Main)(s32 slot) {
 #if VERSION >= VERSION_US || defined(TARGET_PC)
     gp->language = language;
 #endif
-#if VERSION >= VERSION_DEMO_EU
+#if VERSION >= VERSION_DEMO_EU || defined(TARGET_PC)
     // PAL: loading a save keeps the current 50/60 Hz frame rate
     gp->framerate = framerate;
 #endif
 #ifdef TARGET_PC
+    /* (the title's own file has no Save Blocks, title_menu_aurora.c. A guest who came from there and took the room over
+       had that in the adventure's save, up to 0.7.1, and no room of it ever had a Save Block again) */
+    gp->flags &= ~GLOBAL_FLAG_SAVE_BLOCKS_OFF;
     portCardExtraLoaded(slot); /* the save file's own settings (cardsave_pc.h) */
     portCardLoadModesTake();   /* Mario's state a snapshot kept: put back as its map starts */
 #endif
@@ -517,13 +527,15 @@ void PORT_HOOKABLE(cardCopy2Main)(s32 slot) {
  * data, the save's id and settings first (the others know the file by its id) */
 static s32 sPortSaving = -1; /* the slot that save goes into, until it is written (write_main) */
 static void portCardSaved(s32 slot, const CardSaveSlot* save) {
+    const long long saveSeconds = (long long)OSTicksToSeconds(save->data.global.saveTime);
     sPortSaving = slot;
-    portFileInPlaySaved(slot, (long long)OSTicksToSeconds(save->data.global.saveTime), save->data.global.saveCount);
+    portFileInPlaySaved(slot, saveSeconds, save->data.global.saveCount);
     portFileInPlaySaving(slot); /* (a save warp's over a real file 4: the player's own word for it) */
     portCardExtraSave(slot); /* the save file's id and own settings (cardsave_pc.h) */
     portAreaMapsCardWrite(slot);
-    portSharedStorageCardWrite(slot); /* (after the id: a first save gives it) */
+    portSharedStorageCardWrite(slot, saveSeconds, save->data.global.saveCount); /* (after the id: a first save gives it) */
 #ifdef TTYD_BACKEND_AURORA
+    portFilePaySaving();
     portJournalPinsSaved(slot);
 #endif
 }
@@ -585,6 +597,7 @@ BOOL portCardPutImage(s32 slot, const void* image) {
     wp->flags |= CARD_FLAG_OP_BUSY;
     wp->flags &= ~(CARD_FLAG_OP_DONE | CARD_FLAG_OP_FAILED);
     wp->flags |= CARD_FLAG_WRITE_STAGED;
+    portSharedStorageCardChanging();
     portCoopOwnReplaced(slot); /* (that file's game kept while its player was online: port/statesync.h) */
     if (gPortSlotRecordsCopy != NULL) {
         gPortSlotRecordsCopy(-1, slot); /* (the records of the file there before go with it) */
@@ -639,6 +652,7 @@ BOOL portCardRestoreImage(s32 slot, const void* image) {
     wp->flags |= CARD_FLAG_OP_BUSY;
     wp->flags &= ~(CARD_FLAG_OP_DONE | CARD_FLAG_OP_FAILED);
     wp->flags |= CARD_FLAG_WRITE_STAGED;
+    portSharedStorageCardChanging();
     portCoopOwnReplaced(slot); /* (never back over the backup the player chose) */
     portCardSlotExtraSet(slot, portCardImageExtra((const uint8_t*)image));
     return TRUE;
@@ -844,7 +858,7 @@ void portCardLoadModesAfter(void) {
  * flags and time stay): quick resume (port/src/common/resume_pc.c). Its
  * resume kind is 0, the map Mario is on, whatever a chapter break's save
  * left there. FALSE: no image, or Mario in a state the save can't carry
- * (portCardSnapshotHeld). */
+ * (portCardSnapshotHeld), or what is played isn't the file's own (portGameLent). */
 BOOL portCardSnapshot(void* image) {
     static CardSaveSlot save;
     static GlobalWork global;
@@ -852,7 +866,7 @@ BOOL portCardSnapshot(void* image) {
     PartyEntry* party;
     const s32 kind = swByteGet(GSW_SAVE_RESUME_KIND);
 
-    if (portCardSnapshotHeld() != NULL) {
+    if (portGameLent() || portCardSnapshotHeld() != NULL) {
         return FALSE;
     }
 
@@ -874,13 +888,14 @@ BOOL portCardSnapshot(void* image) {
     global.savePartyId[1] = portCoopFollowerSaveId(global.savePartyId[1]); /* (not player 3's companion) */
     global.savePartyId[1] = portCoopBatonSaveId(1, global.savePartyId[1]); /* (nor a trade's stand-in) */
 #endif
-    global.saveTime = (OSTime)portLockstepClock(); /* (the real clock, as a Save Block's save) */
+    global.saveTime = (OSTime)portCalendarClock(); /* (the real clock, as a Save Block's save) */
     /* one more than the last save's count, as cardWrite counts a save (the live count stays): an autosave's or
        quick resume's write torn between the card's two copies never ties the copy it replaces, so the reads
        (portCardNewerCopy) never fall back to the time, which a 0.5.1 copy has ahead (fast-forward) */
     global.saveCount = gp->saveCount + 1;
     global.flags &= ~GLOBAL_FLAG_LOADED;
     global.flags &= ~GLOBAL_FLAG_SKIP_MAP_EVENTS;
+    global.flags &= ~GLOBAL_FLAG_SAVE_BLOCKS_OFF; /* (the title's own file's: cardCopy2Main) */
     global.resetType = 0;
 #if VERSION >= VERSION_US
     global.resetButtonDown = 0;
@@ -926,6 +941,7 @@ void PORT_HOOKABLE(cardErase)(s32 slotNo) {
         save->data.flags |= CARD_SAVE_FLAG_EMPTY;
         check_sum(save);
 #ifdef TARGET_PC
+        portSharedStorageCardChanging();
         portCoopOwnReplaced(slotNo);
         if (gPortSlotRecordsCopy != NULL) {
             gPortSlotRecordsCopy(-1, slotNo); /* (its records kept under its own id: port/file_in_play.h) */
@@ -948,6 +964,7 @@ void PORT_HOOKABLE(cardCopy)(s32 from, s32 to) {
         wp->flags |= CARD_FLAG_WRITE_STAGED;
         memcpy(wp->writeBuf, &wp->data->saves[from], sizeof(CardSaveSlot));
 #ifdef TARGET_PC
+        portSharedStorageCardChanging();
         if (from != to) {
             portCoopOwnReplaced(to);
         }
@@ -1046,11 +1063,11 @@ void PORT_HOOKABLE(cardWrite)(s32 slot) {
 #endif
         gp->savePartyId[1] = partyId;
 #ifdef TARGET_PC
-        /* PC port: the real clock's time (portLockstepClock: the shared virtual one online, in a replay and with
+        /* PC port: the real clock's time (portCalendarClock: the virtual one in a replay and with
            $TTYD_FAST), as the GameCube's OSGetTime is its real-time clock. The game clock (OSGetTime here) runs
            ahead with fast-forward and behind with slow speed, so a save's time was off the real date: the card's
            newer copy is picked by it, and "away for N days" (story_recap_aurora.c) reads it against the date. */
-        gp->saveTime = (OSTime)portLockstepClock();
+        gp->saveTime = (OSTime)portCalendarClock();
         portSharedStorageCardSaving(slot); /* (the shared box's revision, in the save's words) */
 #else
         gp->saveTime = OSGetTime();
@@ -1085,13 +1102,14 @@ void PORT_HOOKABLE(cardWrite)(s32 slot) {
 /* Online, playing together (port/src/common/statesync_coop_pc.inc): the game as it stands, as cardWrite
  * would save it, made into a slot's GameCube image (PORT_CARD_SLOT_SIZE bytes, the same in every build),
  * nothing written and nothing of the game changed: the copy each guest keeps of the host's adventure.
- * 0 when there's no game to make it from. */
+ * 0 when there's no game to make it from, or it isn't the file's own now (portGameLent: a run's Mario of level 1 went
+ * over a guest's copy of the evening's adventure). */
 int portCardLiveImage(u8* image) {
     static CardSaveSlot sLive;
     CardSaveSlot* save = &sLive;
     MarioWork* mario = marioGetPtr();
     PartyEntry* party;
-    if (gp == NULL || mario == NULL || image == NULL) {
+    if (gp == NULL || mario == NULL || image == NULL || portGameLent()) {
         return 0;
     }
     memset(save, 0, sizeof(CardSaveSlot));
@@ -1106,8 +1124,8 @@ int portCardLiveImage(u8* image) {
     party = partyGetPtr(marioGetExtraPartyId());
     save->data.global.savePartyId[1] = portCoopBatonSaveId(
         1, portCoopFollowerSaveId(party != NULL ? party->currentMemberId : mario->prevPartyMemberId[1]));
-    save->data.global.saveTime = (OSTime)portLockstepClock(); /* (the real clock, as a Save Block's save) */
-    save->data.global.flags &= ~(GLOBAL_FLAG_LOADED | GLOBAL_FLAG_SKIP_MAP_EVENTS);
+    save->data.global.saveTime = (OSTime)portCalendarClock(); /* (the real clock, as a Save Block's save) */
+    save->data.global.flags &= ~(GLOBAL_FLAG_LOADED | GLOBAL_FLAG_SKIP_MAP_EVENTS | GLOBAL_FLAG_SAVE_BLOCKS_OFF);
     save->data.global.resetType = 0;
 #if VERSION >= VERSION_US
     save->data.global.resetButtonDown = 0;
@@ -1270,6 +1288,9 @@ static void write_main(void) {
 #ifdef TARGET_PC
                 if (sPortSaving == wp->currSlot) {
                     portCardExtraSaved(sPortSaving);
+#ifdef TTYD_BACKEND_AURORA
+                    portFilePaySaved();
+#endif
                 }
                 sPortSaving = -1;
 #endif
@@ -1864,8 +1885,8 @@ static void make_header(void) {
     memset(metadata, 0, sizeof(metadata->data));
 #ifdef TARGET_PC
     /* the card's date only: read without moving the lockstep clock (an autosave is one game's alone); the real
-       clock's (portLockstepClock), as the GameCube's date is, not the game clock, which fast-forward runs ahead */
-    OSTicksToCalendarTime((OSTime)portLockstepClock(), &td);
+       clock's (portCalendarClock), as the GameCube's date is, not the game clock, which fast-forward runs ahead */
+    OSTicksToCalendarTime((OSTime)portCalendarClock(), &td);
 #else
     OSTicksToCalendarTime(OSGetTime(), &td);
 #endif
@@ -1921,8 +1942,8 @@ static inline void make_header(void) {
     strcpy(metadata->data.fileName, card_title);
 #ifdef TARGET_PC
     /* the card's date only: read without moving the lockstep clock (an autosave is one game's alone); the real
-       clock's (portLockstepClock), as the GameCube's date is, not the game clock, which fast-forward runs ahead */
-    OSTicksToCalendarTime((OSTime)portLockstepClock(), &td);
+       clock's (portCalendarClock), as the GameCube's date is, not the game clock, which fast-forward runs ahead */
+    OSTicksToCalendarTime((OSTime)portCalendarClock(), &td);
 #else
     OSTicksToCalendarTime(OSGetTime(), &td);
 #endif

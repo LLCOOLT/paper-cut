@@ -13,6 +13,7 @@
 #include "battle/battle_database_common.h"
 #ifdef TARGET_PC /* declarations the GameCube code calls implicitly */
 #include "manager/evtmgr_cmd.h"
+#include "port/members.h"
 #include "port/open_world.h"
 #endif
 #include "manager/evtmgr_cmd.h"
@@ -47,7 +48,11 @@ static EvtWord init_event_sub[50];
 static EvtWord init_event_sub[47];
 #endif
 static EvtWord dmg_avoid_counter_thorn_head_event[76];
+#ifdef TARGET_PC
+static EvtWord damage_event[104];
+#else
 static EvtWord damage_event[102];
+#endif
 #if VERSION <= VERSION_DEMO_JP
 static EvtWord phase_event[196];
 #else
@@ -334,6 +339,9 @@ static EVT_BEGIN(damage_event)
     IF_INT_LESS_OR_EQUAL(LW(0), 0)
         RETURN
     END_IF
+#ifdef TARGET_PC
+    CALL(portAddedAttackWait) // an added move's next last hit would start this over (port/include/port/members.h)
+#endif
     CALL(evt_btl_camera_set_prilimit, 1)
     CALL(evt_btl_camera_set_mode, 1, 3)
     CALL(evt_btl_camera_set_moveto, 1, 91, 74, 334, 91, 52, 0, 30, 4)

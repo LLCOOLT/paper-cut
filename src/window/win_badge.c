@@ -51,6 +51,8 @@ static void winPageScissor(float x, float y, float w, float h); /* (below) */
 #define animPoseRelease portLuigiRelease
 /* Badge totals (port/include/port/badge_numbers.h): the tabs' help with what the worn badges add after it */
 #include "port/badge_numbers.h"
+#include "port/battlex.h"    /* PORT_ITEM_MIN */
+#include "port/item_wheel.h" /* portItemNameText */
 #define WIN_BADGE_TAB_HELP(tab) portBadgeTotalsTag(tab)
 #else
 #define WIN_BADGE_TAB_HELP(tab) ((tab) == 0 ? "msg_menu_badge_all" : "msg_menu_badge_equip")
@@ -1111,6 +1113,13 @@ static void badge_disp(WindowWork* w, f32 xo, f32 yo) {
 #if VERSION >= VERSION_US
         winFontSetWidth((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, 170.0f, MSG_PLAIN(msgSearch(item->name)));
 #else
+#ifdef TARGET_PC
+        if (badge >= PORT_ITEM_MIN) { /* Paper Cut's own: its name, narrowed to the row as the other releases do */
+            const char* name = portItemNameText(badge);
+            const f32 across = 0.9f * (f32)FontGetMessageWidth(name);
+            winFontSet((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){across > 170.0f ? 0.9f * 170.0f / across : 0.9f, 0.9f, 0.9f}, colB, MSG_PLAIN(name));
+        } else
+#endif
         winFontSet((Vec){xo - 55.0f, scroll + (12.0f + ((yo + 110.0f) - (f32)(i * 23))), 0.0f}, (Vec){0.9f, 0.9f, 0.9f}, colB, MSG_PLAIN(item->id));
 #endif
         cost = &item->bp_cost;

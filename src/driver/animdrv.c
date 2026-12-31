@@ -3969,6 +3969,11 @@ have_pose:
     }
 #endif
     pose->flags |= ANIM_POSE_FLAG_USED;
+#ifdef TARGET_PC
+    /* (the port's marks of its own poses are kept there: a freed one's went on to the slot's next user, who was taken
+     * for ours when he had the same model) */
+    memset(pose->pad_16C, 0, sizeof(pose->pad_16C));
+#endif
 
     pose->references = pose->typeFlags = fileId[0] = 0;
     count = wp->totalFiles;
@@ -4334,6 +4339,15 @@ static const char* remakeOnlyStandIn(const char* animName, const char** name) {
         if (strcmp(animName, kRemakeOnlyAnims[i][0]) == 0) {
             *name = kRemakeOnlyAnims[i][0];
             return kRemakeOnlyAnims[i][1];
+        }
+    }
+    /* (a battle part keeps a copy of its pose's name, never the pointer: btlDispChangeAnime. By its text then, the
+       newest first: names given by several tables differ only in what the disc's model plays, unseen under the
+       remake's) */
+    for (i = sRemakeOnlyExtraCount - 1; i >= 0; i--) {
+        if (strcmp(sRemakeOnlyExtra[i].name, animName) == 0) {
+            *name = sRemakeOnlyExtra[i].name;
+            return sRemakeOnlyExtra[i].gcName;
         }
     }
     return NULL;

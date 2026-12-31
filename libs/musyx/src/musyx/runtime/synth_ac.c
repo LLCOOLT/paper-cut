@@ -73,8 +73,16 @@ u32 sndGetPitch(u8 key, u32 sInfo) {
   okey = sInfo >> 24;
 
   if (key != okey) {
+#ifdef TARGET_PC
+    /* PC port: a key that wrapped below 0 (a u8) is up to 255 semitones over the sample's: the GameCube's read past
+     * toneup_tab went on in tonedown_tab, right after it, so that's the value; a key as far below: the last one */
+    const u32 up = key - okey, down = okey - key;
+    frq = (float)(sInfo & 0xFFFFFF) *
+          (okey < key ? (up < 128 ? toneup_tab[up] : tonedown_tab[up - 128]) : tonedown_tab[down < 128 ? down : 127]);
+#else
     frq = (float)(sInfo & 0xFFFFFF) *
           (okey < key ? toneup_tab[key - okey] : tonedown_tab[okey - key]);
+#endif
 
   } else {
     frq = sInfo & 0xFFFFFF;

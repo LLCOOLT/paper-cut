@@ -606,11 +606,11 @@ EVT_END()
  * removes the item and adds the coins, and offers to sell more.
  * JP and the demos use the older item list and pouch calls and a different message insertion.
  */
-#if VERSION >= VERSION_US
 #ifdef TARGET_PC
 /*
  * Shop improvements (port/include/port/qol.h): selling what is in storage, as the remake's shops do;
  * the bag's selling below, with the storage list (evt_win_item_select 5) and the stored item taken out.
+ * Every release has it.
  */
 static EVT_BEGIN(port_sell_stored_evt)
     CALL(get_msg, LW(10), 7, LW(14))
@@ -628,6 +628,7 @@ static EVT_BEGIN(port_sell_stored_evt)
     CALL(name_price, LW(1), LW(2), LW(3))
     CALL(item_data_db_restore)
     CALL(get_msg, LW(10), 8, LW(14))
+#if VERSION >= VERSION_US
     CALL(evt_sub_get_language, LW(0))
     SWITCH(LW(0))
         CASE_EQUAL(0)
@@ -637,6 +638,9 @@ static EVT_BEGIN(port_sell_stored_evt)
         CALL(evt_msg_fmt_str, 1, LW(14), LW(14), LW(2))
         CALL(evt_msg_print, 1, LW(14), 0, STRING("me"))
     END_SWITCH
+#else
+    CALL(evt_msg_print_insert, 0, LW(14), 0, STRING("me"), LW(2), LW(3)) /* (the item, its price: as the bag's) */
+#endif
     CALL(get_msg, LW(10), 24, LW(14))
     CALL(evt_msg_select, 0, LW(14))
     IF_INT_EQUAL(LW(0), 1)
@@ -660,6 +664,7 @@ static EVT_BEGIN(port_sell_stored_evt)
 EVT_END()
 #endif
 
+#if VERSION >= VERSION_US
 static EVT_BEGIN(sell_evt)
 #ifdef TARGET_PC
     /* Shop improvements (port/include/port/qol.h): with something in storage, from the bag or from storage */
@@ -844,6 +849,25 @@ EVT_END()
 EVT_END()
 #else
                 static EVT_BEGIN(sell_evt)
+#ifdef TARGET_PC
+    /* Shop improvements (port/include/port/qol.h): with something in storage, from the bag or from storage */
+    CALL(portEvtQolOn, PORT_QOL_EVT_SELL_STORED, LW(0))
+    IF_INT_EQUAL(LW(0), 1)
+        CALL(portEvtStorageText, PORT_STORAGE_TEXT_SELL_ASK, LW(14))
+        CALL(evt_msg_print_add, 1, LW(14))
+        CALL(portEvtStorageText, PORT_STORAGE_TEXT_SELL_FROM, LW(14))
+        CALL(evt_msg_select, 1, LW(14))
+        IF_INT_EQUAL(LW(0), 2)
+            CALL(get_msg, LW(10), 22, LW(14))
+            CALL(evt_msg_print_add, 0, LW(14))
+            RETURN
+        END_IF
+        IF_INT_EQUAL(LW(0), 1)
+            CALL_CHILD(port_sell_stored_evt)
+            RETURN
+        END_IF
+    END_IF
+#endif
     CALL(sell_pouchcheck_func)
     IF_INT_EQUAL(LW(0), 0)
         CALL(get_msg, LW(10), 6, LW(14))

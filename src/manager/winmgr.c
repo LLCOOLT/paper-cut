@@ -10,6 +10,7 @@
 #include "port/scene_skip.h"
 #include "port/statesync.h" /* playing together: a list a guest chooses from on their own screen */
 #include "port/legend_rank.h" /* Legend rank: Merlon's list for it, the Legend stars */
+#include "port/rando_pool.h" /* (the built-in randomizer's Dazzle: portRandoDazzleRow) */
 #include "port/ap_native.h" /* (an Archipelago seed's Dazzle: portApDazzleNext) */
 #include "port/nostalgic.h"  /* (Nostalgic Tunes in Dazzle's list) */
 #include "port/star_finder.h" /* (Star Finder in Dazzle's list) */
@@ -17,6 +18,7 @@
 #include "port/rank_blocks.h" /* a Super Block's pick: the Paper Mario 64 partners in Merlon's list */
 #include "port/spm.h"        /* a partner's row: her own picture (portSpmPixlIconForce) */
 #include "port/superluigi.h" /* (and portSlFriendIconForce) */
+#include "port/item_wheel.h" /* portItemNameText */
 #endif
 #include "port_hook.h"
 #include "version.h"
@@ -48,6 +50,13 @@
 #include "evt/evt_story.h"
 #include <dolphin/pad.h>
 #include <demo/DEMOPad.h>
+
+/* an item's name for the line a list's owner says */
+#ifdef TARGET_PC
+#define ITEM_NAME_TEXT(i) portItemNameText(i) /* (Paper Cut's own items too, on the Japanese game) */
+#else
+#define ITEM_NAME_TEXT(i) VERSION_PICK(itemDataTable[i].id, msgSearch(itemDataTable[i].name))
+#endif
 #ifdef PORT_MODS
 #include "port/hooks/src_manager_winmgr.h"
 #endif
@@ -1194,8 +1203,20 @@ WinMgrSelect* PORT_HOOKABLE(winMgrSelectEntry)(EvtWord type, s32 newItem, BOOL c
                     }
                     break;
                 }
-                if (portApNativeOn() && portApNativePlaceOf(PORT_AP_PLACE_DAZZLE, 0) >= 0) {
+                if (portApDazzleSeeds()) {
                     break; /* (a seed's Dazzle with every reward given: Star Finder alone, never his own table) */
+                }
+                if (portRandoPoolDazzle(0) != 0) {
+                    /* the built-in randomizer's: every reward not taken yet, at its own price (GitHub #163) */
+                    int row;
+                    for (row = 0; row < m && portRandoDazzleRow(row, &apItem, &apPrice) >= 0; row++) {
+                        sel->items[sel->numItems].id = (s16)apItem;
+                        if (apPrice > pouchGetStarPiece()) {
+                            sel->items[sel->numItems].flags |= (WINMGR_ITEM_GRAY | WINMGR_ITEM_DISABLED);
+                        }
+                        sel->numItems++;
+                    }
+                    break;
                 }
                 /* Nostalgic Tunes (port/nostalgic.h): free, with another game's soundtrack on, one a file (its room
                    counted in getBadgeStarmaniacTableMaxCount) */
@@ -1431,13 +1452,13 @@ s32 PORT_HOOKABLE(winMgrSelectOther)(WinMgrSelect* sel, EventEntry* evt) {
                 break;
             case 11:
                 evt->lwData[1] = id;
-                evt->lwData[2] = (EvtWord)VERSION_PICK(itemDataTable[id].id, msgSearch(itemDataTable[id].name));
+                evt->lwData[2] = (EvtWord)ITEM_NAME_TEXT(id);
                 evt->lwData[3] = itemDataTable[id].buy_price;
                 evt->lwData[4] = itemDataTable[id].bp_cost;
                 break;
             case 12:
                 evt->lwData[1] = id;
-                evt->lwData[2] = (EvtWord)VERSION_PICK(itemDataTable[id].id, msgSearch(itemDataTable[id].name));
+                evt->lwData[2] = (EvtWord)ITEM_NAME_TEXT(id);
                 evt->lwData[3] = itemDataTable[id].sell_price;
 #if VERSION >= VERSION_JP
                 evt->lwData[4] = sel->cursor;
@@ -1445,7 +1466,7 @@ s32 PORT_HOOKABLE(winMgrSelectOther)(WinMgrSelect* sel, EventEntry* evt) {
                 break;
             case 13:
                 evt->lwData[1] = id;
-                evt->lwData[2] = (EvtWord)VERSION_PICK(itemDataTable[id].id, msgSearch(itemDataTable[id].name));
+                evt->lwData[2] = (EvtWord)ITEM_NAME_TEXT(id);
                 evt->lwData[3] = itemDataTable[id].star_piece_price;
                 evt->lwData[4] = itemDataTable[id].bp_cost;
 #ifdef TARGET_PC
@@ -1460,19 +1481,26 @@ s32 PORT_HOOKABLE(winMgrSelectOther)(WinMgrSelect* sel, EventEntry* evt) {
                         if (remote != NULL) {
                             evt->lwData[2] = (EvtWord)remote;
                         }
+                    } else if (id != PORT_BADGE_STAR_FINDER && !portApDazzleSeeds()) {
+                        /* (the built-in randomizer's: the row's, below Star Finder's) */
+                        const int row = sel->cursor - (sel->items[0].id == PORT_BADGE_STAR_FINDER);
+                        if (portRandoDazzleRow(row, &apItem, &apPrice) >= 0 && apItem == id) {
+                            evt->lwData[3] = apPrice;
+                            portRandoDazzlePick(row);
+                        }
                     }
                 }
 #endif
                 break;
             case 14:
                 evt->lwData[1] = id;
-                evt->lwData[2] = (EvtWord)VERSION_PICK(itemDataTable[id].id, msgSearch(itemDataTable[id].name));
+                evt->lwData[2] = (EvtWord)ITEM_NAME_TEXT(id);
                 evt->lwData[3] = (itemDataTable[id].buy_price * 12) / 10;
                 evt->lwData[4] = itemDataTable[id].bp_cost;
                 break;
             case 15:
                 evt->lwData[1] = id;
-                evt->lwData[2] = (EvtWord)VERSION_PICK(itemDataTable[id].id, msgSearch(itemDataTable[id].name));
+                evt->lwData[2] = (EvtWord)ITEM_NAME_TEXT(id);
 #ifdef TARGET_PC
                 evt->lwData[3] = portRulesPitPrice(id, itemDataTable[id].buy_price, evtGetValue(NULL, GSW(GSW_JON_FLOOR))); // remake rules: its own prices
 #else
@@ -1482,7 +1510,7 @@ s32 PORT_HOOKABLE(winMgrSelectOther)(WinMgrSelect* sel, EventEntry* evt) {
                 break;
             case 16:
                 evt->lwData[1] = id;
-                evt->lwData[2] = (EvtWord)VERSION_PICK(itemDataTable[id].id, msgSearch(itemDataTable[id].name));
+                evt->lwData[2] = (EvtWord)ITEM_NAME_TEXT(id);
                 evt->lwData[3] = (itemDataTable[id].buy_price * 2 + 2) / 3;
                 evt->lwData[4] = itemDataTable[id].bp_cost;
                 break;
@@ -1770,6 +1798,7 @@ static void select_disp(WinMgrEntry* entry) {
             f32 py;
 #ifdef TARGET_PC
             const s32 spare = portSellSpares(sel, i);
+            f32 spareRight = entry->x + entry->width - 50; /* (where the spares mark ends) */
 #endif
             item = &itemDataTable[sel->items[i].id];
             py = sel->scrollY + (ofs + (entry->y - 44 - i * 24));
@@ -1811,8 +1840,18 @@ static void select_disp(WinMgrEntry* entry) {
                 f32 coinLeft;
                 nameRoom = spare ? 150.0f : 185.0f;
                 if (rk > 0.0f && (sel->type == 3 || (sel->type >= 11 && sel->type <= 16)) &&
-                    portRemakeItemListCoinLeft(rowX, py, &coinLeft) && coinLeft - 4.0f - (entry->x + 60) < nameRoom) {
-                    nameRoom = coinLeft - 4.0f - (f32)(entry->x + 60);
+                    portRemakeItemListCoinLeft(rowX, py, &coinLeft)) {
+                    f32 end = coinLeft - 4.0f;
+                    if (spare) {
+                        /* (the mark before the remake's coin, which stands further in than the game's prices, and the
+                           name before the mark) */
+                        spareRight = end;
+                        sprintf(buf, "x%d", spare);
+                        end -= FontGetMessageWidth(buf) * 0.8f + 4.0f;
+                    }
+                    if (end - (f32)(entry->x + 60) < nameRoom) {
+                        nameRoom = end - (f32)(entry->x + 60);
+                    }
                 }
             }
 #endif
@@ -1859,6 +1898,9 @@ static void select_disp(WinMgrEntry* entry) {
 #ifdef TARGET_PC
                     if (sel->items[i].id != PORT_BADGE_STAR_FINDER) { /* (Star Finder: free, in a seed too) */
                         portApDazzleNext(NULL, &price, NULL); /* (an Archipelago seed's Dazzle: the step's price) */
+                        if (!portApDazzleSeeds()) { /* (the built-in randomizer's: the row's, below Star Finder's) */
+                            portRandoDazzleRow(i - (sel->items[0].id == PORT_BADGE_STAR_FINDER), NULL, &price);
+                        }
                     }
 #endif
                     show = TRUE;
@@ -1929,9 +1971,26 @@ static void select_disp(WinMgrEntry* entry) {
             if (spare) { /* the Enhancements tab's junk-item helper: "x2" left of the price */
                 sprintf(buf, "x%d", spare);
                 winFontInit();
-                winFontSet((Vec){entry->x + entry->width - 50 - FontGetMessageWidth(buf) * 0.8f,
+                winFontSet((Vec){spareRight - FontGetMessageWidth(buf) * 0.8f,
                                  sel->scrollY + (ofs + (entry->y - 34 - i * 24)), 0.0f},
                            (Vec){0.8f, 0.8f, 1.0f}, (GXColor){0x10, 0x90, 0x30, 0xFF}, MSG_TEXT(buf));
+                {
+                    /* (the tests' check, on the remake's rows: the first mark as drawn, and one that isn't clear) */
+                    static int sTold;
+                    f32 coinLeft;
+                    if (sTold < 2 && rk > 0.0f && portRemakeItemListCoinLeft(rowX, py, &coinLeft)) {
+                        const f32 nameW = (f32)FontGetMessageWidth(msgSearch(item->name));
+                        const f32 nameEnd = (f32)(entry->x + 60) + (nameW < nameRoom ? nameW : nameRoom);
+                        const f32 left = spareRight - FontGetMessageWidth(buf) * 0.8f;
+                        const BOOL clear = nameEnd <= left && spareRight <= coinLeft;
+                        if (sTold == 0 || !clear) {
+                            sTold = clear ? 1 : 2;
+                            printf("[remake ui] sell list: a name to %.0f, its mark %s from %.0f to %.0f, the coin at "
+                                   "%.0f: %s\n", nameEnd, buf, left, spareRight, coinLeft, clear ? "clear" : "OVER");
+                            fflush(stdout);
+                        }
+                    }
+                }
             }
 #endif
         }

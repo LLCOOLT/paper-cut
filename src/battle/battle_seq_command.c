@@ -59,6 +59,7 @@
 #include "port/pm64.h"       /* Paper Mario 64's partners in the partner change */
 #include "port/members.h"    /* standalone members */
 #include "port/spm.h"        /* Super Paper Mario's Pixls in a partner's place: their moves */
+#include "port/statesync.h"  /* a shared battle's partner change: whose friends every game has */
 #include "port/superluigi.h" /* Luigi's partners in their places (members 29..34) */
 #include "port/costume.h"    /* a partner's character pack worn: its name */
 #include "port/look_hp.h"    /* each look's own HP in the partner change */
@@ -1497,7 +1498,7 @@ static s32 _btlcmd_MakePartyTable(BattleWork* wp) {
                     rowKind = portMemberWorn(eng) != eng ? PM64_BTL_KIND(engineKind, PM64_LOOK_TTYD) : engineKind;
                 } else if (g == 1) {
                     m = portMemberOfPm64(idx);
-                    if (!portMemberAvailable(m)) {
+                    if (!portMemberAvailable(m) || !portStateSyncBattleMemberOk(m)) {
                         continue;
                     }
                     eng = portMemberEngine(m);
@@ -1518,7 +1519,9 @@ static s32 _btlcmd_MakePartyTable(BattleWork* wp) {
                 } else {
                     s32 k, nth = 0;
                     m = portMemberOfPixl(idx);
-                    if (!portMemberAvailable(m)) {
+                    if (!portMemberAvailable(m) || !portStateSyncBattleMemberOk(m) || /* (online: every game's) */
+                        (m != outMember && !portSpmPixlAvailable(idx))) { /* (not in the partner's first lesson: the pick
+                                                                             would bring the partner, no Pixl) */
                         continue;
                     }
                     eng = portMemberEngine(m);
