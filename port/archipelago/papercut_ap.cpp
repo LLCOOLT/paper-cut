@@ -7,7 +7,6 @@
 #include "ttyd_ap.h"
 #include "port/ap_native.h"
 #include "port/labs.h"
-#include "port/mode_leave.h"
 #include "port/practice.h"
 #include "port/replay.h"
 #include "port/statesync.h"
@@ -272,7 +271,7 @@ void frame(port_ap::Client& client, const std::vector<port_ap::NetworkItem>& ite
     tie = fileTie();
   }
   if (tie == PORT_PCAP_ASK) {
-    if (!saidNo() && portModeLeaveLabel() == nullptr) {
+    if (!saidNo() && !port_ap_native::modeHolds()) {
       port_ap_native::askFile(noKey(), client.playerName(client.slot()), portPcApFile() != 0, fileAnswer);
     }
     return;
@@ -288,8 +287,10 @@ void frame(port_ap::Client& client, const std::vector<port_ap::NetworkItem>& ite
   }
   s.refusedTold = false;
   portPcApMarkFile(s.gated); // (the file in play is this slot's: its gates hold, connected or not, from now on)
-  if (portModeLeaveLabel() == nullptr) giveItems(client, items); // (a mode's run lends its own pouch: items wait)
-  if (portModeLeaveLabel() == nullptr) portPcApLuigiFrame();      // (a Luigi's partner found joins once he can)
+  if (!port_ap_native::modeHolds()) { // (a mode's run lends its own pouch: items wait)
+    giveItems(client, items);
+    portPcApLuigiFrame(); // (a Luigi's partner found joins once he can)
+  }
   if (s.scanWait > 0) {
     s.scanWait--;
     return;

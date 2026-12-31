@@ -20,8 +20,15 @@
 #include "port/file_write.h"
 #include "port/gameplus.h"
 #include "port/player_menu.h"
+#include "port/postgame_extra.h"
+#include "port/ui_kit.h"
+#include "port/hud.h"
+#include "port/cosmetics.h" /* PortTexInfo, portIconTexture */
+#include "driver/icondrv.h"
+#include "driver/dispdrv.h"
 #include "port/qol.h"
 #include "port/hint_log.h"
+#include "port/record_file.h"
 #include "port/replay.h"
 #include "port/rules.h"
 #include "port/statesync.h"
@@ -57,6 +64,8 @@ static const struct {
     {"coin_multiplier", 0, 0, 4},
     {"exp_multiplier", 0, 0, 4},
     {"collectible_tracker", 0, 0, 4},
+    {"collectible_tracker_scope", 0, 0, 2}, /* PORT_COLLECT_ROOM... */
+    {"side_bar_counters", 3, 0, 3},         /* 0 off, else PORT_COLLECT_ROOM... + 1 (side_bars.cpp) */
     {"fast_field_text", 0, 0, 1},
     {"jukebox", 0, 0, 1},
     {"sell_helper", 0, 0, 1},
@@ -122,16 +131,19 @@ static void filePath(char* out, size_t size, int slot) {
     snprintf(out, size, "%s/gameplus_%s_file%d.txt", portPracticeUserDir(), v, slot + 1);
 }
 
+static int sNewIn = -1; /* the slot a new game was begun in, while what it has there hasn't been looked at */
+
 static void fileWrite(void) {
     char path[512];
     FILE* f;
     int i, j;
-    if (sFile.slot < 0) {
-        return;
+    if (sFile.slot < 0 || portReplayApart()) {
+        return; /* (a replay watched, a ghost raced: that game's file isn't the player's in the slot) */
     }
     filePath(path, sizeof(path), sFile.slot);
     f = portFileWriteOpen(path, "w");
     if (f == NULL) {
+        portRecordOwed(fileWrite);
         return;
     }
     fprintf(f, "heard=");
@@ -188,17 +200,27 @@ static void fileWrite(void) {
         }
         fprintf(f, "\n");
     }
-    portFileWriteClose(f, path);
+    if (!portFileWriteClose(f, path)) {
+        portRecordOwed(fileWrite);
+    }
 }
+
+static void fileEmpty(void);
 
 /* reads what slot's file keeps (nothing when there is no file yet) */
 static void fileRead(int slot) {
     char path[512], line[PORT_TATTLE_MAX * 9 + 64];
+    int read;
     FILE* f;
     memset(&sFile, 0, sizeof(sFile));
     sFile.slot = slot;
     filePath(path, sizeof(path), slot);
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &read);
+    if (!read) {
+        sFile.slot = -1; /* (there, but it can't be read now: asked for again, never written over) */
+    } else if (f == NULL) {
+        sNewIn = -1;
+    }
     if (f == NULL) {
         return;
     }
@@ -294,6 +316,9 @@ static void fileRead(int slot) {
         }
     }
     fclose(f);
+    if (sNewIn == slot) {
+        fileEmpty();
+    }
 }
 
 static void hadNote(void);
@@ -305,6 +330,9 @@ static int fileLoad(void) {
     }
     if (sFile.slot != gp->saveSlot) {
         fileRead(gp->saveSlot);
+        if (sFile.slot < 0) {
+            return 0;
+        }
     }
     if (!sFile.hadKnown && portFileOwn()) {
         hadNote(); /* (a file from before 0.7.1, or a new one, played for the first time) */
@@ -316,6 +344,9 @@ static int fileLoad(void) {
 static int sHadDue; /* a file loaded, not yet asked what it had */
 
 void portGameplus2FileLoaded(void) {
+    if (!portFileNewGame()) {
+        sNewIn = -1; /* (another save in the slot since, maybe with a list of its own) */
+    }
     sFile.slot = -1;
     sHadDue = 1;
 }
@@ -324,31 +355,32 @@ void portGameplus2FileLoaded(void) {
  * first opened: pieces found in between would count as had, open by the old share and never be New */
 static void hadFrame(void) {
     if (sHadDue && playing() && !portReplayActive() && !portStateSyncCopyHeld()) {
-        sHadDue = 0;
-        fileLoad();
+        sHadDue = !fileLoad();
     }
 }
 
-void portGameplus2NewFile(void) {
-    char path[512];
-    FILE* f;
-    filePath(path, sizeof(path), gp->saveSlot);
-    f = portFopen(path, "r");
-    if (f == NULL) {
-        sFile.slot = -1;
-        return; /* nothing kept for this slot */
-    }
-    fclose(f);
-    fileRead(gp->saveSlot);
-    memset(sFile.heard, 0, sizeof(sFile.heard)); /* the loadouts stay: they are the player's */
+/* what the slot's last game had done isn't the new one's */
+static void fileEmpty(void) {
+    sNewIn = -1;
+    memset(sFile.heard, 0, sizeof(sFile.heard)); /* the loadouts and the badge sets of co-op stay: they are the player's */
     memset(sFile.seen, 0, sizeof(sFile.seen));
     memset(sFile.inn, 0, sizeof(sFile.inn));
     memset(sFile.art, 0, sizeof(sFile.art));
     memset(sFile.troubleHint, 0, sizeof(sFile.troubleHint));
+    memset(sFile.fortunes, 0, sizeof(sFile.fortunes));
+    sFile.stock = 0;
+    sFile.tattles = 0;
     sFile.hadKnown = 1; /* (a new game had nothing open before) */
     sFile.hadPieces = sFile.hadSprites = 0;
     sFile.hadChapters = 0;
     fileWrite();
+}
+
+/* Emptied at the first look that can read it, once the new game is loaded: until then the slot may have the last file's
+ * own yet, on its way into Save files with that file (a record of it held by another program) */
+void portGameplus2NewFile(void) {
+    sFile.slot = -1;
+    sNewIn = gp->saveSlot;
 }
 
 /* --- Partner chats at inns heard on this file (inn_chats_pc.c) --- */
@@ -493,35 +525,50 @@ static void everPath(char* out, size_t size) {
     snprintf(out, size, "%s/gameplus_%s_seen.txt", portPracticeUserDir(), v);
 }
 
-int portSceneSeenEver(int id, int mark) {
+/* what the list has, with what was seen before it could be read (another program held it) */
+static void everRead(void) {
+    char path[512];
+    unsigned a = 0, b = 0;
+    FILE* f;
+    if (sEverRead) {
+        return;
+    }
+    everPath(path, sizeof(path));
+    f = portKeptOpen(path, "r", &sEverRead);
+    if (f != NULL) {
+        if (fscanf(f, "seen=%x,%x", &a, &b) >= 1) {
+            sEver[0] |= a;
+            sEver[1] |= b;
+        }
+        fclose(f);
+    }
+}
+
+/* (not over one that couldn't be read yet, and again when a full disk took none: a scene is seen once) */
+static void everWrite(void) {
     char path[512];
     FILE* f;
+    everRead();
+    everPath(path, sizeof(path));
+    f = sEverRead ? portFileWriteOpen(path, "w") : NULL;
+    if (f != NULL) {
+        fprintf(f, "seen=%08x,%08x\n", (unsigned)sEver[0], (unsigned)sEver[1]);
+    }
+    if (f == NULL || !portFileWriteClose(f, path)) {
+        portRecordOwedDevice(everWrite);
+    }
+}
+
+int portSceneSeenEver(int id, int mark) {
     int was;
     if (id < 0 || id >= 64) {
         return 0;
     }
-    if (!sEverRead) {
-        unsigned a = 0, b = 0;
-        sEverRead = 1;
-        everPath(path, sizeof(path));
-        f = portFopen(path, "r");
-        if (f != NULL) {
-            if (fscanf(f, "seen=%x,%x", &a, &b) >= 1) {
-                sEver[0] = a;
-                sEver[1] = b;
-            }
-            fclose(f);
-        }
-    }
+    everRead();
     was = (sEver[id / 32] >> (id % 32)) & 1;
-    if (mark && !was) {
+    if (mark && !was && !portReplayApart()) {
         sEver[id / 32] |= 1u << (id % 32);
-        everPath(path, sizeof(path));
-        f = portFileWriteOpen(path, "w");
-        if (f != NULL) {
-            fprintf(f, "seen=%08x,%08x\n", (unsigned)sEver[0], (unsigned)sEver[1]);
-            portFileWriteClose(f, path);
-        }
+        everWrite();
     }
     return was;
 }
@@ -1059,6 +1106,152 @@ int portCollectiblesForMap(const char* map, int* pieces, int* piecesTotal, int* 
     }
     return *piecesTotal + *spritesTotal > 0;
 }
+
+int portCollected(int scope, int kind, int* found, int* total) {
+    *found = *total = 0;
+    if (gp == NULL || pouchGetPtr() == NULL) {
+        return 0;
+    }
+    if (kind == PORT_COLLECT_PIECES || kind == PORT_COLLECT_SPRITES) {
+        /* (the room's name without a variant's suffix, the area's its first three letters) */
+        const size_t letters = scope == PORT_COLLECT_ROOM ? 6 : scope == PORT_COLLECT_AREA ? 3 : 0;
+        size_t i;
+        for (i = 0; i < sizeof(kCollectibles) / sizeof(kCollectibles[0]); i++) {
+            if (kCollectibles[i].sprite == (kind == PORT_COLLECT_SPRITES) &&
+                strncmp(gp->currentMapName, kCollectibles[i].map, letters) == 0) {
+                (*total)++;
+                *found += swGet(kCollectibles[i].flag) != 0;
+            }
+        }
+    } else if (scope == PORT_COLLECT_GAME) {
+        int n[6], k; /* (the Journal's own counts) */
+        portJournalCounts(&n[0], &n[1], &n[2], &n[3], &n[4], &n[5]);
+        if (kind == PORT_COLLECT_RECIPES && !swGet(GSWF_RECIPE_LOG_UNLOCKED)) {
+            return 0;
+        }
+        k = kind == PORT_COLLECT_TATTLES ? 0 : kind == PORT_COLLECT_BADGES ? 2 : 4;
+        *found = n[k];
+        *total = n[k + 1];
+    }
+    return *total > 0;
+}
+
+int portCollectInField(void) {
+    return seqGetSeq() == SEQ_GAME && pouchGetPtr() != NULL;
+}
+
+int portCollectIcon(int kind) {
+    static const short kItem[PORT_COLLECT_KINDS] = {ITEM_STAR_PIECE, ITEM_SHINE_SPRITE, BADGE_MIN, -1, ITEM_COOKBOOK};
+    return kind >= 0 && kind < PORT_COLLECT_KINDS && kItem[kind] >= 0 ? (int)itemDataTable[kItem[kind]].icon_id : -1;
+}
+
+int portCollectBanner(int kind) {
+    static const int kBanner[PORT_COLLECT_KINDS] = {PORT_UI_HUD_FP, PORT_UI_HUD_GREEN, PORT_UI_HUD_BLUE, PORT_UI_HUD_HP,
+                                                    PORT_UI_HUD_GREEN};
+    return kind >= 0 && kind < PORT_COLLECT_KINDS ? kBanner[kind] : PORT_UI_HUD_FP;
+}
+
+/* The corner tracker: rows of the status bar's own look, out only while the bar is */
+#ifdef TTYD_BACKEND_AURORA
+int portSettingsIsOpen(void); /* settings_ui.cpp */
+int portIconFontSize(int iconId, int* width, int* height); /* icondrv.c */
+static struct {
+    int corner, scope;
+} sTracker;
+
+/* an icon, its foot's middle at (x, y), as the game stands one */
+static void trackerIconFoot(f32 x, f32 y, f32 zx, f32 z, int icon, GXColor tint) {
+    Mtx m, s;
+    if (icon < 0) {
+        return;
+    }
+    MTXScale(s, zx, z, z);
+    MTXTrans(m, x, y, 0.0f);
+    MTXConcat(m, s, m);
+    iconDispGxCol(m, 0x10, (u16)icon, tint);
+}
+
+/* a count as a row of the status bar (statuswindow.c's alwaysDt and numDisp: the banner's middle 70 right of the
+ * face's, the big digits 20 apart up to 4 left of it, the slash 16 right, the small ones 16 apart up to 62; all from
+ * the row's foot), the banner's middle at x */
+static void trackerRow(f32 x, f32 foot, f32 z, int kind, int found, int total) {
+    const GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
+    const GXColor tint = found >= total ? (GXColor){0xFF, 0xE0, 0x50, 0xFF} : white;
+    const int icon = portCollectIcon(kind) >= 0 ? portCollectIcon(kind) : portUiHudPartnerIcon(1);
+    const f32 mid = foot + 20.0f * z;
+    PortTexInfo banner = {0}, hp = {0};
+    int w = 0, h = 0, n;
+    f32 at;
+    /* (the blue and green banners are longer: every row's as long as the HP's) */
+    if (portIconTexture(portUiHudIcon(portCollectBanner(kind)), &banner) && portIconTexture(portUiHudIcon(PORT_UI_HUD_HP), &hp) &&
+        banner.width > 0) {
+        trackerIconFoot(x, foot, z * (f32)hp.width / (f32)banner.width, z, portUiHudIcon(portCollectBanner(kind)), white);
+    }
+    if (portIconFontSize(icon, &w, &h)) {
+        const f32 k = z * (h > 40 ? 40.0f / (f32)h : 1.0f);
+        trackerIconFoot(x - 70.0f * z, mid - 0.5f * k * (f32)h, k, k, icon, white);
+    }
+    for (n = found, at = -4.0f;; n /= 10, at -= 20.0f) {
+        trackerIconFoot(x + at * z, foot + 4.0f * z, z, z, portUiHudIcon(PORT_UI_HUD_DIGIT + n % 10), tint);
+        if (n < 10) {
+            break;
+        }
+    }
+    trackerIconFoot(x + 16.0f * z, foot + 6.0f * z, z, z, portUiHudIcon(PORT_UI_HUD_SLASH), white);
+    for (n = total, at = 62.0f;; n /= 10, at -= 16.0f) {
+        trackerIconFoot(x + at * z, foot + 5.0f * z, z, z, portUiHudIcon(PORT_UI_HUD_DIGIT_SMALL + n % 10), tint);
+        if (n < 10) {
+            break;
+        }
+    }
+}
+
+/* the rows in their corner under the status bar's (over the picture's foot in a low corner), sliding with the bar */
+static void trackerDisp(CameraId camera, void* param) {
+    static const int kKinds[4] = {PORT_COLLECT_PIECES, PORT_COLLECT_SPRITES, PORT_COLLECT_BADGES, PORT_COLLECT_TATTLES};
+    const f32 z = gPortHudStatusScale, line = 40.0f * z, away = portHudStatusBarAway();
+    const int left = sTracker.corner == 1 || sTracker.corner == 3, top = sTracker.corner <= 2;
+    int found[4], total[4], kinds[4], n = 0, i;
+    f32 x, y;
+    (void)camera;
+    (void)param;
+    if (away < 0.0f) {
+        return;
+    }
+    for (i = 0; i < 4; i++) {
+        if (portCollected(sTracker.scope, kKinds[i], &found[n], &total[n]) && total[n] > 0) {
+            kinds[n++] = kKinds[i];
+        }
+    }
+    /* (the face's end 90 left of the banner's middle, the banner's 78 right of it) */
+    x = left ? -portUiSafeHalfWidth() + 14.0f + 90.0f * z : portUiSafeHalfWidth() - 14.0f - 78.0f * z;
+    if (top) {
+        const f32 rows = 240.0f - portHudStatusRowsBottomOpen() * 480.0f, clear = portUiTopClearCorner(left, 0.0f);
+        y = (rows < clear ? rows : clear) - line + away;
+    } else {
+        f32 right = 0.0f, hints = 0.0f, foot = portUiSafeBottom() + 10.0f;
+        if (left && portHudMenuHints(&right, &hints) && hints + 6.0f > foot) {
+            foot = hints + 6.0f; /* (over the D-pad's menu hints, out with the bar) */
+        }
+        y = foot + line * (f32)(n - 1) - away;
+    }
+    for (i = 0; i < n; i++) {
+        trackerRow(x, y - line * (f32)i, z, kinds[i], found[i], total[i]);
+    }
+}
+
+void portCollectTrackerFrame(void) {
+    sTracker.corner = portGameplus("collectible_tracker");
+    if (sTracker.corner == 0 || !portCollectInField() || portSettingsIsOpen()) {
+        return;
+    }
+    sTracker.scope = portGameplus("collectible_tracker_scope");
+    dispEntry(CAMERA_2D, 900.0f, 1, trackerDisp, NULL); /* (over the picture as the status bar, under the windows) */
+}
+#else
+void portCollectTrackerFrame(void) {
+}
+#endif
 
 int portCollectibleAt(int i, const char** map, int* sprite, int* found) {
     if (i < 0 || i >= (int)(sizeof(kCollectibles) / sizeof(kCollectibles[0])) || pouchGetPtr() == NULL) {

@@ -216,28 +216,35 @@ static void medalsPath(char* out, size_t size) {
     snprintf(out, size, "%s/exhibition_medals.txt", portSettingsUserPath());
 }
 
+static void medalsWrite(void);
+
+/* (again: it couldn't be read before, and what was won meanwhile stands beside it: the better of each) */
 static void medalsRead(void) {
     char path[512], line[64];
     FILE* f;
-    int t, v;
+    int t, v, again;
     if (sMedalsRead) {
         return;
     }
     sMedalsRead = 1;
-    memset(sMedal, 0, sizeof(sMedal));
-    sGauntletBest = 0;
+    sGauntletBest = sGauntletBest > 0 ? sGauntletBest : 0;
     medalsPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) == NULL) {
+    again = portKeptHeld(path);
+    if ((f = portKeptOpen(path, "r", &sMedalsRead)) == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
         if (sscanf(line, "t%d=%d", &t, &v) == 2 && t >= 0 && t < TEAMS) {
-            sMedal[t] = (unsigned char)(v < 0 ? 0 : v > PORT_EXHIBITION_TIERS ? PORT_EXHIBITION_TIERS : v);
-        } else if (sscanf(line, "gauntlet=%d", &v) == 1 && v >= 0) {
+            v = v > PORT_EXHIBITION_TIERS ? PORT_EXHIBITION_TIERS : v;
+            sMedal[t] = (unsigned char)(v > sMedal[t] ? v : sMedal[t]);
+        } else if (sscanf(line, "gauntlet=%d", &v) == 1 && v > sGauntletBest) {
             sGauntletBest = v;
         }
     }
     fclose(f);
+    if (again) {
+        medalsWrite();
+    }
 }
 
 static void medalsWrite(void) {

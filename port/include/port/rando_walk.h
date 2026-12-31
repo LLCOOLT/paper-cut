@@ -33,7 +33,9 @@ typedef struct PortRandoWalk {
 extern const PortRandoWalk* gPortRandoWalk;
 /* rando_walk.cpp's side (rando_fullrun.cpp): where a room's door leads in this file (the entrance shuffle's), NULL as
  * the game has it (to: where the game has it lead) */
-int portRandoWalkNeeds(int gameItem); /* the logic names it (a key item, a partner as -N, a star, a Coconut): the seed may need it */
+int portRandoWalkNeeds(int gameItem); /* a rule of the logic names it, a trouble's or a dish's too (a key item, a partner as -N,
+                                       * a star, a Coconut, a Mushroom): kept and counted. What the way to the seed's end
+                                       * can ask for is less: port/archipelago/rando_needs.h */
 void portFullrunReachableOnly(int on); /* portFullrunNext: only what the logic reaches now (-2: places left, none in reach) */
 int portFullrunWalking(void);          /* a story segment plays inside a real playthrough */
 int portFullrunHandStep(const char* what, int gives);

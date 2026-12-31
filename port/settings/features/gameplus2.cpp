@@ -129,6 +129,26 @@ void loadouts(int inGame) {
   }
 }
 
+// what the tracker counts (its "Tracker counts"), in words: "Star Pieces 1/3  Shine Sprites 0/1"; row 1: the whole
+// game's badges and Tattles; false when there's nothing to say
+bool trackerText(int row, char* out, size_t size) {
+  const int scope = portGameplus("collectible_tracker_scope");
+  if (!portCollectInField()) {
+    return false;
+  }
+  const char* const words[2] = {row == 0 ? "Star Pieces %d/%d" : "Badges %d/%d",
+                                row == 0 ? "Shine Sprites %d/%d" : "Tattles %d/%d"};
+  size_t n = 0;
+  for (int i = 0; i < 2; i++) {
+    int found, total;
+    if (portCollected(scope, (row == 0 ? PORT_COLLECT_PIECES : PORT_COLLECT_BADGES) + i, &found, &total) && n + 8 < size) {
+      const int k = std::snprintf(out + n, size - n, "%s%s", n ? "   " : "", portTrf(words[i], found, total));
+      n = k < 0 ? size : n + static_cast<size_t>(k);
+    }
+  }
+  return n > 0;
+}
+
 // the Star Pieces and Shine Sprites found here, as "Star Pieces 1/3  Shine Sprites 0/1"
 bool collectiblesText(char* out, size_t size) {
   int p, pt, s, st;
@@ -503,28 +523,17 @@ const PortPauseForm kBoostForm = {kTab, "Boost key", boostRows, boostAct};
 const PortPauseForm kMapForm = {kTab, "On this map", mapRows, mapAct};
 const PortPauseForm kTrackForm = {kTab, "Tracks", trackRows, trackAct};
 
-// over the game: the tracker in its corner (1-4: TL TR BL BR), the game's edged text (port/ui_kit.h; the top ones
-// under the HUD's rows), posted in the game's frame
+// (the tracker in its corner is the game's own drawing, gameplus2_pc.c portCollectTrackerFrame; here only what the tests read)
 extern "C" int portSettingsIsOpen(void); // settings_ui.cpp
 
 void overlay() {
   const int pageOpen = portSettingsIsOpen();
   const int corner = portGameplus("collectible_tracker");
-  char text[96];
-  if (portRuleTracing() && !pageOpen && collectiblesText(text, sizeof(text))) {
+  char text[192];
+  if (portRuleTracing() && !pageOpen && trackerText(0, text, sizeof(text))) {
     // (tests, $TTYD_RULE_TRACE: the tracker's decision on a map that has Star Pieces or Shine Sprites)
     portRuleTrace("collectible_tracker", corner != 0, "the tracker %s: %s", corner != 0 ? "drawn" : "not drawn", text);
   }
-  if (corner == 0 || pageOpen || !collectiblesText(text, sizeof(text))) {
-    return;
-  }
-  // (bigger on a small screen and with Large text: the kit's read scale, port/ui_kit.h; narrowed to the screen past it)
-  const float kScale = 0.7f * portUiReadScale(), kPad = 16.f;
-  const bool left = corner == 1 || corner == 3;
-  portUiPostText("collectibles", left ? -portUiSafeHalfWidth() + kPad : portUiSafeHalfWidth() - kPad,
-                 corner <= 2 ? portUiTopClearCorner(left, 8.f * portUiReadScale()) : portUiSafeBottom() + kPad + 24.f * kScale, kScale, 0xFFEB8CFFu,
-                 PORT_UI_EDGE | PORT_UI_SQUEEZE | (left ? PORT_UI_LEFT : PORT_UI_RIGHT), portUiSafeHalfWidth() * 2.f - kPad * 2.f,
-                 portUiGameTextMade(text)); // (made of translations)
 }
 
 struct Register {
@@ -562,8 +571,13 @@ struct Register {
     static const char* const kCorners[] = {"Off", "Top left", "Top right", "Bottom left", "Bottom right"};
     portSettingsAddChoice(kTab, "Star Piece and Shine Sprite tracker",
                           "How many of this map's Star Pieces and Shine Sprites you've found, in the corner you "
-                          "pick.",
+                          "pick. It shows with the status bar.",
                           0, "collectible_tracker", kCorners, 5, "star piece shine sprite tracker collectible missing");
+    static const char* const kScopes[] = {"This room", "This area", "Whole game"};
+    portSettingsAddChoice(kTab, "Tracker counts",
+                          "What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.",
+                          0, "collectible_tracker_scope", kScopes, 3,
+                          "star piece shine sprite badge tattle tracker count room area whole game total");
     portSettingsAddSection(kTab, "On this map", "Star Pieces and Shine Sprites found here.", PORT_SETTING_IN_GAME,
                            collectibles, "star piece shine sprite map collectible");
     portSettingsAddToggle(kTab, "Faster text outside battle",

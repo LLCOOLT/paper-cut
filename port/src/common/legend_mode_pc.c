@@ -4,6 +4,7 @@
 #include "port/legend_mode.h"
 #include "port/achievements.h"
 #include "port/gameplus.h"
+#include "port/mode_lending.h"
 #include "port/open_world.h"
 #include "port/replay.h"
 #include "port/scrapbook.h"
@@ -183,6 +184,13 @@ void portLegendModeFrame(void) {
         return;
     }
     if (seq != SEQ_GAME && seq != SEQ_BATTLE && seq != SEQ_MAP_CHANGE) {
+        return;
+    }
+    if (portGameLends(PORT_LEND_WORDS)) {
+        /* (a special place's step of the story, a level's, a scene's of the screening room: no jump of the file's) */
+        if (sKnown && !portLegendModeSet()) {
+            lose("Legend turned off");
+        }
         return;
     }
     story = swByteGet(GSW_STORY_PROGRESS);

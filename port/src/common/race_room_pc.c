@@ -6,13 +6,15 @@
  * (length: the kind and the data), with kinds of their own, so a game of the other kind that found the room
  * (a code typed into the wrong menu) reads none of them:
  *
- *   HELLO  a runner's, to the host:  u32 'PCRR', u32 RACE_PROTO, u32 the whole code's hash, name[32]
+ *   HELLO  a runner's, to the host:  u32 'PCRR', u32 RACE_PROTO, u32 the whole code's hash, name[32], its title[32];
+ *                                    then (1.0) u32 the runner's number in this room (an older host reads up to the title)
  *   SPLIT  a runner's, to the host:  u32 the race (its start's id), u8 chapter, u8 finished, u8 split kind,
  *                                    u8 its arg, u16 splits, u32 frames, split name[24]
  *   BOARD  the host's, to a runner:  u32 'PCRR', u32 the race (0: not started), u8 running, u8 count, u8 the
  *                                    runner it goes to, u8 0, then each runner: name[32], u8 chapter,
  *                                    u8 finished, u8 split kind, u8 its arg, u16 splits, u8 here, u8 0,
- *                                    u32 frames, split name[24]
+ *                                    u32 frames, split name[24]; then each runner's title[32]; then (1.0) u32
+ *                                    how long the race has run, in frames (an older game reads up to the titles)
  *   BYE    a runner leaving
  *   NO     the host's: that runner's hello refused (another code, another race room version)
  *
@@ -36,6 +38,7 @@
 #include "port/online.h"
 #include "port/online_link.h"
 #include "port/practice.h"
+#include "port/settings.h"
 #include "port/statesync.h"
 
 #if !defined(__EMSCRIPTEN__)
@@ -58,6 +61,9 @@ enum { K_HELLO = 0x60, K_SPLIT = 0x61, K_BOARD = 0x62, K_BYE = 0x63, K_NO = 0x64
    board's runners, one for each in order; an older game reads neither (it checks only at least its sizes), and
    an older game's messages have none */
 #define HELLO_TITLED (HELLO_WIRE + PORT_RACE_NAME)
+#define HELLO_NUMBERED (HELLO_TITLED + 4)
+#define NO_NAME "Runner" /* (who gave none: said by any number of them) */
+#define BOARD_WIRE (12 + PORT_RACE_RUNNERS * (RUNNER_WIRE + PORT_RACE_NAME) + 4) /* the longest: a full room's */
 #define BOARD_EVERY_MS 15000ull
 #define SPLIT_EVERY_MS 20000ull
 #define HOST_WAIT_MS 20000ull /* a runner in the room this long without the host's board: told */
@@ -68,6 +74,9 @@ typedef struct Runner {
     int linked;   /* the host: its place is taken (the relay said so) */
     int helloed;  /* the host: its hello came (its name is known) */
     int ever;     /* the host: it was in this room once (kept on the board, dimmed, after it leaves) */
+    PortRaceRunner was; /* the host: the runner who had this place before and left (no name: none) */
+    uint32_t no, wasNo; /* the host: their numbers (runnerNumber; 0 an older game's) */
+    unsigned long long came, heard; /* the host: when they had this place, and when their last word came */
 } Runner;
 
 static struct {
@@ -154,7 +163,7 @@ static void cleanName(const char* in, char* out) {
     }
     out[n] = '\0';
     if (n == 0) {
-        snprintf(out, PORT_RACE_NAME, "%s", "Runner");
+        snprintf(out, PORT_RACE_NAME, "%s", NO_NAME);
     }
 }
 
@@ -469,7 +478,7 @@ static uint32_t get32(const uint8_t* p) {
 /* one message: [u32 length][u8 kind][data], to the host (a runner's) or, from the host, to place
    (1 the guest, 2-3 the peers) */
 static void sendTo(int place, int kind, const uint8_t* data, size_t len) {
-    uint8_t m[16 + 8 + PORT_RACE_RUNNERS * (RUNNER_WIRE + PORT_RACE_NAME)];
+    uint8_t m[16 + BOARD_WIRE]; /* (the relay's wrapping, the length and the kind before the longest) */
     size_t at = 0;
     if (len + 9 > sizeof(m) || !R.open) {
         return;
@@ -510,7 +519,7 @@ static void getRunner(const uint8_t* p, PortRaceRunner* r) {
     cleanName(name, r->name);
     r->chapter = p[32] <= 9 ? p[32] : PORT_RACE_CHAPTER_NONE;
     r->finished = p[33] != 0;
-    r->splitKind = p[34] <= PORT_RACE_SPLIT_COURSE ? p[34] : PORT_RACE_SPLIT_NONE;
+    r->splitKind = p[34] <= PORT_RACE_SPLIT_REFUSED ? p[34] : PORT_RACE_SPLIT_NONE;
     r->splitArg = p[35];
     r->splits = p[36] | (p[37] << 8);
     r->here = p[38] != 0;
@@ -548,7 +557,8 @@ static void cleanTitle(const uint8_t* in, char* out) {
 }
 
 static void sendBoard(void) {
-    uint8_t m[12 + PORT_RACE_RUNNERS * (RUNNER_WIRE + PORT_RACE_NAME)];
+    uint8_t m[BOARD_WIRE];
+    size_t size;
     int place, i, count = 0;
     int order[PORT_RACE_RUNNERS];
     memset(m, 0, sizeof(m));
@@ -568,6 +578,11 @@ static void sendBoard(void) {
         putRunner(m + 12 + i * RUNNER_WIRE, &x->r, order[i] == 0 || x->linked);
         memcpy(m + 12 + count * RUNNER_WIRE + i * PORT_RACE_NAME, x->r.title, PORT_RACE_NAME - 1);
     }
+    size = 12 + (size_t)count * (RUNNER_WIRE + PORT_RACE_NAME);
+    if (R.running) { /* (the wall clock's: the host's own race clock stops at its finish) */
+        put32(m + size, (uint32_t)((ssNetMs() - R.raceMs) * 60 / 1000));
+    }
+    size += 4;
     for (place = 1; place < PORT_RACE_RUNNERS; place++) {
         if (!R.runners[place].linked || !R.runners[place].helloed) {
             continue;
@@ -578,19 +593,40 @@ static void sendBoard(void) {
                 m[10] = (uint8_t)i; /* (the board's own row for that runner) */
             }
         }
-        sendTo(place, K_BOARD, m, 12 + (size_t)count * (RUNNER_WIRE + PORT_RACE_NAME));
+        sendTo(place, K_BOARD, m, size);
     }
     R.dirty = 0;
 }
 
+/* this device's runner, in this room: the same number in a game started again, another in every other room (nobody is known
+   by it from one race to the next). 0: none */
+static uint32_t runnerNumber(void) {
+    int* kept = portSettingsDeclare("race_runner", 0, 0, 0x7FFFFFFF);
+    char s[40];
+    if (kept == NULL) {
+        return 0;
+    }
+    if (*kept == 0) {
+        uint32_t n = 0;
+        if (!ssNetRandom(&n, sizeof(n)) || (n & 0x7FFFFFFFu) == 0) {
+            return 0;
+        }
+        *kept = (int)(n & 0x7FFFFFFFu);
+        portSettingsSave();
+    }
+    snprintf(s, sizeof(s), "%s:%d", R.code, *kept);
+    return fnv(s, sizeof(s)) | 1u;
+}
+
 static void sendHello(void) {
-    uint8_t m[HELLO_TITLED];
+    uint8_t m[HELLO_NUMBERED];
     memset(m, 0, sizeof(m));
     put32(m, RACE_MAGIC);
     put32(m + 4, RACE_PROTO);
     put32(m + 8, fnv(R.code, PORT_ONLINE_CODE_LENGTH));
     memcpy(m + 12, R.name, PORT_RACE_NAME - 1);
     snprintf((char*)m + HELLO_WIRE, PORT_RACE_NAME, "%s", portStateSyncTitleOwn());
+    put32(m + HELLO_TITLED, runnerNumber());
     sendTo(0, K_HELLO, m, sizeof(m));
 }
 
@@ -653,20 +689,86 @@ static void logBoard(void) {
 static void placeIn(int place) {
     Runner* x = &R.runners[place];
     if (!x->linked) {
+        const int last = x->ever && (x->r.splits != 0 || x->was.name[0] == '\0'); /* (one who only looked in: not kept) */
+        const PortRaceRunner was = last ? x->r : x->was;
+        const uint32_t wasNo = last ? x->no : x->wasNo;
         memset(x, 0, sizeof(*x));
+        x->was = was;
+        x->wasNo = wasNo;
         x->linked = 1;
+        x->came = ssNetMs();
         logLine("place %d: a runner came into the room", place);
+    }
+}
+
+/* the same runner in two places: by name and number, and of a game that has no number by a name of their own alone (another
+   one under the same name, "Runner" above all, got the race of one who had left) */
+static int sameRunner(const char* name, uint32_t no, const char* other, uint32_t otherNo) {
+    return other[0] != '\0' && strcmp(name, other) == 0 && no == otherNo && (no != 0 || strcmp(name, NO_NAME) != 0);
+}
+
+/* a runner's race so far: its splits, the last one, its finish */
+static void raceSoFar(PortRaceRunner* to, const PortRaceRunner* from) {
+    to->splits = from->splits;
+    to->frames = from->frames;
+    to->finished = from->finished;
+    to->splitKind = from->splitKind;
+    to->splitArg = from->splitArg;
+    memcpy(to->split, from->split, sizeof(to->split));
+}
+
+/* a runner who was in this story race and comes in again (the phone closed the game, the code typed again): what the
+ * board had of it, from a place nobody has now. (A time trial starts over in a game started again.) */
+static void comeBack(int place) {
+    Runner* x = &R.runners[place];
+    int i, before;
+    if (!R.running || R.course1 != 0 || x->r.splits != 0) {
+        return;
+    }
+    for (before = 0; before < 2; before++) {
+        for (i = 1; i < PORT_RACE_RUNNERS; i++) {
+            Runner* y = &R.runners[i];
+            PortRaceRunner* r = before ? &y->was : &y->r;
+            if ((!before && (y->linked || !y->ever)) ||
+                !sameRunner(x->r.name, x->no, r->name, before ? y->wasNo : y->no)) {
+                continue;
+            }
+            raceSoFar(&x->r, r);
+            r->name[0] = '\0';
+            if (!before) {
+                y->ever = 0; /* (one row for it) */
+            }
+            logLine("place %d: '%s' is back in the race, %d splits so far", place, x->r.name, x->r.splits);
+            return;
+        }
     }
 }
 
 static void placeGone(int place) {
     Runner* x = &R.runners[place];
-    if (x->linked) {
-        x->linked = 0;
-        x->r.here = 0;
-        logLine("place %d: '%s' left the room", place, x->helloed ? x->r.name : "?");
-        boardChanged();
+    int i;
+    if (!x->linked) {
+        return;
     }
+    x->linked = 0;
+    x->r.here = 0;
+    logLine("place %d: '%s' left the room", place, x->helloed ? x->r.name : "?");
+    /* (back in another place before the relay had dropped this one, its game closed by the phone: its race so far goes
+       there now. An older game has a name alone: there since before this one's last word, it is someone else under it) */
+    for (i = 1; i < PORT_RACE_RUNNERS && x->ever && R.running && R.course1 == 0; i++) {
+        Runner* y = &R.runners[i];
+        if (y != x && y->linked && y->helloed &&
+            (x->no != 0 || (y->r.splits < x->r.splits && y->came >= x->heard)) &&
+            sameRunner(x->r.name, x->no, y->r.name, y->no)) {
+            if (y->r.splits < x->r.splits) {
+                raceSoFar(&y->r, &x->r);
+            }
+            x->ever = 0; /* (one row for it) */
+            logLine("place %d: '%s' has its race so far again, %d splits", i, y->r.name, y->r.splits);
+            break;
+        }
+    }
+    boardChanged();
 }
 
 static void hostMessage(int place, int kind, const uint8_t* p, size_t n) {
@@ -674,6 +776,7 @@ static void hostMessage(int place, int kind, const uint8_t* p, size_t n) {
     if (!x->linked) {
         placeIn(place); /* (its message came before the relay's word: it's here) */
     }
+    x->heard = ssNetMs();
     if (kind == K_HELLO && n >= HELLO_WIRE) {
         char name[PORT_RACE_NAME];
         if (get32(p) != RACE_MAGIC || get32(p + 4) != RACE_PROTO ||
@@ -689,6 +792,8 @@ static void hostMessage(int place, int kind, const uint8_t* p, size_t n) {
         if (n >= HELLO_TITLED) {
             cleanTitle(p + HELLO_WIRE, x->r.title); /* (an older game's hello has none) */
         }
+        x->no = n >= HELLO_NUMBERED ? get32(p + HELLO_TITLED) : 0;
+        comeBack(place);
         x->helloed = 1;
         x->ever = 1;
         x->r.here = 1;
@@ -713,13 +818,10 @@ static void hostMessage(int place, int kind, const uint8_t* p, size_t n) {
         memcpy(wire + 44, p + 16, PORT_RACE_SPLIT_NAME - 1);
         getRunner(wire, &got);
         memcpy(got.title, x->r.title, sizeof(got.title)); /* (its hello's: a split has none) */
-        if (race != R.race) {
-            /* (a split of a race before this one, or before the start reached it): its chapter only */
-            got.splits = 0;
-            got.frames = 0;
-            got.finished = 0;
-            got.splitKind = PORT_RACE_SPLIT_NONE;
-            got.split[0] = '\0';
+        if (race != R.race || (R.course1 == 0 && got.splits < x->r.splits)) {
+            /* (a split of a race before this one, or before the start reached it: its chapter only. Nor fewer splits
+               than it had in this race: an older game that came back counts from nothing, its clock too) */
+            raceSoFar(&got, &x->r);
         }
         if (memcmp(&got, &x->r, sizeof(got)) != 0) {
             if (got.splits != x->r.splits && race == R.race) {
@@ -798,23 +900,44 @@ static void runnerStream(void) {
                 count = 0;
             }
             if (running && race != 0 && race != R.race) {
-                /* the race starts (or starts again): this game's clock from now */
+                /* the race starts (or starts again): this game's clock from now. Come into one under way (the board
+                   tells how long it has run, and what it has of this runner): on from there. It counted from 0, and
+                   a runner back after an hour looked the fastest. (A time trial's splits are the course's clock's) */
+                const size_t end = 12 + (size_t)count * (RUNNER_WIRE + PORT_RACE_NAME);
+                PortRaceRunner so;
+                memset(&so, 0, sizeof(so));
+                if (R.course1 == 0 && you < count) {
+                    getRunner(p + 12 + you * RUNNER_WIRE, &so);
+                }
                 R.race = race;
                 R.running = 1;
-                R.frames = 0;
+                R.frames = R.course1 == 0 && (size_t)(len - 1) >= end + 4 ? get32(p + end) : 0;
+                if (R.frames < so.frames) {
+                    R.frames = so.frames;
+                }
                 R.raceMs = ssNetMs();
-                sOwn.splits = 0;
-                sOwn.frames = 0;
-                sOwn.finished = 0;
-                sOwn.splitKind = PORT_RACE_SPLIT_NONE;
-                sOwn.split[0] = '\0';
-                R.lastChapter = portRaceChapterNow();
+                raceSoFar(&sOwn, &so);
+                R.lastChapter = so.splitKind == PORT_RACE_SPLIT_CHAPTER ? so.splitArg : portRaceChapterNow();
                 R.lastTimerSplit = portSplitNext();
                 R.splitDirty = 1;
                 logLine("the race starts (%08x)", (unsigned)race);
+                if (R.frames >= 120 || so.splits > 0) {
+                    logLine("under way: on from %u, %d splits so far", R.frames, so.splits);
+                }
             } else if (!running && R.running) {
                 R.running = 0;
                 logLine("the host stopped the race");
+            } else if (running && race == R.race && R.course1 == 0 && you < count) {
+                /* (the race this runner had in its place before, given back a while after it came again) */
+                PortRaceRunner so;
+                getRunner(p + 12 + you * RUNNER_WIRE, &so);
+                if (so.splits > sOwn.splits) {
+                    raceSoFar(&sOwn, &so);
+                    if (so.splitKind == PORT_RACE_SPLIT_CHAPTER) {
+                        R.lastChapter = so.splitArg;
+                    }
+                    logLine("%d splits so far", so.splits);
+                }
             }
             R.boardCount = count;
             for (i = 0; i < count; i++) {
@@ -1237,6 +1360,7 @@ int portRaceStart(const char** why) {
         r->finished = 0;
         r->splitKind = PORT_RACE_SPLIT_NONE;
         r->split[0] = '\0';
+        R.runners[i].was.name[0] = '\0';
     }
     logLine("the race starts (%08x)", (unsigned)R.race);
     boardChanged();
@@ -1274,6 +1398,20 @@ void portRaceCourseSplit(int checkpoint, unsigned frames, int finished) {
     }
     ownSplit(finished ? PORT_RACE_SPLIT_END : PORT_RACE_SPLIT_COURSE, checkpoint, NULL);
     own()->frames = frames; /* (the course's own clock: each runner's starts on their first step) */
+}
+
+void portRaceCourseRefused(int refused) {
+    PortRaceRunner* o = own();
+    const int kind = refused ? PORT_RACE_SPLIT_REFUSED : PORT_RACE_SPLIT_NONE;
+    if (!R.running || R.course1 == 0 || o->splits != 0 || o->splitKind == kind) {
+        return;
+    }
+    o->splitKind = kind;
+    if (R.host) {
+        boardChanged();
+    } else {
+        R.splitDirty = 1;
+    }
 }
 
 int portRaceRunners(PortRaceRunner* out, int max) {
@@ -1387,10 +1525,40 @@ static void testFrame(unsigned frame) {
     }
 }
 
+/* the room's own messages that are due (after what came was read) */
+static void tell(void) {
+    const unsigned long long now = ssNetMs();
+    if (!R.open) {
+        return;
+    }
+    if (R.host) {
+        if (R.dirty || now - R.boardAt > BOARD_EVERY_MS) {
+            const int changed = R.dirty;
+            sendBoard();
+            R.boardAt = now;
+            if (changed) {
+                logBoard();
+            }
+        }
+        R.runners[0].r.here = 1;
+    } else if (R.splitDirty || (R.heardHost && now - R.sentAt > SPLIT_EVERY_MS)) {
+        sendSplit();
+    }
+}
+
+void portRaceHeld(void) {
+    if (R.state == PORT_RACE_OFF || R.state == PORT_RACE_ENDED || (portStateSyncOn() && !R.test)) {
+        return; /* (online play begun meanwhile: the next frame leaves the room) */
+    }
+    pump();
+    if (R.state != PORT_RACE_ENDED) {
+        tell();
+    }
+}
+
 void portRaceFrame(void) {
     static unsigned sFrame;
     static int sPace = -1;
-    const unsigned long long now = ssNetMs();
     sFrame++;
     if (sPace < 0) {
         /* tests: $TTYD_RACE_PACE=<ms> a frame at least that long, so a script's frames are wall time too (the
@@ -1419,20 +1587,5 @@ void portRaceFrame(void) {
         return;
     }
     ownFrame();
-    if (!R.open) {
-        return;
-    }
-    if (R.host) {
-        if (R.dirty || now - R.boardAt > BOARD_EVERY_MS) {
-            const int changed = R.dirty;
-            sendBoard();
-            R.boardAt = now;
-            if (changed) {
-                logBoard();
-            }
-        }
-        R.runners[0].r.here = 1;
-    } else if (R.splitDirty || (R.heardHost && now - R.sentAt > SPLIT_EVERY_MS)) {
-        sendSplit();
-    }
+    tell();
 }

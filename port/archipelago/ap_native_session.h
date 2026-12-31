@@ -26,11 +26,21 @@ struct Lookups {
 void giveItems(port_ap::Client& client, const std::vector<port_ap::NetworkItem>& items, uint32_t& index,
                const Lookups& lookups);
 
+// A mode of Paper Cut's has the game: one with a Leave of its own (the Paper Tower lends no pouch, but is a run all the
+// same), or one that lent the pouch whatever it has (the Glitz Pit career's locker room, a badge tried on). Meanwhile
+// the server's items wait, no place is given, no file asked about, and its losses are no DeathLink
+bool modeHolds();
+
 // DeathLink: a death out when a Game Over comes up (not one a DeathLink in made), and a DeathLink
-// in as a Game Over once Mario is in the field
+// in as a Game Over once Mario is in the field. One still waiting as that game ends (a Game Over, the title, another
+// file loaded) takes no one there: the slot's next file only says that a player fell
 void deathLinkIn(const std::string& source, const std::string& cause);
 // canDie: false while a death in must wait (a mode of Paper Cut's runs its own play)
 void deathLinkFrame(port_ap::Client& client, bool enabled, bool canDie);
+void deathLinkReset(); // (another room, or none: its deaths are gone with it)
+
+// The link dropped in the middle of a file, and back: said once each. joined: the slot was connected, and is to be again
+void linkFrame(const port_ap::Client& client, bool joined);
 
 // Reconnecting: after a connection that failed or closed (not one the server refused), again
 // after 5, 10, 20, then every 60 seconds; true when it's time

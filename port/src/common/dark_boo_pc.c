@@ -8,6 +8,7 @@
 #include "port/fast_travel.h"
 #include "port/hook_list.h"
 #include "port/mod_host.h"
+#include "port/mode_lending.h"
 #include "port/postgame_extra.h"
 #include "port/replay.h"
 #include "port/settings.h"
@@ -145,9 +146,10 @@ static void setTexts(void) {
 
 /* --- the fight --------------------------------------------------------------------------------------------- */
 
-static TattleEntry sTattleKept; /* the Atomic Boo's own Tattle entry while the fight has it */
-static int sTattleHeld;
-static int sFighting; /* the unit is in a fight now: its result read once the field is back */
+/* (with the Tattle table and the fight, over a state) */
+static TattleEntry sTattleKept PORT_STATE_DATA; /* the Atomic Boo's own Tattle entry while the fight has it */
+static int sTattleHeld PORT_STATE_DATA;
+static int sFighting PORT_STATE_DATA; /* the unit is in a fight now: its result read once the field is back */
 
 static void tattleGiveBack(void) {
     TattleEntry* t;
@@ -187,8 +189,9 @@ void portDarkBooEntered(BattleUnit* unit, int press, int bikkuri, int surprise, 
 
 /* --- the NPC's talk ---------------------------------------------------------------------------------------- */
 
-static int sScattered; /* beaten on this visit: blown away until Mario comes back */
-static int sTalking;   /* its talk runs (the fight in it): it stays, whatever, until the talk is over */
+/* (this visit's notes go with the room, over a state: beaten, then a state from before, and it is there again) */
+static int sScattered PORT_STATE_DATA; /* beaten on this visit: blown away until Mario comes back */
+static int sTalking PORT_STATE_DATA;   /* its talk runs (the fight in it): it stays, whatever, until the talk is over */
 
 /* out: 0 its first challenge, 1 a refight's, 2 a co-op guest's (the one in the lead fights it: one shared battle) */
 static USER_FUNC(evt_db_talk_kind) {
@@ -328,7 +331,7 @@ EVT_END()
 /* --- the NPC in the hall ----------------------------------------------------------------------------------- */
 
 static USER_FUNC(evt_db_setup);
-static int sSpawns; /* set this visit (the tests: off and on again in the room) */
+static int sSpawns PORT_STATE_DATA; /* set this visit (the tests: off and on again in the room) */
 
 /* LW(0..2) where it floats */
 static EVT_BEGIN(db_spawn)
@@ -367,8 +370,8 @@ static float floorAt(float x, float y, float z) {
     return hy;
 }
 
-static char sMap[16];
-static int sAsked, sRoomFrames;
+static char sMap[16] PORT_STATE_DATA;
+static int sAsked PORT_STATE_DATA, sRoomFrames PORT_STATE_DATA;
 
 static void spawn(void) {
     const char* test = getenv("TTYD_DARKBOO_SPOT");
@@ -499,7 +502,7 @@ static void frameHook(void) {
     tripFrame();
     {
         static int sReadySaid;
-        if (!sReadySaid && portDarkBooDue()) {
+        if (!sReadySaid && portDarkBooDue() && !portGameLends(PORT_LEND_WORDS)) { /* (by the file's own story) */
             sReadySaid = 1;
             portDiscoverReady(KEY); /* (its notice and Things to try once it can be met: after the story) */
         }

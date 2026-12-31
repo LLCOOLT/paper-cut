@@ -8,6 +8,7 @@
 #include "mario/mariost.h"
 
 static int sLinked;
+static const char *sName, *sDesc; /* its words in the remake (their tags) */
 
 void portGoldBumpFill(void) {
     ItemData* d = &itemDataTable[PORT_ITEM_GOLD_BUMP];
@@ -21,13 +22,19 @@ void portGoldBumpFill(void) {
 }
 
 void portGoldBumpSetLinked(const char* nameTag, const char* descTag) {
-    ItemData* d = &itemDataTable[PORT_ITEM_GOLD_BUMP];
     sLinked = nameTag != NULL && descTag != NULL;
-    if (sLinked) {
-        d->name = nameTag;
-        d->description = d->menu_description = descTag;
-    }
+    sName = nameTag, sDesc = descTag;
+    portGoldBumpKeep();
     /* (unlinked again: the words stay, for an Important Things page still open) */
+}
+
+/* the row is a save state's: one made before the remake was linked puts the plain bump's words back */
+void portGoldBumpKeep(void) {
+    ItemData* d = &itemDataTable[PORT_ITEM_GOLD_BUMP];
+    if (sLinked && d->name != sName) {
+        d->name = sName;
+        d->description = d->menu_description = sDesc;
+    }
 }
 
 int portGoldBumpLinked(void) {

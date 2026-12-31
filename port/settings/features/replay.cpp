@@ -26,7 +26,10 @@
 //   files and the classic randomizer's start take them, whatever this
 //   player's randomizer.json has), then the file's format and game logic
 //   ("VERS", u32 8, u32 format, u32 logic: port/include/port/replay_compat.h;
-//   files before 0.6.0 have none, and are known by their version string).
+//   files before 0.6.0 have none, and are known by their version string), then,
+//   when a file loaded in it was saved in a chapter played again, "CHAP" and
+//   bytes, one for each file loaded (portReplayChapters; 1.0 on, older builds
+//   leave what follows VERS).
 #include "../../archipelago/ttyd_rando.h"
 #include "port/mem_guard.h"
 #include "port/boards.h"
@@ -80,6 +83,7 @@ using portui::hint;
 extern "C" {
 void CARDSetBasePath(const char* path, int chan); // Aurora (dolphin/card.h)
 void portLockstepBegin(long long base);             // os_time_aurora.c
+void portLockstepEnd(void);
 long long portRealTime(void);
 void portRestartForReplay(void); // restart.cpp
 int seqGetSeq(void);             // seqdrv.c (0 the logos)
@@ -222,6 +226,7 @@ struct Replay {
   // format from its version string and its logic 0 (portReplayCompat places it by the version string)
   int format = PORT_REPLAY_FORMAT;
   int logic = PORT_GAME_LOGIC;
+  std::string chapters; // the chapter played again each file loaded in it went on in (portReplayChapters), "" none
   // a later Paper Cut's file (a magic after PCRPLAY2): only its version string is read
   bool newerFile = false;
 };
@@ -230,6 +235,7 @@ constexpr char kModeTag[4] = {'M', 'O', 'D', 'E'};
 constexpr char kMasterQuestTag[4] = {'M', 'Q', 'S', 'T'};
 constexpr char kRandoTag[4] = {'R', 'A', 'N', 'D'};
 constexpr char kVersTag[4] = {'V', 'E', 'R', 'S'};
+constexpr char kChapterTag[4] = {'C', 'H', 'A', 'P'};
 
 // the ghost track's length at p (ghost_aurora.c's layout), or left when it can't be told
 size_t ghostLength(const unsigned char* p, size_t left) {
@@ -314,6 +320,10 @@ std::string encode(const Replay& r) {
   w.u32(8);
   w.u32(PORT_REPLAY_FORMAT);
   w.u32(static_cast<unsigned>(r.logic > 0 ? r.logic : 0));
+  if (!r.chapters.empty()) {
+    w.b.append(kChapterTag, 4);
+    w.bytes(r.chapters);
+  }
   return w.b;
 }
 
@@ -440,6 +450,10 @@ bool decode(const std::string& data, Replay& r, bool headerOnly = false) {
       rd = vr;
     }
   }
+  if (rd.ok && rd.left >= 8 && std::memcmp(rd.p, kChapterTag, 4) == 0) {
+    Reader cr{rd.p + 4, rd.left - 4};
+    r.chapters = cr.bytes();
+  }
   return rd.ok;
 }
 
@@ -471,11 +485,18 @@ std::string refusal(const Replay& r, PortReplayCompat compat) {
     return {};
   }
 }
+std::string otherDisc(const Replay& r) {
+  char text[200];
+  std::snprintf(text, sizeof(text), portTr("Made with another release's disc (%s): it can't be played here."),
+                r.game.c_str());
+  return text;
+}
 
 // --- where things are ---
 
 std::string replayDir() { return std::string(portSettingsUserPath()) + "/replays"; }
 std::string playDir() { return replayDir() + "/.playback"; } // a playback's card and save
+std::string sPlayCardDir; // ... that card's folder, once it is written (portReplayCardDir)
 
 std::string gameId() {
   char id[8];
@@ -586,12 +607,19 @@ std::string stopAndSave() {
     return {};
   }
   portReplayRecordEnd();
+  if (portStateSyncBattlePlayers() == 0) {
+    portLockstepEnd(); // the game's own clock again (a shared battle under way gives it back as it ends)
+  }
+  portRandoSettingsForRun({}); // (he plays on: his own again, for a new file and the Randomizer page)
   size_t runCount = 0, checkCount = 0;
   const PortReplayRun* runs = portReplayRuns(&runCount);
   const PortReplayCheck* checks = portReplayChecks(&checkCount);
   sRec.runs.assign(runs, runs + runCount);
   sRec.checks.assign(checks, checks + checkCount);
   sRec.frames = portReplayFrame();
+  size_t chapterCount = 0;
+  const unsigned char* chapters = portReplayChapters(&chapterCount);
+  sRec.chapters.assign(reinterpret_cast<const char*>(chapters), chapterCount);
   sRec.name = sName[0] != '\0' ? sName : "Replay";
   sRec.ghost.assign(portGhostBlob(nullptr, 0), '\0'); // where Mario was, for ghost races
   if (!sRec.ghost.empty()) {
@@ -683,7 +711,6 @@ void beginRecording() {
   std::fflush(stdout);
 }
 
-// a playback's start, at start-up (race: a ghost race's, from the same start); false: the game starts as usual
 // tests ($TTYD_GHOST_RACE_EXIT): a race that can't begin would never reach its exit frame (the program only ends
 // N frames INTO a race): ended at once, failing, instead of running to the test's timeout
 void raceTestCantBegin() {
@@ -694,16 +721,21 @@ void raceTestCantBegin() {
   }
 }
 
-bool beginPlayback(const char* path, bool race = false) {
+// Whether this start's replay can be played (race: raced) here, sPlay and the ghost read; sMessage says why not. Asked
+// before the mods and the randomizer are in place (portReplayEarly) and before anything of the replay's is: a refused
+// one's randomizer stayed for the run, and the player's own file was played and saved with its items moved
+bool playbackReady(const char* path, bool race) {
   sPlayPath = path;
   if (!decode(readFile(path), sPlay)) {
     std::printf("[replay] %s isn't a replay (or isn't whole)\n", path);
     std::fflush(stdout);
+    sMessage = portTr("This file isn't a replay, or isn't whole.");
     return false;
   }
   if (sPlay.game != gameId()) {
     std::printf("[replay] refused: made with the disc %s, this is %s\n", sPlay.game.c_str(), gameId().c_str());
     std::fflush(stdout);
+    sMessage = otherDisc(sPlay);
     return false;
   }
   // another version's: the same game logic plays in step; an earlier or later release's doesn't (a race
@@ -728,6 +760,21 @@ bool beginPlayback(const char* path, bool race = false) {
   if (sPlay.format < PORT_REPLAY_FORMAT) {
     std::printf("[replay] an older file (format %d): read as this one's\n", sPlay.format);
   }
+  if (race) {
+    const std::string ghost = ghostOf(path, sPlay);
+    if (!portGhostRaceBegin(reinterpret_cast<const unsigned char*>(ghost.data()), ghost.size(), sPlay.name.c_str())) {
+      std::printf("[replay] %s has no ghost to race\n", path);
+      std::fflush(stdout);
+      sMessage = portTr("This file isn't a replay, or isn't whole.");
+      return false;
+    }
+  }
+  return true;
+}
+bool sPlayReady; // ... it can (portReplayEarly)
+
+void beginPlayback(const char* path, bool race) {
+  const PortReplayCompat compat = compatOf(sPlay);
   sVersionDiffers = compat == PORT_REPLAY_UNKNOWN;
   sModsDiffer = sPlay.mods != modsList();
   if (sVersionDiffers) {
@@ -789,6 +836,8 @@ bool beginPlayback(const char* path, bool race = false) {
     }
   }
   CARDSetBasePath(base.c_str(), -1);
+  sPlayCardDir = dir;
+  portReplayApartBegin(); // (a race too: its game is the recording's, with this player at the controls)
   if (sPlay.start == 1 && !sPlay.save.empty()) {
     const std::string save = base + "/start.gci";
     writeFile(save, sPlay.save);
@@ -800,23 +849,18 @@ bool beginPlayback(const char* path, bool race = false) {
   }
   if (race) {
     // a ghost race: the same start, the player's own input, the replay's Mario drawn as a ghost (its own track,
-    // or the one a playback kept beside it)
-    const std::string ghost = ghostOf(path, sPlay);
-    if (!portGhostRaceBegin(reinterpret_cast<const unsigned char*>(ghost.data()), ghost.size(), sPlay.name.c_str())) {
-      std::printf("[replay] %s has no ghost to race\n", path);
-      raceTestCantBegin();
-    }
+    // or the one a playback kept beside it: begun in playbackReady)
     std::fflush(stdout);
-    return true;
+    return;
   }
   // (no ghost of its own nor beside it: its Mario kept as it plays, for a race once it has played to its end)
   sMakingGhost = sPlay.ghost.empty() && sidecarGhost(path).empty();
   portGhostMakeFromPlayback(sMakingGhost ? 1 : 0);
   portReplayPlayBegin(sPlay.runs.data(), sPlay.runs.size(), sPlay.checks.data(), sPlay.checks.size());
+  portReplayChaptersSet(reinterpret_cast<const unsigned char*>(sPlay.chapters.data()), sPlay.chapters.size());
   std::printf("[replay] playing %s: '%s', %s, from %s\n", path, sPlay.name.c_str(), sPlay.date.c_str(),
               sPlay.start ? "a save" : "the title");
   std::fflush(stdout);
-  return true;
 }
 
 // --- restarts ---
@@ -824,9 +868,19 @@ bool beginPlayback(const char* path, bool race = false) {
 // (not online: "sync what matters" merges from the other game, which a replay can't play back)
 bool canRestart() { return portRestartSupported() && !portStateSyncOn(); }
 
-// start the game again recording: from quick resume's save (where the player is), or the title
-void restartRecording(bool fromSave) {
+// (each writes where the player is first, whatever quick resume's setting: restart.cpp's keepPlay. env=value: one more
+// thing for its start. Set here, before the restart is asked for: with the card idle that call never comes back, and what
+// was added after it reached no start, so no run had a board, none was uploaded and no export said its end)
+void nextEnv(const char* env, const std::string& value) {
   sNextEnv.clear();
+  if (env != nullptr) {
+    sNextEnv.emplace_back(env, value);
+  }
+}
+
+// start the game again recording: from quick resume's save (where the player is), or the title
+void restartRecording(bool fromSave, const char* env = nullptr, const std::string& value = {}) {
+  nextEnv(env, value);
   sNextEnv.emplace_back("TTYD_REPLAY_RECORD", "1");
   sNextEnv.emplace_back("TTYD_REPLAY_NAME", sName);
   if (fromSave) {
@@ -842,8 +896,8 @@ void restartRecording(bool fromSave) {
   portRestartForReplay();
 }
 
-void restartPlaying(const std::string& path) {
-  sNextEnv.clear();
+void restartPlaying(const std::string& path, const char* env = nullptr, const std::string& value = {}) {
+  nextEnv(env, value);
   sNextEnv.emplace_back("TTYD_REPLAY_PLAY", path);
   portRestartForReplay();
 }
@@ -868,6 +922,16 @@ void restartExporting(const std::string& path, const std::string& out, int heigh
 std::string sVideoFolder;
 std::string sVideoNotice;
 Uint64 sVideoNoticeAt;
+bool sVideoNoticeSoon; // (why the replay or race asked for isn't played, said the same way: over the title already, where
+                       // the player waits for it)
+
+// the start that came for a replay, a race or an export goes on without it: said over the game (sMessage: it was in the
+// Replays section alone, and the title came up as if nothing had been asked)
+void refusedNotice() {
+  sVideoNotice = sMessage;
+  sVideoNoticeAt = 0;
+  sVideoNoticeSoon = true;
+}
 // the Replays section's video size: 0 720p, 1 1080p (kept in settings.txt)
 int* videoHeight() {
   static int* sHeight = portSettingsDeclare("video_height", 0, 0, 1);
@@ -899,13 +963,16 @@ void videoResult() {
     const size_t slash = rest.find_last_of("/\\");
     sVideoFolder = kind == "png" || slash == std::string::npos ? rest : rest.substr(0, slash);
   }
+  std::printf("[replay] the last export's end: %s\n", kind.c_str());
+  std::fflush(stdout);
   sVideoNotice = sMessage;
   sVideoNoticeAt = 0; // (its seconds from when it can show: drawVideoNotice)
+  sVideoNoticeSoon = false;
 }
 
 // out of a playback: the game as it was before it (quick resume's save, when there's one)
-void restartLeaving() {
-  sNextEnv.clear();
+void restartLeaving(const char* env = nullptr, const std::string& value = {}) {
+  nextEnv(env, value);
   char path[1024], sidecar[1024];
   portResumePath(path, sizeof(path), portVersionSelf()->id, 0);
   portResumePath(sidecar, sizeof(sidecar), portVersionSelf()->id, 1);
@@ -1003,10 +1070,7 @@ bool playable(const Entry& e, std::string& why) {
     return false;
   }
   if (e.head.game != gameId()) {
-    char text[200];
-    std::snprintf(text, sizeof(text), portTr("Made with another release's disc (%s): it can't be played here."),
-                  e.head.game.c_str());
-    why = text;
+    why = otherDisc(e.head);
     return false;
   }
   if (e.compat != PORT_REPLAY_SAME && e.compat != PORT_REPLAY_UNKNOWN) {
@@ -1312,13 +1376,17 @@ void drawVideoNotice() {
   if (sVideoNotice.empty()) {
     return;
   }
-  if (sVideoNoticeAt == 0 && seqGetSeq() != 2) { // (2: SEQ_GAME)
+  if (sVideoNoticeAt == 0 && seqGetSeq() != 2 && !(sVideoNoticeSoon && seqGetSeq() == 1)) { // (2: SEQ_GAME, 1: SEQ_TITLE)
     // (once the game is under way: over the logos its 8 s ran out unseen, and over the title it lay on the
     // PAPER MARIO logo for its whole time, u13_a)
     return;
   }
   if (sVideoNoticeAt == 0) {
     sVideoNoticeAt = SDL_GetTicks();
+    if (sVideoNoticeSoon) {
+      std::printf("[replay] said over the game: %s\n", sVideoNotice.c_str());
+      std::fflush(stdout);
+    }
   }
   if (SDL_GetTicks() - sVideoNoticeAt > 8000) {
     sVideoNotice.clear();
@@ -1410,6 +1478,9 @@ void frame(int pageOpen) {
                                           ? "Run finished and saved: check and upload it in Modes > Leaderboards."
                                           : "The run ended before its end: saved as a replay, not for the board.")) +
                    " " + path;
+        if (const char* why = portBoardRunWhy(); state == PORT_BOARD_RUN_FAILED && why != nullptr) {
+          sMessage = std::string(portTr(why)) + " " + sMessage; // (its start was refused: a chapter's)
+        }
       }
       if (sExit) {
         portMemGuardQuit(); // (the memory guard's record and the run's peak: a clean end)
@@ -1469,10 +1540,6 @@ void frame(int pageOpen) {
 
 int event(const void* sdlEvent) {
   const SDL_Event* e = static_cast<const SDL_Event*>(sdlEvent);
-  if (e->type == SDL_EVENT_QUIT || e->type == SDL_EVENT_TERMINATING) {
-    stopAndSave(); // a recording under way kept
-    return 0;
-  }
   if (portVideoExporting() && e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && e->key.key == SDLK_ESCAPE) {
     portVideoExportCancel(); // (the export's end: then the game starts again as it was, video_export.cpp)
     return 1;
@@ -1654,26 +1721,27 @@ const bool sAdded = [] {
 
 } // namespace
 
-// At start-up before the mods (main_aurora.c): a playback's randomizer settings, so the
-// classic randomizer applies the recording's at the start (portApInit) as it did there
+// At start-up before the mods (main_aurora.c): whether this start's replay can be played, and then its randomizer
+// settings, so the classic randomizer applies the recording's at the start (portApInit) as it did there
 extern "C" void portReplayEarly(void) {
   const char* play = SDL_getenv("TTYD_REPLAY_PLAY");
-  if (play == nullptr || play[0] == '\0') {
+  const bool race = play == nullptr || play[0] == '\0';
+  if (race) {
     play = SDL_getenv("TTYD_GHOST_RACE");
   }
   if (play == nullptr || play[0] == '\0') {
     return;
   }
-  Replay r;
-  if (decode(readFile(play), r) && r.hasRando) {
-    portRandoSettingsForRun(r.rando);
+  sPlayReady = playbackReady(play, race);
+  if (sPlayReady && sPlay.hasRando) {
+    portRandoSettingsForRun(sPlay.rando);
   }
 }
 
 extern "C" void portReplayStartup(void) {
   videoResult(); // the last export's, said after its restart
   if (const char* play = SDL_getenv("TTYD_REPLAY_PLAY"); play != nullptr && play[0] != '\0') {
-    if (!beginPlayback(play)) {
+    if (!sPlayReady) { // (the game starts as usual)
       if (SDL_getenv("TTYD_REPLAY_EXIT") != nullptr) {
         // tests: a playback that can't begin would never finish
         std::printf("[replay] test: the playback didn't begin\n");
@@ -1683,26 +1751,30 @@ extern "C" void portReplayStartup(void) {
       if (const char* video = SDL_getenv("TTYD_VIDEO_EXPORT"); video != nullptr && video[0] != '\0') {
         sMessage = std::string(portTr("The video couldn't be exported:")) + " " + sMessage;
       }
+      refusedNotice();
     } else {
+      beginPlayback(play, false);
       portVideoExportStartup(sPlay.name.c_str()); // a replay saved as a video ($TTYD_VIDEO_EXPORT)
     }
   } else if (const char* race = SDL_getenv("TTYD_GHOST_RACE"); race != nullptr && race[0] != '\0') {
-    if (!beginPlayback(race, true)) {
+    if (sPlayReady) {
+      beginPlayback(race, true);
+    } else {
       raceTestCantBegin();
+      refusedNotice();
     }
   } else if (SDL_getenv("TTYD_REPLAY_RECORD") != nullptr) {
     beginRecording();
   }
 }
 
-extern "C" void portReplaySaveIfRecording(void) { stopAndSave(); }
+extern "C" const char* portReplayCardDir(void) { return sPlayCardDir.c_str(); }
+
+extern "C" int portReplaySaveIfRecording(void) { return stopAndSave().empty() ? 0 : 1; }
 
 // a replay's export done (video_export.cpp): the game starts again as it was, with env=value for its start
 extern "C" void portReplayLeaveWith(const char* env, const char* value) {
-  restartLeaving();
-  if (env != nullptr) {
-    sNextEnv.emplace_back(env, value != nullptr ? value : "");
-  }
+  restartLeaving(env, value != nullptr ? value : "");
 }
 
 extern "C" int portReplayRestartRecording(const char* name, int fromSave) {
@@ -1723,8 +1795,7 @@ extern "C" int portReplayRestartForBoard(int board, const char* name) {
     return 0;
   }
   std::snprintf(sName, sizeof(sName), "%s", name != nullptr && name[0] != 0 ? name : portBoardTitle(board));
-  restartRecording(true);
-  sNextEnv.emplace_back("TTYD_BOARD_RUN", std::to_string(board));
+  restartRecording(true, "TTYD_BOARD_RUN", std::to_string(board));
   return 1;
 }
 
@@ -1732,10 +1803,7 @@ extern "C" int portReplayRestartPlay(const char* path, const char* env, const ch
   if (!portReplayCanRestart()) {
     return 0;
   }
-  restartPlaying(path);
-  if (env != nullptr) {
-    sNextEnv.emplace_back(env, value != nullptr ? value : "1");
-  }
+  restartPlaying(path, env, value != nullptr ? value : "1");
   return 1;
 }
 

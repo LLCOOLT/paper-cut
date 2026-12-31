@@ -74,6 +74,18 @@ unsigned portRandoPoolHeld(void);
 int portRandoPoolDazzle(int n);
 void portRandoPoolRunDazzle(const short items[15]);
 int portOpenDazzleItem(int n); /* open_world.cpp */
+/* The built-in randomizer's Dazzle trades as the game's does: every reward not taken yet is in his list at once, each
+ * at its own Star Pieces (the game's own prices, 100 in all), taken in any order (GitHub #163; up to 0.7.1 one after
+ * another, as an Archipelago seed's still are: its logic counts them so). Nothing a seed needs is ever at his place.
+ * Left: how many; 0 with none, or when he isn't the randomizer's (portRandoPoolDazzle(0..14) all 0).
+ * Row: the row'th of them (the cheapest first), its number 0..14, item and price; -1 past the end.
+ * Pick: the row chosen, for a reward there twice; Take: the item bought (the pick's when it is that item, else the
+ * cheapest of that item), 1 when it was one of his. Taken: reward n is (the tracker's) */
+int portRandoDazzleLeft(void);
+int portRandoDazzleRow(int row, int* item, int* price);
+void portRandoDazzlePick(int row);
+int portRandoDazzleTake(int item);
+int portRandoDazzleTaken(int n);
 int portRandoPoolKerstiLocked(void);
 /* this file's Crystal Stars lie anywhere: a star held isn't its chapter done (portOpenChapterEnded) */
 int portRandoPoolStars(void);
@@ -82,7 +94,8 @@ const char* portRandoPoolMsg(const char* tag);
 /* a find's name for the logs (rando_gen.h's setFindNames), "" when there is none */
 const char* portRandoPoolLogName(int item);
 /* evt_sub.c's Crystal Star scene: args[0] the chapter whose star it hands out; args[1] gets 1 when this file has
- * something else there (given now), 0: the scene as the game has it */
+ * something else there (given now: its own seed's, or an Archipelago seed's by its Star Shuffle), 0: the scene as the
+ * game has it */
 int portEvtRandoStarPlace(struct EventEntry* event, int isFirstCall);
 
 /* the C++ side (open_world.cpp): this open-world file's seed placed item `rom` somewhere; the item at chapter's

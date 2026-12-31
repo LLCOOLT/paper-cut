@@ -60,65 +60,130 @@ static int roomIndex(const char* map) {
 }
 
 /* the record as of the save file's last save (file<N>.saved.txt): what a load of the file reads,
-   so rooms seen after it (then a Game Over, or a reset) don't count for the file */
+   so rooms seen after it (then a Game Over, or a reset) don't count for the file.
+   Its line "s 1" says that every save writes it. 0.6.0's autosave didn't: its copy is as of the last Save Block, and
+   the places seen since were gone at the next load, also the first one after an update. So one without the line has
+   the whole record's added (portAreaMapsFileLoaded) */
 static void savedPath(char* out, size_t size, int slot) {
     snprintf(out, size, "%s/AreaMaps/%s/file%d.saved.txt", portPracticeUserDir(), PORT_GAME_ID, slot + 1);
 }
 
-static void writeRecord(const char* path) {
+typedef struct Maps { /* what a record has */
+    const unsigned char *visited, *taken, *mine, *mineWay;
+    const char* name;
+    int saved; /* the copy as of the card's save */
+} Maps;
+
+/* 1 written (or there is none to write), 0: couldn't be */
+static int writeRecord(const char* path, const Maps* m) {
     FILE* f;
     int i;
     if (path[0] == '\0') {
-        return;
+        return 1;
     }
     portPracticeGameDir("AreaMaps");
-    f = portFileWriteOpen(path, "w");
+    f = portRecordWriteOpen(path);
     if (f == NULL) {
-        return;
+        return 0;
     }
-    fprintf(f, "name=%s\n", sName);
+    fprintf(f, "name=%s\n%s", m->name, m->saved ? "s 1\n" : "");
     for (i = 0; i < portAreaRoomCount && i < ROOMS_MAX; i++) {
-        if (sVisited[i]) {
+        if (m->visited[i]) {
             fprintf(f, "v %s\n", portAreaRooms[i].map);
         }
     }
     for (i = 0; i < portAreaExitCount && i < EXITS_MAX; i++) {
-        if (sTaken[i]) {
+        if (m->taken[i]) {
             fprintf(f, "e %s %s\n", portAreaRooms[portAreaExits[i].room].map, portAreaExits[i].hit);
         }
     }
     for (i = 0; i < portAreaRoomCount && i < ROOMS_MAX; i++) {
-        if (sMine[i]) {
+        if (m->mine[i]) {
             fprintf(f, "m %s\n", portAreaRooms[i].map);
         }
     }
     for (i = 0; i < portAreaExitCount && i < EXITS_MAX; i++) {
-        if (sMineWay[i]) {
+        if (m->mineWay[i]) {
             fprintf(f, "w %s %s\n", portAreaRooms[portAreaExits[i].room].map, portAreaExits[i].hit);
         }
     }
-    portRecordWriteClose(f, path, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+    return portRecordWriteClose(f, path, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+}
+
+static char sUnread[1024]; /* the record that was to be read for this file and couldn't be: it isn't whole here yet */
+static int sSavedWaits;    /* a save's copy (savedWrite) waits for it too: what it has goes into that as well (fileAgain) */
+static void savedWrite(void);
+
+static int unread(void) {
+    char prev[1100];
+    if (sUnread[0] != '\0') {
+        portRecordBackupPath(sUnread, prev, sizeof(prev));
+        if (portPathKind(sUnread) == 0 && portPathKind(prev) == 0) {
+            sUnread[0] = '\0'; /* (gone meanwhile, another file's after all: what is here is all there is) */
+            if (sSavedWaits) {
+                sSavedWaits = 0;
+                savedWrite();
+            }
+        }
+    }
+    return sUnread[0] != '\0';
 }
 
 static void save(void) {
-    writeRecord(sPath);
+    const Maps now = {sVisited, sTaken, sMine, sMineWay, sName, 0};
+    if (unread()) {
+        sDirty = 1;
+    } else if (!writeRecord(sPath, &now)) {
+        sDirty = 1; /* (a full disk, a file held: a room seen now may not be seen again) */
+        portRecordOwed(save);
+    }
+}
+
+/* the slot saved into last, and the record as it was then: written later (a full disk, another program), it still has
+   none of the rooms seen since */
+static int sSavedSlot;
+static struct {
+    unsigned char visited[ROOMS_MAX], taken[EXITS_MAX], mine[ROOMS_MAX], mineWay[EXITS_MAX];
+    char name[32];
+} sSaved;
+static void savedWrite(void) {
+    const Maps then = {sSaved.visited, sSaved.taken, sSaved.mine, sSaved.mineWay, sSaved.name, 1};
+    char path[1024];
+    if (unread()) {
+        sSavedWaits = 1; /* (not whole here yet: the copy stays as it was) */
+        return;
+    }
+    savedPath(path, sizeof(path), sSavedSlot);
+    if (!writeRecord(path, &then)) {
+        portRecordOwed(savedWrite);
+    }
 }
 
 void portAreaMapsCardWrite(int slot) {
-    char path[1024];
-    if (slot < 0 || slot > 3 || sPath[0] == '\0') {
+    if (slot < 0 || slot > 3 || sPath[0] == '\0' || portReplayApart()) {
         return;
     }
-    savedPath(path, sizeof(path), slot);
-    writeRecord(path);
+    if (!portFileInPlay()) {
+        /* (a new game's, at its name entry: the tables are still those of the file played before it, and the new one
+           had that one's places for good when it was next loaded with no save of its own yet) */
+        portAreaMapsCardErase(slot);
+        return;
+    }
+    sSavedSlot = slot;
+    memcpy(sSaved.visited, sVisited, sizeof(sVisited));
+    memcpy(sSaved.taken, sTaken, sizeof(sTaken));
+    memcpy(sSaved.mine, sMine, sizeof(sMine));
+    memcpy(sSaved.mineWay, sMineWay, sizeof(sMineWay));
+    memcpy(sSaved.name, sName, sizeof(sName));
+    savedWrite();
 }
 
 void portAreaMapsCardCopy(int from, int to) {
     char a[1024], b[1024], buf[4096];
     FILE *in, *out;
     size_t n;
-    if (from < 0 || from > 3 || to < 0 || to > 3 || from == to) {
-        return;
+    if (from < 0 || from > 3 || to < 0 || to > 3 || from == to || portReplayApart()) {
+        return; /* (a replay's or a race's card isn't the player's) */
     }
     savedPath(a, sizeof(a), from);
     savedPath(b, sizeof(b), to);
@@ -142,7 +207,7 @@ void portAreaMapsCardCopy(int from, int to) {
 
 void portAreaMapsCardErase(int slot) {
     char path[1024];
-    if (slot >= 0 && slot <= 3) {
+    if (slot >= 0 && slot <= 3 && !portReplayApart()) {
         char prev[1100];
         savedPath(path, sizeof(path), slot);
         portRemove(path);
@@ -151,7 +216,7 @@ void portAreaMapsCardErase(int slot) {
     }
 }
 
-static void readRecord(FILE* f, int anyName);
+static int readRecord(FILE* f);
 
 static int sLatestNext;
 
@@ -159,9 +224,49 @@ void portAreaMapsLatestNext(void) {
     sLatestNext = 1;
 }
 
+static void join(unsigned char* to, const unsigned char* more, int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        to[i] |= more[i];
+    }
+}
+
+/* the record of the file played couldn't be read as it was loaded, and can be now */
+static void fileAgain(FILE* f, const char* path) {
+    unsigned char visited[ROOMS_MAX], taken[EXITS_MAX], mine[ROOMS_MAX], mineWay[EXITS_MAX];
+    if (strcmp(path, sUnread) != 0) {
+        return;
+    }
+    sUnread[0] = '\0';
+    memcpy(visited, sVisited, sizeof(visited));
+    memcpy(taken, sTaken, sizeof(taken));
+    memcpy(mine, sMine, sizeof(mine));
+    memcpy(mineWay, sMineWay, sizeof(mineWay));
+    memset(sVisited, 0, sizeof(sVisited));
+    memset(sTaken, 0, sizeof(sTaken));
+    memset(sMine, 0, sizeof(sMine));
+    memset(sMineWay, 0, sizeof(sMineWay));
+    (void)readRecord(f);
+    if (sSavedWaits) {
+        /* (a save made meanwhile: the rooms as they were then, and what the file had been in before) */
+        join(sSaved.visited, sVisited, ROOMS_MAX);
+        join(sSaved.taken, sTaken, EXITS_MAX);
+        join(sSaved.mine, sMine, ROOMS_MAX);
+        join(sSaved.mineWay, sMineWay, EXITS_MAX);
+        sSavedWaits = 0;
+        savedWrite();
+    }
+    join(sVisited, visited, ROOMS_MAX);
+    join(sTaken, taken, EXITS_MAX);
+    join(sMine, mine, ROOMS_MAX);
+    join(sMineWay, mineWay, EXITS_MAX);
+    sDirty = 1;
+}
+
 void portAreaMapsFileLoaded(void) {
-    char saved[1024];
+    char saved[1024], shown[64], other[40];
     FILE* f;
+    int whole = 1;
     const int latest = sLatestNext;
     sLatestNext = 0;
     memset(sVisited, 0, sizeof(sVisited));
@@ -169,14 +274,17 @@ void portAreaMapsFileLoaded(void) {
     memset(sMine, 0, sizeof(sMine));
     memset(sMineWay, 0, sizeof(sMineWay));
     sLast = -1;
-    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3 || portReplayPlaying()) {
+    sUnread[0] = '\0';
+    sSavedWaits = 0;
+    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3 || portReplayApart()) {
         sPath[0] = '\0'; /* (a replay's start, maybe another player's: no file's record meanwhile) */
         return;
     }
     snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
     snprintf(sPath, sizeof(sPath), "%s/AreaMaps/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
              (int)gp->lastSlot + 1);
-    snprintf(sFile, sizeof(sFile), portTr("File %d (%s)"), (int)gp->lastSlot + 1, sName);
+    portTextFromGame(sName, shown, sizeof(shown)); /* (sFile is for Paper Cut's own page: UTF-8, the name in it too) */
+    snprintf(sFile, sizeof(sFile), portTr("File %d (%s)"), (int)gp->lastSlot + 1, shown);
     if (portFileNewGame()) {
         /* a new game in the file (story 0: the file select's new game, as the speedrun timer's):
            its map starts again, whatever the file's last game had seen under the same name; that one set aside */
@@ -189,30 +297,61 @@ void portAreaMapsFileLoaded(void) {
        card's save dropped every room seen since, and the next write put that over the whole record: Fast
        travel forgot places, a player's report, 0.6.0 Android) */
     /* (either one whatever the name in it, and read from its backup if damaged: port/record_file.h) */
-    f = latest ? NULL : portRecordOpen(saved, sName, "area maps", NULL, 0);
+    f = latest ? NULL : portRecordOpen(saved, sName, "area maps", NULL, 0, fileAgain);
+    if (f == NULL && !latest && portRecordHeld(saved)) {
+        snprintf(sUnread, sizeof(sUnread), "%s", saved);
+        return;
+    }
     /* (the whole record is this one from here on: it may be of a new game begun in this file and never saved, which
        Continue would have taken for this file's) */
     sDirty = f != NULL;
     if (f == NULL) {
         /* (a record from before the saved copies: the file's whole record) */
-        f = portRecordOpen(sPath, sName, "area maps", NULL, 0);
+        f = portRecordOpen(sPath, sName, "area maps", NULL, 0, fileAgain);
+        if (f == NULL && portRecordHeld(sPath)) {
+            snprintf(sUnread, sizeof(sUnread), "%s", sPath);
+        }
     }
     if (f != NULL) {
-        readRecord(f, 0);
+        whole = readRecord(f) || !sDirty; /* (sDirty: it is the saved copy) */
+        fclose(f);
+    }
+    if (!whole) {
+        /* (a copy from before the "s" line may be older than the card's save: the whole record's places too, if it is
+           this player's) */
+        f = portRecordOpen(sPath, sName, "area maps", other, sizeof(other), fileAgain);
+        if (f == NULL && portRecordHeld(sPath)) {
+            snprintf(sUnread, sizeof(sUnread), "%s", sPath); /* (fileAgain adds it) */
+        } else if (f != NULL) {
+            if (other[0] == '\0') {
+                (void)readRecord(f);
+            }
+            fclose(f);
+        }
+    }
+    {
+        /* (in a player's report: were his places gone from the disk, or only not shown?) */
+        int i, n = 0;
+        for (i = 0; i < portAreaRoomCount && i < ROOMS_MAX; i++) {
+            n += sVisited[i];
+        }
+        printf("[areamaps] file %d loaded: %d places (%s%s)\n", (int)gp->lastSlot + 1, n,
+               sDirty ? "as of its save" : "the whole record", !whole ? ", the whole record's too" : "");
+        fflush(stdout);
     }
 }
 
-/* the record in f into the tables (cleared before); anyName: whatever its name (tests) */
-static void readRecord(FILE* f, int anyName) {
+/* the record in f added to the tables; 1 when it says that every save writes it ("s 1", savedPath) */
+static int readRecord(FILE* f) {
     char line[128];
-    int mine = 0, i;
-    (void)anyName;
+    int mine = 0, everySave = 0, i;
     while (fgets(line, sizeof(line), f) != NULL) {
         char a[32], b[32];
         line[strcspn(line, "\r\n")] = '\0';
         if (strncmp(line, "name=", 5) == 0) {
             continue; /* (a file's record under another name is kept as the file's: port/record_file.h) */
         }
+        everySave |= line[0] == 's' && line[1] == ' ';
         if ((line[0] == 'v' || line[0] == 'm') && sscanf(line + 1, " %31s", a) == 1) {
             const int r = roomIndex(a);
             if (r >= 0) {
@@ -229,17 +368,17 @@ static void readRecord(FILE* f, int anyName) {
             mine |= line[0] == 'w';
         }
     }
-    fclose(f);
     if (!mine) {
         /* a record from before Mario's own (0.4): its rooms and ways are his, but for the
          * X-Naut Fortress, where only Peach goes before chapter 7 */
         for (i = 0; i < portAreaRoomCount && i < ROOMS_MAX; i++) {
-            sMine[i] = sVisited[i] && strcmp(portAreaRooms[i].area, "aji") != 0;
+            sMine[i] |= sVisited[i] && strcmp(portAreaRooms[i].area, "aji") != 0;
         }
         for (i = 0; i < portAreaExitCount && i < EXITS_MAX; i++) {
-            sMineWay[i] = sTaken[i] && sMine[portAreaExits[i].room];
+            sMineWay[i] |= sTaken[i] && sMine[portAreaExits[i].room];
         }
     }
+    return everySave;
 }
 
 /* The areas' names as the game's Journal has them (menu_monosiri_<area>), in
@@ -442,7 +581,8 @@ void portAreaMapsFrame(void) {
         FILE* f = portFopen(getenv("TTYD_AREA_RECORD"), "r");
         sTestRecord = 1;
         if (f != NULL) {
-            readRecord(f, 1);
+            (void)readRecord(f);
+            fclose(f);
             printf("[areamaps] record %s read\n", getenv("TTYD_AREA_RECORD"));
             fflush(stdout);
         }

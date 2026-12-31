@@ -21,7 +21,7 @@ static void runPath(char* out, size_t size) {
 
 int pit1000SaveWrite(const Pit1000Save* s, const PortLentKeep* k) {
     char p[1024];
-    if (portReplayPlaying()) {
+    if (portReplayApart()) {
         return 1;
     }
     runPath(p, sizeof(p));
@@ -41,7 +41,7 @@ int pit1000SaveRead(Pit1000Save* s, PortLentKeep* k) {
 
 void pit1000SaveRemove(void) {
     char p[1024];
-    if (portReplayPlaying()) {
+    if (portReplayApart()) {
         return;
     }
     runPath(p, sizeof(p));
@@ -151,7 +151,7 @@ void pit1000HistoryWrite(const PortPit1000Run* r) {
     char p[1024], cause[64];
     FILE* f;
     size_t i;
-    if (portReplayPlaying()) {
+    if (portReplayApart()) {
         printf("[pit1000] history: a replay's run, not written\n");
         fflush(stdout);
         return;

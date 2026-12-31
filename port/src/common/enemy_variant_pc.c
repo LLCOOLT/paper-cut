@@ -7,6 +7,7 @@
 #include "port/pm64_foes.h"
 #include "port/battlex.h"
 #include "port/code64.h"
+#include "port/code_seal.h"
 #include "port/gameplus.h"
 #include "port/pm64_enemy.h"
 #include "port/pm64_text.h"
@@ -102,7 +103,7 @@ static void getText(const char* in, int n, char* out, int size) {
     out[len] = 0;
 }
 
-int portEnemyVariantCode(const PortEnemyVariant* v, char* out, int size) {
+static int codeOf(const PortEnemyVariant* v, char* out, int size, int share) {
     char body[1024];
     int at;
     const int pre = (int)sizeof(kPrefix) - 1;
@@ -134,9 +135,26 @@ int portEnemyVariantCode(const PortEnemyVariant* v, char* out, int size) {
     if (size <= pre) {
         return 0;
     }
+    if (share) {
+        char seal[PORT_CODE_SEAL_MAX];
+        const int n = portCodeSeal("z", body, seal);
+        if (at + n < (int)sizeof(body)) {
+            memmove(body + n, body, (size_t)at + 1);
+            memcpy(body, seal, (size_t)n);
+            at += n;
+        }
+    }
     memcpy(out, kPrefix, (size_t)pre);
     at = portCode64Encode((const unsigned char*)body, at, out + pre, size - pre);
     return at < 0 ? 0 : pre + at;
+}
+
+int portEnemyVariantCode(const PortEnemyVariant* v, char* out, int size) {
+    return codeOf(v, out, size, 0);
+}
+
+int portEnemyVariantShareCode(const PortEnemyVariant* v, char* out, int size) {
+    return codeOf(v, out, size, 1);
 }
 
 int portEnemyVariantParse(const char* code, PortEnemyVariant* out) {
@@ -148,7 +166,10 @@ int portEnemyVariantParse(const char* code, PortEnemyVariant* out) {
         return 0;
     }
     portEnemyVariantInit(out, 0);
-    p = (const char*)body;
+    p = portCodeUnseal("z", (const char*)body);
+    if (p == NULL) {
+        return 0; /* (cut short) */
+    }
     while (*p) {
         const char* end = strchr(p, ';');
         const char* eq = strchr(p, '=');

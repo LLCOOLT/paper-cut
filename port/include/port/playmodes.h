@@ -34,6 +34,8 @@ extern "C" {
 int portChapterSelectUnlocked(void);
 /* Starts chapter 1-8 from its title card; 0 and why when it can't now. */
 int portChapterStart(int chapter, const char** why);
+/* 1 once a start taken came to nothing (the story couldn't be kept on the device: said to the player), until the next. */
+int portChapterStartFailed(void);
 /* The chapter being played again (1-8), or 0. */
 int portChapterActive(void);
 /* Ends the replay now: the file's story as it was, Mario back in the room it started from. */

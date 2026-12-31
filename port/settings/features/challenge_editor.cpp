@@ -5,8 +5,10 @@
 //
 //   PCRULE1:<base64url of "name|key=value;key=value...">
 //
+// (one that is shared has a check as its first pair, port/include/port/code_seal.h: a code cut short is refused).
 // A code holds the rules that differ from their defaults; putting one in
 // place sets every rule below, the others back to their defaults.
+#include "port/code_seal.h"
 #include "port/master_quest.h"
 #include "port/playmodes.h"
 #include "port/settings.h"
@@ -148,18 +150,22 @@ const Rule* ruleOf(const std::string& key) {
   return nullptr;
 }
 
-std::string codeOf(const RuleSet& s) {
-  std::string body = s.name + "|";
-  bool first = true;
+// share: with the check in front of its rules (code_seal.h), not in the list's own file
+std::string codeOf(const RuleSet& s, bool share = false) {
+  std::string name = s.name, rules;
+  std::replace(name.begin(), name.end(), '|', '/'); // (0.7.1 ends the name at the first '|', a rule lost with it)
   for (const auto& [key, value] : s.values) {
-    body += (first ? "" : ";") + key + "=" + std::to_string(value);
-    first = false;
+    rules += (rules.empty() ? "" : ";") + key + "=" + std::to_string(value);
   }
-  return std::string(kPrefix) + encode64(body);
+  char seal[PORT_CODE_SEAL_MAX] = "";
+  if (share) {
+    portCodeSeal("zz", rules.c_str(), seal);
+  }
+  return std::string(kPrefix) + encode64(name + "|" + seal + rules);
 }
 
 // false: not a rule set's code
-bool parse(const std::string& typed, RuleSet& out) {
+bool parse(const std::string& typed, RuleSet& out, bool shared = false) {
   std::string code;
   for (char c : typed) {
     if (c != ' ' && c != '\n' && c != '\r' && c != '\t') {
@@ -171,9 +177,10 @@ bool parse(const std::string& typed, RuleSet& out) {
   if (start == std::string::npos || !decode64(code.substr(start + std::strlen(kPrefix)), body)) {
     return false;
   }
-  const size_t bar = body.find('|');
-  if (bar == std::string::npos) {
-    return false;
+  const size_t bar = body.rfind('|'); // (no rule has one: a name with '|' of its own keeps it, and every rule reads)
+  if (bar == std::string::npos || portCodeUnseal("zz", body.c_str() + bar + 1) == nullptr ||
+      (shared && bar + 1 == body.size())) {
+    return false; // (cut short; a shared one after its name)
   }
   out.name = body.substr(0, bar).substr(0, 48);
   out.values.clear();
@@ -203,22 +210,23 @@ bool parse(const std::string& typed, RuleSet& out) {
 // --- the list, <user>/challenges.txt: a code a line ---
 
 std::vector<RuleSet> sSets;
+std::string sUnread; // the file's lines this version can't use: written back as they are
 bool sRead;
 
 std::string listPath() { return std::string(portSettingsUserPath()) + "/challenges.txt"; }
 
+bool writeList();
+
+// (one that is there and can't be read now is asked for again, and what was made meanwhile stays beside what it has)
 void readList() {
   if (sRead) {
     return;
   }
-  sRead = true;
-  size_t size = 0;
-  char* text = static_cast<char*>(SDL_LoadFile(listPath().c_str(), &size));
-  if (text == nullptr) {
+  const std::string all = portfile::readKept(listPath(), sRead);
+  if (!sRead) {
     return;
   }
-  const std::string all(text, size);
-  SDL_free(text);
+  const bool late = !sSets.empty();
   size_t at = 0;
   while (at < all.size()) {
     size_t end = all.find('\n', at);
@@ -226,12 +234,18 @@ void readList() {
       end = all.size();
     }
     RuleSet s;
-    if (parse(all.substr(at, end - at), s)) {
+    const std::string line = all.substr(at, end - at);
+    if (parse(line, s)) {
       sSets.push_back(s);
+    } else if (line[0] != '#' && line.find_first_not_of(" \t\r") != std::string::npos) {
+      sUnread += line + "\n";
     }
     at = end + 1;
   }
   std::printf("[challenges] %d of your challenges read\n", static_cast<int>(sSets.size()));
+  if (late) {
+    writeList();
+  }
 }
 
 // false when the file couldn't be written (the page says so)
@@ -240,6 +254,7 @@ bool writeList() {
   for (const RuleSet& s : sSets) {
     text += codeOf(s) + "\n";
   }
+  text += sUnread;
   return portfile::writeAll(listPath(), text.data(), text.size());
 }
 
@@ -286,7 +301,20 @@ bool matches(const RuleSet& s) {
 // --- the page ---
 
 RuleSet sEdit;
-bool sEditing;
+RuleSet sEdited; // the challenge opened to edit, as it was (Remove stays usable meanwhile, so no index)
+bool sEditing, sEditNew;
+
+bool same(const RuleSet& a, const RuleSet& b) { return a.name == b.name && a.values == b.values; }
+
+// a new challenge's name: "My challenge", or with a number when one of yours has it
+std::string newName() {
+  const std::string base = portTr("My challenge");
+  std::string name = base;
+  for (int k = 2; std::any_of(sSets.begin(), sSets.end(), [&](const RuleSet& s) { return s.name == name; }); k++) {
+    name = base + " " + std::to_string(k);
+  }
+  return name;
+}
 char sName[49] = "My challenge";
 char sCode[1024];
 std::string sMessage;
@@ -348,14 +376,12 @@ void editor() {
   sEdit.name = sName;
   if (ImGui::Button(portTrLabel("Save to your challenges##rules"))) {
     readList();
-    bool replaced = false;
-    for (RuleSet& s : sSets) {
-      if (s.name == sEdit.name) {
-        s = sEdit;
-        replaced = true;
-      }
-    }
-    if (!replaced) {
+    // (only the challenge that was opened: by the name alone, a second one saved as "My challenge" took the first away)
+    const auto was = sEditNew ? sSets.end() : std::find_if(sSets.begin(), sSets.end(),
+                                                           [](const RuleSet& s) { return same(s, sEdited); });
+    if (was != sSets.end()) {
+      *was = sEdit;
+    } else {
       sSets.push_back(sEdit);
     }
     const bool written = writeList();
@@ -378,8 +404,8 @@ void section(int) {
   } else {
     if (ImGui::Button(portTrLabel("New, from the settings now##rules"))) {
       sEdit = fromSettings("");
-      std::snprintf(sName, sizeof(sName), "%s", portTr("My challenge"));
-      sEditing = true;
+      std::snprintf(sName, sizeof(sName), "%s", newName().c_str());
+      sEditing = sEditNew = true;
     }
   }
   ImGui::Spacing();
@@ -398,14 +424,15 @@ void section(int) {
     }
     portui::sameLineOrSmallButton(portTrLabel("Copy the code##rules"));
     if (ImGui::SmallButton(portTrLabel("Copy the code##rules"))) {
-      sMessage = portTr(SDL_SetClipboardText(codeOf(s).c_str()) ? "The code is copied: paste it anywhere to share it."
+      sMessage = portTr(SDL_SetClipboardText(codeOf(s, true).c_str()) ? "The code is copied: paste it anywhere to share it."
                                                                  : "The code couldn't be copied.");
     }
     portui::sameLineOrSmallButton(portTrLabel("Edit##rules"));
     if (ImGui::SmallButton(portTrLabel("Edit##rules"))) {
-      sEdit = s;
+      sEdit = sEdited = s;
       std::snprintf(sName, sizeof(sName), "%s", s.name.c_str());
       sEditing = true;
+      sEditNew = false;
     }
     portui::sameLineOrSmallButton(portTrLabel("Remove##rules"));
     if (ImGui::SmallButton(portTrLabel("Remove##rules"))) {
@@ -435,7 +462,7 @@ void section(int) {
   portui::sameLineOrButton(portTrLabel("Add from the code##rules"));
   if (ImGui::Button(portTrLabel("Add from the code##rules"))) {
     RuleSet s;
-    if (parse(sCode, s)) {
+    if (parse(sCode, s, true)) {
       if (s.name.empty()) {
         s.name = portTr("Shared challenge");
       }

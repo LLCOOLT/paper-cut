@@ -41,8 +41,11 @@ int portTravelStoryStopWaits(void);
 /* For the Journal's map: "Story scene on the way" (English, for portTrGame) when a trip to the room
  * stops on the way, else NULL. */
 const char* portTravelStoryStopHint(int room);
-/* Why no trip can leave now for the story's sake (English), or NULL: the door Frankly waits behind. */
+/* Why no trip can leave now for the story's sake (English), or NULL: the door Frankly waits behind, a Glitz Pit
+ * match's guard on his way. */
 const char* portTravelStoryHeld(void);
+/* The guard alone (the modes ask it too, by portTravelStoryKeeps). */
+const char* portTravelGuardComing(void);
 /* The trip leaves for map now: what the exit scripts of the way the walk would leave by set, set. */
 void portTravelStoryLeaving(const char* map);
 /* Tests, once per frame (portTravelFrame): $TTYD_TRAVEL_TO=<map> asks a trip there (its first way Mario knows) after

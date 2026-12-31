@@ -54,6 +54,9 @@ const char* portSpecialRequest(int i);
 int portSpecialVisiting(void);
 /* the map is one of the special places' rooms */
 int portSpecialRoom(const char* map);
+/* ... and the story only shows a scene in it (or, the wave run, gives him no floor to come back to): no quick resume there.
+ * The others (the Excess Express, Riverside Station, Peach's rooms, Bowser's stages) the story has him play in */
+int portSpecialSceneRoom(const char* map);
 /* back to where the visit began: NULL when asked for, else why not */
 const char* portSpecialLeave(void);
 /* each frame (fast_travel_pc.c's portTravelFrame): a trip or a way back asked for, the partner
@@ -79,8 +82,10 @@ void portSpecialPickup(int item, int flag);
 /* A trip that puts Mario back where he stood (a special place, the trophy room, the screening room), from a house or
  * shop the game shows on walking in: the room comes up again with that house shut, its floor off where it has one of
  * its own. Put back in there he fell out of the room, and a save made at that moment loaded with him falling for ever.
- * portTripIndoors: he is in such a house now (or in its door); portTripWayIn: the way he comes back by then, the one he
- * came into the room by if it always lets him out, else the room's first ("": none known). Not kept: copy it. */
+ * portTripIndoors: he is in such a house now (or in its door), or in another part the room shows by a script only (a
+ * cabin of the Excess Express); quick resume and autosave make no save there either, for the same reason.
+ * portTripWayIn: the way he comes back by then, the one he came into the room by if it always lets him out, else the
+ * room's first ("": none known). Not kept: copy it. */
 int portTripIndoors(void);
 const char* portTripWayIn(void);
 
@@ -114,9 +119,11 @@ int portEvtMoonCannonText(struct EventEntry* event, int isFirstCall);
  * Special places): on a Special places visit to Mario's house, {A} at the bunk bed asks, and a yes plays an inn's rest
  * on the top bunk (HP, FP and the partners restored). Only on a visit: the story's own scenes there are untouched.
  * CALL(portEvtBunkOn, LW(n)): 1 when the bunk is offered; CALL(portEvtBunkText, 0|1, LW(n)): the question or its
- * answers; CALL(portEvtBunkLie, FLOAT(deg)): Mario flat, facing deg, until the script deletes it (FLOAT(-1): up). */
+ * answers; CALL(portEvtBunkSpot, LW(x), LW(y), LW(z)): where he lies;
+ * CALL(portEvtBunkLie, FLOAT(deg)): Mario flat, facing deg, until the script deletes it (FLOAT(-1): up). */
 int portEvtBunkOn(struct EventEntry* event, int isFirstCall);
 int portEvtBunkText(struct EventEntry* event, int isFirstCall);
+int portEvtBunkSpot(struct EventEntry* event, int isFirstCall);
 int portEvtBunkLie(struct EventEntry* event, int isFirstCall);
 
 #ifdef __cplusplus

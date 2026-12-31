@@ -33,16 +33,36 @@ enum {
 /* on for a session that gives items itself (no TTYD AP mod) */
 void portApNativeSet(int on);
 int portApNativeOn(void);
+/* no connection since the start, so the game's side above is off, but the file in play is a slot's: what is found on
+ * it is noted all the same (the pickup call below), since its check has to go out at the next connection. (Connected,
+ * and the server hasn't told yet what the places hold: FOUND too.) SEED: the
+ * slot's seed file is chosen, its items lie in the places, and those with a meaning of the apworld's own come as they
+ * do on a connection (a partner joins, the second Progressive Hammer is the Super Hammer) */
+enum { PORT_AP_OFFLINE_NO = 0, PORT_AP_OFFLINE_FOUND = 1, PORT_AP_OFFLINE_SEED = 2 };
+void portApNativeOffline(int how);
 /* an Archipelago session in play: the game's side built in, the TTYD AP mod's, or a Paper Cut slot's. The server
  * keeps what was sent and received, so nothing may put the game back to before (save states, retries): items
  * would be given twice or lost */
 int portApSessionOn(void);
-/* called with every item the game gives while on (not the client's own gives), and the location
+/* called with every item the game gives while on (not the client's own gives), as it goes into the pouch (never one
+ * there is no room for: that one is asked about, and given or left), and the location
  * it came from when the game's own source for it is known (-1: not known): the field item it was
  * (by its saved flag, or the script word that made it), or the script word the event giving it
  * read (a shop's shelf, an NPC's gift). The client finds the location by that, never by the
- * item's kind alone (two of one item in an area are two places). */
-void portApNativeSetPickup(void (*pickup)(int item, long long location));
+ * item's kind alone (two of one item in an area are two places). 1: the file has that place's item already (the
+ * server gave it first), and nothing goes in. Not only as it goes in (how): also asked as there is no room for it,
+ * and told of the one just found that the player leaves behind. While off (and not portApNativeOffline), only of an AP
+ * item (PORT_AP_ROM_REMOTE): 1 when a seed file played with no connection yet put it there */
+enum {
+    PORT_AP_GOES_IN = 0,
+    PORT_AP_NO_ROOM = 1, /* the bag is full: the game asks what to leave (nothing is found by this alone) */
+    PORT_AP_LEFT = 2,    /* that one is thrown away: had all the same, and it may never lie there again */
+};
+void portApNativeSetPickup(int (*pickup)(int item, long long location, int how));
+/* the pouch in the game now is one a mode lent (port/mode_lending.h), not the file's: nothing may be given into it.
+ * Asked here because the client's own library is built without what tells mode_lending.h that there are modes: asked
+ * there, it is 0 whatever is played */
+int portApPouchLent(void);
 
 /* --- where an item comes from (the pickup's location above) ---
  * The client hands over the area's places as the addresses of their words in the game's data (an
@@ -67,6 +87,9 @@ void portApItemMade(struct ItemEntry* entry);
  * marks taken itself): its place by that flag (a GSWF index), so its pickup checks that place and no other */
 void portApItemMadeBy(struct ItemEntry* entry, int gswf);
 void portApItemPickup(struct ItemEntry* entry);
+/* itemdrv.c, the full bag's list: the item just found is the one that goes. gone: eaten at once or sent to storage,
+ * picked up as far as the place knows; else thrown away */
+void portApItemLeft(struct ItemEntry* entry, int gone);
 /* the place a field item or a shop shelf's word stands for (-1: none known) */
 long long portApItemPlace(const struct ItemEntry* entry);
 long long portApWordPlace(const void* word);
@@ -142,6 +165,7 @@ enum {
     PORT_AP_PLACE_PARTNER = 5, /* key: a partner's joining scene (party id 1..7) */
     PORT_AP_PLACE_CHEST = 6,   /* key: a black chest's curse (its item, 2..5) */
     PORT_AP_PLACE_BOO = 7,     /* key 0: the Creepy Steeple Boo's gift out of the box (jin_07) */
+    PORT_AP_PLACE_STAR = 8,    /* key: the chapter (1..7) whose Crystal Star scene gives it (rando_pool_pc.c) */
 };
 typedef struct PortApPlaces {
     long long (*placeOf)(int kind, int key); /* the location, or -1 when the session has none there */
@@ -151,11 +175,15 @@ typedef struct PortApPlaces {
     int (*coins)(long long place);           /* 1: the game pays coins there (the apworld's "10 Coins"), not an item */
     int (*found)(long long place);           /* its own scene gives its item (a partner's, a chest's): checked */
     int (*done)(long long place);            /* 1: checked already (given by the apworld's rule before its scene) */
+    int (*holds)(long long place);           /* item's answer, only asked: item also notes that the game gives it there,
+                                                and the server's copy of a place found so is passed over */
 } PortApPlaces;
 void portApNativeSetPlaces(const PortApPlaces* places);
-/* the session's place for (kind, key) (-1: none, the game's own then), its item (0: none), given now, its flag */
+/* the session's place for (kind, key) (-1: none, the game's own then), its item (0: none), given now (2: checked, with
+ * no room for its item, which the server gives once there is), its flag */
 long long portApNativePlaceOf(int kind, int key);
 int portApNativePlaceItem(long long place);
+int portApNativePlaceHolds(long long place);
 int portApNativePlaceGive(long long place);
 int portApNativePlaceFlag(long long place);
 int portApNativePlaceFound(long long place);
@@ -169,6 +197,9 @@ void portApEvtTaintPlace(struct EventEntry* entry, long long place);
  * another, each for the Star Pieces the apworld counts to it (1, 3, 6 ... 100 in all; GSW 1726: those given):
  * 1 with the next one's item, price and place; 0 when there's none (all given, or the game's own shop) */
 int portApDazzleNext(int* item, int* price, long long* place);
+/* 1: his rewards are a slot's, so none of his own badges is sold: the Star Pieces they took would be missing for the
+ * later rewards. Not known yet with no connection and no seed file: he has nothing till then */
+int portApDazzleSeeds(void);
 /* the reward given (evt_badgeShop_starmaniac_dec): the next one is offered */
 void portApDazzleTaken(void);
 /* CALL(portEvtApDazzleBuy, item): tik_00's Dazzle, the buy confirmed (right before its hand-over): when item is
@@ -210,6 +241,8 @@ int portApNativeStory(void);
 int portApNativeStoryRaw(void);
 /* a Game Over is up (the sequence's) */
 int portApNativeGameOver(void);
+/* no file is played: the logos, the title and its storybook, the file select */
+int portApNativeNoFile(void);
 /* a DeathLink in: the game's own Game Over (Mario's HP to 0, and the field's check starts it); 0
  * when it can't be now (a battle, a map change, Peach or Bowser in an intermission: try again) */
 int portApNativeKill(void);
@@ -244,6 +277,8 @@ int portApNativeOption(int option); /* the session's, or the game's own (0; 100 
 struct BattleWeapon;
 void portApNativeCosts(unsigned seed, int badgeBp, int badgeFp, int partnerFp, int firstAttackZero);
 void portApNativeCostsOff(void);
+/* a save state put back (savestate_aurora.c): one made while the game's side was on, and it is off now */
+void portApNativeStateLoaded(void);
 /* once a frame in a file (ttyd_ap.cpp's applyRules): Block Visibility's and Flip Panel Hints' marks */
 void portApNativeBlocksFrame(void);
 void portApNativePanelsFrame(void);
@@ -279,7 +314,9 @@ int portApNativeOpenArm(char* seed, int seedMax, int* doorStars);
  * A slot acts only on its own file: nothing is given, checked, placed or reported on any other. A new file is the
  * connected slot's; an open-world file's stamp names its room and slot (0.6.0 on); a file with neither is asked
  * about once, and the answer is kept in the file (save_words.h's AP_SLOT). */
-/* the slot's key kept in the file (0: none); *no: the player said the file isn't that slot's */
+/* the slot's key kept in the file (0: none); *no: the player said the file isn't that slot's. Another slot's: what
+ * the game gave of the one before (AP_GIVEN, AP_COPIED) isn't this one's, and is forgotten. (A file that was no
+ * slot's keeps them: a seed file played before its first connection put those items there, or the client clears them) */
 unsigned portApFileSlot(int* no);
 void portApFileSlotSet(unsigned key, int no);
 /* 1: a TTYD slot has played this file (the AP mod's words in use, or items received on it) */

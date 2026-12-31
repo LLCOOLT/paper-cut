@@ -434,7 +434,7 @@ static void hardcoreFrame(void) {
         sDeadMarked = 1;
         printf("[remix] hardcore file %d fell\n", hardcoreId());
         fflush(stdout);
-        if (!portReplayPlaying()) {
+        if (!portReplayApart()) {
             markDead(hardcoreId());
             portReplaySaveIfRecording(); /* the run, as a ghost to race */
         }

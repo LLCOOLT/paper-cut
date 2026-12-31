@@ -7,6 +7,7 @@
 #include "port/game_tables.h"
 #include "port/glitz_career.h"
 #include "port/mode_leave.h"
+#include "port/mode_lending.h"
 #include "port/postgame_extra.h"
 #include "port/raid.h"
 #include "port/replay.h"
@@ -110,7 +111,8 @@ static int missable(BattleWork* wp) {
 void portHeadsUpFrame(void) {
     BattleWork* wp = _battleWorkPointer;
     static int sTold;
-    if (!sTold && gp != NULL && !gp->inBattle && portHeadsUpOn() && goombella()) {
+    if (!sTold && gp != NULL && !gp->inBattle && portHeadsUpOn() && goombella() &&
+        !portGameLends(PORT_LEND_POUCH)) { /* (his own partner, not a mode's) */
         sTold = 1;
         portDiscoverReady("missable_headsup");
     }

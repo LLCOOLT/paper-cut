@@ -8,6 +8,7 @@
 #include "port/game_tables.h"
 #include "port/heads_up.h"
 #include "port/mode_leave.h"
+#include "port/mode_lending.h"
 #include "port/mod_host.h"
 #include "port/mods.h"
 #include "port/postgame_extra.h"
@@ -447,7 +448,7 @@ void portFieldStudyFrame(void) {
     }
     {
         static int sTold;
-        if (!sTold && allowed()) {
+        if (!sTold && allowed() && !portGameLends(PORT_LEND_WORDS)) { /* (by the file's own story) */
             sTold = 1;
             portDiscoverReady("field_study");
         }

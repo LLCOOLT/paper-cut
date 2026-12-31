@@ -16,6 +16,7 @@
 #include "port/tr.h"
 #include "port/practice.h"
 #include "port/replay.h"
+#include "port/save_words.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "data/item_data.h"
@@ -296,19 +297,28 @@ static int troubleKeep(int list, unsigned hash) {
     return 1;
 }
 
+static void writeProfile(void);
+
+/* (again: it couldn't be read before, and what was earned meanwhile is added to it) */
 static void readProfile(void) {
     char p[1024], line[1024];
+    int ranks[MODES], m, again;
     FILE* f;
     if (sRead) {
         return;
     }
     sRead = 1;
     profilePath(p, sizeof(p));
-    f = portFopen(p, "r");
+    again = portKeptHeld(p);
+    f = portKeptOpen(p, "r", &sRead);
+    if (f == NULL && !sRead) {
+        return;
+    }
+    memcpy(ranks, sRank, sizeof(ranks));
     if (f == NULL) {
         const char* t = getenv("TTYD_PLAYBILL_TICKETS");
         const char* worn = getenv("TTYD_PLAYBILL_TITLE");
-        sTickets = t != NULL ? atoi(t) : 0;
+        sTickets = t != NULL ? atoi(t) : sTickets;
         sTickets = sTickets < 0 ? 0 : sTickets;
         if (worn != NULL && unlockIndex(worn) >= 0) { /* (tests: a title owned and worn from the start) */
             sOwned[unlockIndex(worn)] = 1;
@@ -324,9 +334,9 @@ static void readProfile(void) {
         }
         *v++ = '\0';
         if (strcmp(line, "tickets") == 0) {
-            sTickets = atoi(v);
+            sTickets += atoi(v);
         } else if (strcmp(line, "earned") == 0) {
-            sEarned = atoi(v);
+            sEarned += atoi(v);
         } else if (strcmp(line, "title") == 0) {
             snprintf(sTitle, sizeof(sTitle), "%s", v);
         } else if (strcmp(line, "day") == 0) {
@@ -378,14 +388,14 @@ static void readProfile(void) {
     fclose(f);
     sTickets = sTickets < 0 ? 0 : sTickets;
     sEarned = sEarned < sTickets ? sTickets : sEarned;
-    {
-        int m;
-        for (m = 0; m < MODES; m++) {
-            sRank[m] = sRank[m] < 0 ? 0 : sRank[m] > RANKS ? RANKS : sRank[m];
-            if (sRank[m] >= modeTop(m)) {
-                sRank[m] = RANKS; /* (a profile from before: its top rank kept as 3) */
-            }
+    for (m = 0; m < MODES; m++) {
+        sRank[m] = sRank[m] < ranks[m] ? ranks[m] : sRank[m] > RANKS ? RANKS : sRank[m];
+        if (sRank[m] >= modeTop(m)) {
+            sRank[m] = RANKS; /* (a profile from before: its top rank kept as 3) */
         }
+    }
+    if (again) {
+        writeProfile();
     }
 }
 
@@ -1097,13 +1107,39 @@ static void fileKey(char* out, size_t size) {
     snprintf(out, size, "%s:%d:%.16s", PORT_GAME_ID, (int)gp->lastSlot, (const char*)gp->playerName);
 }
 
+/* The gifts' places among the file's flags (PORT_GSWF_PLAYBILL_GIFTS): a new one at the end, none ever moved. The file
+   itself says what it was given. The profile did, by slot and name, and was on the disk before the gift was in any save:
+   a Game Over took the gift and left it claimed, and a new game under that name couldn't claim it either. */
+static const char* const kGiftFlags[] = {
+    "gift.fx_b", "gift.fx_g", "gift.fx_y", "gift.fx_p", "gift.tutor", "gift.life", "gift.coins",
+};
+_Static_assert(sizeof(kGiftFlags) / sizeof(kGiftFlags[0]) <=
+                   PORT_GSWF_PLAYBILL_GIFTS_LAST - PORT_GSWF_PLAYBILL_GIFTS_FIRST + 1,
+               "the gifts' flags: save_words.h");
+
+/* the gift's flag, -1 it has none yet (the profile keeps it, as before) */
+static int giftFlag(const char* id) {
+    int i;
+    for (i = 0; i < (int)(sizeof(kGiftFlags) / sizeof(kGiftFlags[0])); i++) {
+        if (strcmp(kGiftFlags[i], id) == 0) {
+            return PORT_GSWF_PLAYBILL_GIFTS_FIRST + i;
+        }
+    }
+    return -1;
+}
+
 int portUnlockClaimed(const char* id) {
     char file[48], key[GIFT_LEN];
+    const int flag = giftFlag(id);
     int n;
     fileKey(file, sizeof(file));
     if (file[0] == '\0') {
         return 0;
     }
+    if (flag >= 0 && swGet(flag)) {
+        return 1;
+    }
+    /* (claimed up to 0.7.1: the profile's word for it) */
     snprintf(key, sizeof(key), "%s@%s", id, file);
     lock();
     readProfile();
@@ -1114,6 +1150,7 @@ int portUnlockClaimed(const char* id) {
 
 int portUnlockClaim(const char* id, const char** why) {
     const int u = unlockIndex(id);
+    const int flag = u >= 0 ? giftFlag(id) : -1;
     char file[48], key[GIFT_LEN];
     *why = NULL;
     if (u < 0 || kUnlocks[u].kind != PB_UNLOCK_GIFT) {
@@ -1137,15 +1174,14 @@ int portUnlockClaim(const char* id, const char** why) {
         *why = "Buy it first.";
         return 0;
     }
-    snprintf(key, sizeof(key), "%s@%s", id, file);
-    lock();
-    readProfile();
-    if (giftHas(key)) {
-        unlock();
+    if (portUnlockClaimed(id)) {
         *why = "This file has it already.";
         return 0;
     }
-    if (sGiftCount >= GIFTS_MAX) {
+    snprintf(key, sizeof(key), "%s@%s", id, file);
+    lock();
+    readProfile();
+    if (flag < 0 && sGiftCount >= GIFTS_MAX) {
         unlock();
         *why = "No more gifts can be kept.";
         return 0;
@@ -1158,8 +1194,12 @@ int portUnlockClaim(const char* id, const char** why) {
     if (kUnlocks[u].coins > 0) {
         pouchAddCoin(kUnlocks[u].coins);
     }
-    snprintf(sGifts[sGiftCount++], GIFT_LEN, "%s", key);
-    writeProfile();
+    if (flag >= 0) {
+        swSet(flag);
+    } else {
+        snprintf(sGifts[sGiftCount++], GIFT_LEN, "%s", key);
+        writeProfile();
+    }
     printf("[playbill] gift %s claimed by %s\n", id, file);
     fflush(stdout);
     unlock();

@@ -7,6 +7,7 @@
  * the counter at his booth (a title bought and worn at once, a gift bought and claimed into this file).
  * He is set while the Box Office is on (portLabOn("playbill")), once the parlor is open (as the seller), never online
  * or in a replay (an NPC is game state); he is taken away again when it goes off. */
+#include "port/open_world.h"
 #include "port/playbill.h"
 #include "port/labs.h"
 #include "port/mod_host.h"
@@ -14,6 +15,7 @@
 #include "port/menu3.h"
 #include "port/postgame_extra.h"
 #include "port/replay.h"
+#include "port/room_visit.h"
 #include "port/statesync.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
@@ -62,7 +64,7 @@
 
 static int wanted(void) {
     return portLabOn("playbill") && portModeOn("box_office") && !portStateSyncOn() && !portReplayActive() &&
-           swByteGet(0) >= STORY_STG2_44_FINDING_DON_PIANTA;
+           portStoryRogueport() >= STORY_STG2_44_FINDING_DON_PIANTA;
 }
 
 /* a made message, set under tag (laid out as the game's speech: 30 columns, 3 lines a page) */
@@ -310,6 +312,7 @@ static const PortPgText kTexts[] = {
 void portPlaybillUsherFrame(void) {
     static int sRegistered;
     static char sMap[16];
+    static unsigned int sVisit;
     static int sSet;
     NpcEntry* npc;
     if (!sRegistered) {
@@ -319,8 +322,7 @@ void portPlaybillUsherFrame(void) {
     if (gp == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle || seqCheckSeq() || marioStGetSystemLevel() != 0) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         sSet = 0;
     }
     if (strcmp(sMap, USHER_MAP) != 0) {

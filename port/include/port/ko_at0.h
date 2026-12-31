@@ -15,4 +15,14 @@ USER_FUNC(portKoAt0Targets);
 struct BattleUnit;
 void portKoAt0TargetsNow(struct BattleUnit* attacker);
 
+/* A move that goes round its foes more than once: the game's GetSelectNextEnemy ends at -1 and leaves the list there,
+ * so GetSelectEnemy, asked again after it, reads outside the list (its first foe, or one of an older list), and
+ * neither asks whether the foe is still there.
+ * portNextStandingTarget(out unit, out part): the next target that still stands (there, with HP, not on its way out),
+ * past the last one round again from the first; -1 when none does */
+USER_FUNC(portNextStandingTarget);
+/* portFirstTargetAgain(out unit, out part): back to the first target whose unit is still there, standing or falling
+ * (a move's rating after its last hit); -1 when none is */
+USER_FUNC(portFirstTargetAgain);
+
 #endif

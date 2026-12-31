@@ -55,7 +55,9 @@
 #include "port/pm64.h"
 #include "port/players.h"
 #include "port/practice.h"
+#include "port/cardsave_pc.h"
 #include "port/replay.h"
+#include "port/spm.h"
 #include "port/statesync.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
@@ -76,6 +78,7 @@
 #include "evt/evt_npc.h"
 #include "evt/evt_story.h"
 #include "icon_ids.h"
+#include "manager/cardmgr.h"
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
 #include "mario/mario.h"
@@ -105,6 +108,51 @@ const char* portOpenFileSeed(void) {
         seed[PORT_OPEN_SEED_MAX - 1] = 0;
     }
     return seed;
+}
+
+const char* portOpenSlotSeed(int slot) {
+    static char seed[PORT_CARD_EXTRA_SIZE];
+    const CardData* card = cardGetFilePtr();
+    const char* run;
+    const u8* gsw;
+    seed[0] = '\0';
+    if (card == NULL || slot < 0 || slot > 3) {
+        return seed;
+    }
+    gsw = card->saves[slot].data.global.gsw;
+    if (memcmp(&gsw[PORT_OPEN_MAGIC], kMagic, 4) == 0) {
+        snprintf(seed, sizeof(seed), "%.*s", gsw[PORT_OPEN_FLAGS] & PORT_OPEN_FLAG_AP ? 0 : PORT_OPEN_SEED_MAX - 1,
+                 (const char*)&gsw[PORT_OPEN_SEED]);
+    } else if ((run = strstr(portCardSlotExtra(slot), "\nrun.rando=")) != NULL) {
+        snprintf(seed, sizeof(seed), "%.*s", (int)strcspn(run + 11, "\r\n"), run + 11);
+    }
+    return seed;
+}
+
+int portOpenPlanAsks(int slot) {
+    static int sAsked = -1;
+    static unsigned sAt;
+    static char sFor[PORT_CARD_EXTRA_SIZE];
+    const unsigned now = VIGetRetraceCount();
+    const char* seed = portOpenSlotSeed(slot);
+    if (seed[0] == '\0' || portReplayActive()) {
+        return 0;
+    }
+    portRandoPlanTake(portCardSlotExtra(slot));
+    if (portRandoPlanHere(seed)) {
+        return 0;
+    }
+    if (sAsked != slot || strcmp(sFor, seed) != 0) {
+        sAsked = slot;
+        sAt = now;
+        snprintf(sFor, sizeof(sFor), "%s", seed);
+        portSaveStateNotice(portTr("This file's plan isn't on this device: paste its plan code in Plan your own. Choose "
+                                   "the file again to play without it."));
+        printf("[open] file %d: its seed's plan isn't here: %s\n", slot + 1, seed);
+        fflush(stdout);
+        return 1;
+    }
+    return now - sAt < 60; /* (a press too many isn't the answer) */
 }
 
 int portOpenFileGoal(void) {
@@ -654,7 +702,15 @@ int portOpenChapterStarDone(int chapter) {
                                  STORY_STG5_33_CORTEZ_AND_THE_TREASURE,
                                  STORY_STG6_53_THE_REAL_GARNET_STAR,
                                  STORY_STG7_20_LORD_CRUMP_DEFEATED};
-    return gp != NULL && portOpenOn() && chapter >= 1 && chapter <= 7 && trackValue(chapter) >= kStar[chapter] ? 1 : 0;
+    if (gp == NULL || chapter < 1 || chapter > 7) {
+        return 0;
+    }
+    return (portOpenOn() ? trackValue(chapter) : (int)gp->gsw0) >= kStar[chapter] ? 1 : 0;
+}
+
+int portOpenStarsAnywhere(void) {
+    int no = 0;
+    return portRandoPoolStars() || portOpenApFile() || (portApFileSlot(&no) != 0 && !no) ? 1 : 0;
 }
 
 int portOpenPlaceFound(int type, int offset, int value) {
@@ -669,6 +725,9 @@ int portOpenPlaceFound(int type, int offset, int value) {
                 return portOpenChapterStarDone(c + 1);
             }
         }
+    }
+    if (type == 0 && offset == PORT_GSW_AP_LOCATIONS_FIRST + 26 && !portOpenApFile()) {
+        return portRandoDazzleTaken(value - 1); /* (Dazzle's rewards: in any order, port/rando_pool.h) */
     }
     return type == 0 ? swByteGet(offset) >= value : swGet(offset) != 0;
 }
@@ -1805,8 +1864,13 @@ int portStoryReached(int story) {
     if (gp == NULL) {
         return 0;
     }
-    if (!portOpenOn() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE || story <= STORY_STG1_00_PETAL_MEADOWS) {
-        return portOpenStoryPeek(gp->gsw0) >= story; /* (the prologue's end: as before, by any chapter's room) */
+    if (!portOpenOn() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE) {
+        return portOpenStoryPeek(gp->gsw0) >= story;
+    }
+    if (story != STORY_STG0_END_TO_STAGE_1 && story <= STORY_STG1_00_PETAL_MEADOWS) {
+        /* the prologue is over and every chapter is there to begin (the value "the prologue is over" is asked by is
+         * Petal Meadows'), in every room: by the room's story it was so in a chapter's rooms and not in Rogueport */
+        return 1;
     }
     while (c < 8 && story > kLast[c]) {
         c++;
@@ -2072,9 +2136,7 @@ static void prepareTokens(void) {
         d->name = sOwn[i].name;
         d->description = sOwn[i].description;
         d->menu_description = sOwn[i].menuDescription;
-        if (d->icon_id != (u16)PORT_ICON_AP) {
-            d->icon_id = sOwn[i].icon; /* (not the AP item's icon the client gives 0x71: ap_native_game_pc.c) */
-        }
+        d->icon_id = sOwn[i].icon;
     }
     for (i = 0; ours && i < sizeof(kTokens) / sizeof(kTokens[0]); i++) {
         ItemData* d = &itemDataTable[kTokens[i].item];
@@ -2090,6 +2152,11 @@ static void prepareTokens(void) {
         d->description = kApOwn[k].description != NULL ? kApOwn[k].description : like->description;
         d->menu_description = kApOwn[k].description != NULL ? kApOwn[k].description : like->menu_description;
         d->icon_id = (u16)(kApOwn[k].icon >= 0 ? kApOwn[k].icon : like->icon_id);
+    }
+    if (ap) {
+        /* another world's item: the AP item's picture, given each time as the rest are (given once by the client, it was
+         * lost for good to Vivian's icon as a file opened: a player saw the game's unused item instead) */
+        itemDataTable[PORT_AP_ROM_REMOTE].icon_id = PORT_ICON_AP;
     }
     /* the four curses (items 2 to 5), which the game only gives in its black chests' scenes: named for a
      * place's pickup ("You got Paper Mode!", not its unused "Invalid Item"), the Mario tab's help as their
@@ -2245,6 +2312,7 @@ int portOpenGetItem(int item) {
             portTextFromGame(name, utf8, sizeof(utf8));
             name = utf8;
         }
+        portSpmPixlPlaceGiven(partner);
         partyJoin(partner);
         snprintf(text, sizeof(text), portOpenText("%s joins the party!"), name);
         portSaveStateNotice(text);
@@ -2564,6 +2632,18 @@ int portOpenPartyLeft(int partner) {
         gp->gsw[PORT_OPEN_AWAY] |= (u8)(1 << partner);
     }
     return 0;
+}
+
+int portOpenPartyBack(int partner) {
+    /* (another file keeps no note of whom a scene sent away, but by then its story is past their joining; Ms. Mowz is
+       never sent away) */
+    static const short kJoins[8] = {0, STORY_STG0_07_GOOMBELLA_JOINS, STORY_STG1_07_KOOPS_JOINS,
+                                    STORY_STG5_18_01_BOBBERY_JOINS, STORY_STG3_12_MINI_YOSHI_EGG,
+                                    STORY_STG2_09_FLURRIE_JOINS, STORY_STG4_13_VIVIAN_JOINS, 0x7FFF};
+    if (gp == NULL || partner < 1 || partner > 7) {
+        return 0;
+    }
+    return portOpenOn() ? (gp->gsw[PORT_OPEN_AWAY] >> partner) & 1 : gp->gsw0 > kJoins[partner];
 }
 
 int portOpenPartyJoin(int partner) {
@@ -3350,6 +3430,10 @@ void portOpenSelfTest(void) {
     /* a party sent away comes back as it was: Koops yes, Yoshi (not found) no */
     portOpenPartyLeft(PARTNER_KOOPS);
     portOpenPartyLeft(PARTNER_YOSHI);
+    partyLeft(PARTNER_KOOPS);
+    selfCheck(portOpenPartyBack(PARTNER_KOOPS) == 1 && portOpenPartyBack(PARTNER_YOSHI) == 0,
+              "one sent away is no new partner, one not found yet is");
+    partyJoin(PARTNER_KOOPS);
     selfCheck(portOpenPartyJoin(PARTNER_KOOPS) == 0 && portOpenPartyJoin(PARTNER_YOSHI) == 1,
               "a scene brings back only who was there");
     /* the stories: chapter 2 played first, chapter 1 untouched, Rogueport the game's */

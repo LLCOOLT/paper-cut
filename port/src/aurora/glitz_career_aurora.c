@@ -26,6 +26,9 @@
 #include "port/hud.h"
 #include "port/battlex.h"
 #include "port/enemy_variant.h"
+#include "port/cardsave_pc.h"
+#include "port/file_in_play.h"
+#include "port/file_pay.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/hook_list.h"
@@ -209,8 +212,8 @@ static const struct {
 static const int kRivals[] = {10, 8, 7, 12}; /* the Armored Harriers, the Poker Faces, the Shellshockers, the Bob-omb Squad */
 enum { RIVAL_QUIET, RIVAL_WROTE, RIVAL_GRUDGE, RIVAL_BEATEN, RIVAL_PASSED };
 
-/* the prizes the file gets (bits) */
-enum { PRIZE_MAJOR = 1, PRIZE_BELT = 2, PRIZE_HALL = 4 };
+/* the prizes the file gets (bits); PRIZES_LAST: the same of the career before this one, still to be sent */
+enum { PRIZE_MAJOR = 1, PRIZE_BELT = 2, PRIZE_HALL = 4, PRIZES_LAST = 3, PRIZES_ALL = 7 };
 
 /* letters given (bits) */
 enum { LETTER_RIVAL = 1, LETTER_HAWK_MAJOR = 2, LETTER_HAWK_TITLE = 4 };
@@ -253,7 +256,11 @@ typedef struct CareerSave {
     int dealsMet;
     int beltMs;     /* career time (s) the belt was won at, 0 not yet */
     int resultsShown; /* the results screen shown for the career over */
-    int reserved[5];
+    /* 1.0: what was sent home and no save of the file has yet (port/file_pay.h), its mark in the file's words (0 none) */
+    int owedMark;
+    int owedSavings, owedHome; /* the savings, and all the coins sent (coins for a prize too) */
+    int owedPrizes;            /* PRIZE_* */
+    int owedFile;              /* the file they went into (fileNow) */
 } CareerSave;
 #define SAVE_V2_START ((unsigned)offsetof(CareerSave, style))
 /* v1's size: up to the pouch, padded to the struct's alignment (its unsigned long long) */
@@ -303,8 +310,9 @@ static int saveRead(CareerSave* s) {
     char p[1024];
     FILE* f;
     size_t n;
+    int read;
     userFile("glitz_career.bin", p, sizeof(p));
-    f = portFopen(p, "rb");
+    f = portKeptOpen(p, "rb", &read); /* (there but not to be read now: no new career goes over it) */
     if (f == NULL) {
         return 0;
     }
@@ -331,7 +339,7 @@ static int saveRead(CareerSave* s) {
 
 static int saveWrite(void) {
     char p[1024];
-    if (portReplayPlaying()) {
+    if (portReplayApart()) {
         return 1;
     }
     userFile("glitz_career.bin", p, sizeof(p));
@@ -344,30 +352,41 @@ static int saveWrite(void) {
     return 1;
 }
 
+/* (asked again as it is written, when it couldn't be read before: the better of each stays) */
 static void recordRead(void) {
     char p[1024];
     FILE* f;
     CareerRecord r;
+    int read;
     userFile("glitz_record.bin", p, sizeof(p));
-    memset(&sRecord, 0, sizeof(sRecord));
-    f = portFopen(p, "rb");
+    f = portKeptOpen(p, "rb", &read);
     if (f == NULL) {
         return;
     }
     if (fread(&r, 1, sizeof(r), f) == sizeof(r) && r.magic == RECORD_MAGIC && r.size == sizeof(r)) {
+        const CareerRecord now = sRecord;
         sRecord = r;
+        sRecord.bestRank = r.bestRank == 0 || (now.bestRank != 0 && now.bestRank < r.bestRank) ? now.bestRank : r.bestRank;
+        sRecord.mostDefences = now.mostDefences > r.mostDefences ? now.mostDefences : r.mostDefences;
+        sRecord.bestFans = now.bestFans > r.bestFans ? now.bestFans : r.bestFans;
+        sRecord.careers += now.careers;
+        sRecord.belt |= now.belt;
+        sRecord.hall |= now.hall;
     }
     fclose(f);
 }
 
 static void recordWrite(void) {
     char p[1024];
-    if (portReplayPlaying()) {
+    if (portReplayApart()) {
         return;
+    }
+    userFile("glitz_record.bin", p, sizeof(p));
+    if (portKeptHeld(p)) {
+        recordRead();
     }
     sRecord.magic = RECORD_MAGIC;
     sRecord.size = sizeof(sRecord);
-    userFile("glitz_record.bin", p, sizeof(p));
     portFileWriteAll(p, &sRecord, sizeof(sRecord));
 }
 
@@ -771,7 +790,7 @@ static void wearCareerPouch(void) {
 /* --- the run: lent pouch, return room --- */
 
 static PouchData sFilePouch;
-static int sFileLent, sFileParty;
+static int sFileLent;
 static char sReturnMap[16];
 static Vec sReturnPos;
 static int sReturnAsked;
@@ -779,7 +798,7 @@ static Uint64 sPlayedFrom;
 static int sStartAsked, sLeaveAsked; /* __atomic: 1 continue, 2 fresh */
 
 /* what was sent home on the last leave (the result card, the log) */
-static int sHomeCoins, sHomeItems[3], sHomeItemCount;
+static int sHomeCoins, sHomeItems[6], sHomeItemCount; /* (three prizes, and three of the career before) */
 static unsigned sHomeSerial; /* __atomic */
 static char sHomeText[600];  /* UTF-8, menu language */
 
@@ -787,7 +806,6 @@ static void lend(void) {
     portMembersLend("the Glitz Pit career", PORT_LEND_PLACES);
     sFilePouch = *pouchGetPtr();
     sFileLent = 1;
-    sFileParty = marioGetParty(); /* (the partner, 1-7, 0 none; marioGetPartyId is a party slot) */
     portPm64JoinHold(1);
 }
 
@@ -806,8 +824,23 @@ static void addCoins(int n) {
     p->coins = (s16)(p->coins + n > 999 ? 999 : p->coins + n);
 }
 
-/* the file's pouch in place: the savings and the prizes not sent yet go into it */
-static void sendHome(void) {
+/* the file played, by its save's own number (cardsave_pc.h), 0 one never saved */
+static int fileNow(void) {
+    char id[80];
+    unsigned h = 2166136261u;
+    int i;
+    if (portCardSlotId(portFileSlot(), id, sizeof(id)) <= 0) {
+        return 0;
+    }
+    for (i = 0; id[i] != '\0'; i++) {
+        h = (h ^ (unsigned char)id[i]) * 16777619u;
+    }
+    return (int)(h | 1u);
+}
+
+/* the file's pouch in place: the savings and the prizes not sent yet go into it (again: a career over, whose file never
+   had them) */
+static void sendHome(int again) {
     static const struct {
         int bit, item, coins; /* (coins: instead, a bag full or the badge held) */
         int badge;
@@ -815,14 +848,22 @@ static void sendHome(void) {
         {PRIZE_MAJOR, ITEM_LIFE_SHROOM, 30, 0},
         {PRIZE_BELT, ITEM_SUPER_APPEAL, 100, 1},
         {PRIZE_HALL, ITEM_HAPPY_FLOWER, 150, 1},
+        {PRIZE_MAJOR << PRIZES_LAST, ITEM_LIFE_SHROOM, 30, 0},
+        {PRIZE_BELT << PRIZES_LAST, ITEM_SUPER_APPEAL, 100, 1},
+        {PRIZE_HALL << PRIZES_LAST, ITEM_HAPPY_FLOWER, 150, 1},
     };
-    int i, coins = sCareer.savings;
+    int i, coins = sCareer.savings, prizes = 0;
     sHomeItemCount = 0;
-    for (i = 0; i < 3; i++) {
+    if (!portFilePayable()) {
+        sHomeCoins = 0; /* (the title's own file, which goes at the title: they stay the career's) */
+        return;
+    }
+    for (i = 0; i < (int)(sizeof(kPrizes) / sizeof(kPrizes[0])); i++) {
         if (!(sCareer.prizes & kPrizes[i].bit) || (sCareer.prizesHome & kPrizes[i].bit)) {
             continue;
         }
         sCareer.prizesHome |= kPrizes[i].bit;
+        prizes |= kPrizes[i].bit;
         if ((kPrizes[i].badge && fileHasBadge(kPrizes[i].item)) || !pouchGetItem((ItemType)kPrizes[i].item)) {
             coins += kPrizes[i].coins;
         } else {
@@ -830,10 +871,21 @@ static void sendHome(void) {
         }
     }
     addCoins(coins);
+    if (coins > 0 || prizes != 0) {
+        const int mark = portFilePayMark(PORT_PAY_CAREER);
+        if (mark != 0) {
+            /* (with what went before and no save has yet: the new mark stands for all of it) */
+            sCareer.owedSavings += sCareer.savings;
+            sCareer.owedHome += coins;
+            sCareer.owedPrizes |= prizes;
+            sCareer.owedFile = fileNow();
+            sCareer.owedMark = mark;
+        } /* (else into a room's adventure kept here: what the player's own file waits for stays as it is) */
+    }
     sCareer.sentHome += coins;
     sCareer.savings = 0;
     sHomeCoins = coins;
-    if ((coins > 0 || sHomeItemCount > 0) && !sCareer.finished) { /* (a career over: on the results screen) */
+    if ((coins > 0 || sHomeItemCount > 0) && (!sCareer.finished || again)) { /* (a career over: on the results screen) */
         char line[200], name[96];
         sHomeText[0] = 0;
         snprintf(sHomeText, sizeof(sHomeText), portTr("Glitz Pit career: %d coins sent home"), coins);
@@ -856,7 +908,7 @@ unsigned portGlitzCareerHomeResult(char* out, int size) {
 
 static int sFileGoes; /* the career ends with its file: nothing is sent into a pouch no save will ever have */
 
-static void giveBack(int goHome) {
+static void giveBack(void) {
     portDifficultyOverride(0, 0);
     portEnemyVariantArm(NULL, 0);
     gPortMerchantStockHook = NULL;
@@ -868,18 +920,52 @@ static void giveBack(int goHome) {
                pouchGetPtr()->currentHP, pouchGetPtr()->maximumHP);
         fflush(stdout);
         if (!sFileGoes) {
-            sendHome();
+            sendHome(0);
         } /* (else the savings and the prizes stay the career's, sent the next time it is left) */
         saveWrite(); /* (the savings paid: not twice) */
         portStatusWinSnap(); /* (the file's pouch shown as it is, as modes_aurora.c's restorePouch) */
     }
     portPm64JoinHold(0);
-    if (goHome) {
-        marioPartyKill();
-        if (sFileParty > 0) {
-            marioPartyEntry((PartyId)sFileParty);
+}
+
+static int fieldFree(void);
+
+static void owedForget(void) {
+    sCareer.owedMark = sCareer.owedSavings = sCareer.owedHome = sCareer.owedPrizes = 0;
+    saveWrite();
+}
+
+/* Each frame in the field: what was sent home is the file's once a save has it. The file played never got it (a Game Over
+   after it, a quit, an older save): it is the career's again, sent the next time it is left. A career that is over isn't
+   left again: into the same file at once */
+static void owedFrame(void) {
+    int look;
+    if (sCareer.owedMark == 0) {
+        if (sCareer.finished && sCareer.owedFile != 0 && !portGlitzCareerActive() &&
+            (sCareer.savings > 0 || (sCareer.prizes & ~sCareer.prizesHome) != 0) && portFileInPlay() &&
+            !portStateSyncOn() && !portGameLent() && fileNow() == sCareer.owedFile && fieldFree() && marioChkKey()) {
+            sendHome(1);
+            saveWrite();
+            portStatusWinSnap();
+            publish();
         }
+        return;
     }
+    look = portFilePayLook(PORT_PAY_CAREER, sCareer.owedMark);
+    if (look == PORT_PAY_OPEN) {
+        return;
+    }
+    if (look == PORT_PAY_LOST) {
+        sCareer.savings += sCareer.owedSavings;
+        sCareer.sentHome = sCareer.sentHome > sCareer.owedHome ? sCareer.sentHome - sCareer.owedHome : 0;
+        sCareer.prizes |= sCareer.owedPrizes;
+        sCareer.prizesHome &= ~sCareer.owedPrizes;
+        printf("[glitz-career] %d coins and prizes %x weren't saved with the file: the career's again\n",
+               sCareer.owedSavings, sCareer.owedPrizes);
+        fflush(stdout);
+    }
+    owedForget();
+    publish();
 }
 
 static void playedTime(void) {
@@ -916,7 +1002,7 @@ static void endCareer(int goHome) {
     __atomic_store_n(&sActive, 0, __ATOMIC_SEQ_CST);
     printf("[glitz-career] left at step %d (fans %d)\n", sCareer.step, sCareer.fans);
     fflush(stdout);
-    giveBack(goHome);
+    giveBack();
     if (sCareer.finished && !sCareer.resultsShown) {
         sCareer.resultsShown = 1;
         saveWrite();
@@ -2628,7 +2714,13 @@ void portGlitzCareerLeave(void) {
     }
 }
 
+/* prizes of the career that ends as a new one starts, as the new one keeps them */
+static int prizesLast(int bits) {
+    return ((bits | bits >> PRIZES_LAST) & PRIZES_ALL) << PRIZES_LAST;
+}
+
 static void startNow(int fresh) {
+    const CareerSave last = sCareer;
     if (fresh || !saveRead(&sCareer) || sCareer.finished) {
         const int* d = portSettingsFind("glitz_career_difficulty");
         const char* e = getenv("TTYD_GLITZ_CAREER_STEP");
@@ -2644,6 +2736,13 @@ static void startNow(int fresh) {
         sCareer.pouch = *pouchGetPtr();
         freshPouch(&sCareer.pouch);
         v2Defaults(&sCareer);
+        /* (what the last career still had for the file is sent as this one is left: a Game Over after it was over gave it
+           back to it, and it can't be left again. What was sent home and is in no save yet: this one's to give back) */
+        sCareer.savings = last.savings;
+        sCareer.prizes = prizesLast(last.prizes & ~last.prizesHome);
+        sCareer.owedMark = last.owedMark;
+        sCareer.owedSavings = last.owedSavings;
+        sCareer.owedPrizes = prizesLast(last.owedPrizes);
         sCareer.style = -1; /* (asked in the locker room) */
         if (e != NULL && atoi(e) > 0 && atoi(e) < GLITZ_CAREER_STEPS) {
             sCareer.step = atoi(e); /* (tests: a career from the title match, a defence...) */
@@ -2909,6 +3008,9 @@ static void frameHook(void) {
             }
         }
     }
+    if (seq == SEQ_GAME && gp != NULL && !portReplayActive()) {
+        owedFrame();
+    }
     testFrame();
     testShotFrame();
     returnToSpot();
@@ -2964,7 +3066,7 @@ void portGlitzCareerFileGone(void) {
     sFileGoes = 1;
     endCareer(0);
     if (sFileLent) {
-        giveBack(0);
+        giveBack();
     }
     sFileGoes = 0;
     sReturnAsked = 0;

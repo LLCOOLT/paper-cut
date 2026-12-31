@@ -140,6 +140,7 @@ const PortPauseForm kSetForm = {"Modes", "Master Quest set", setRows, setAct, PO
 constexpr size_t kTextSize = PORT_MQ_TEXT_MAX;
 std::vector<char> sText(kTextSize, 0);
 bool sEditing;
+unsigned sEdited; // the set opened to edit (its text's hash: Remove stays usable meanwhile, so no index), 0 a new one
 std::string sStatus;
 bool sStatusOk;
 // a PCMQ1 code: a whole set's (up to PORT_MQ_TEXT_MAX of text) is longer than its text
@@ -147,10 +148,24 @@ constexpr size_t kCodeSize = 4 * PORT_MQ_TEXT_MAX;
 std::vector<char> sCode(kCodeSize, 0);
 std::string sMessage;
 
-void edit(const char* text) {
+void edit(const char* text, unsigned edited) {
   std::snprintf(sText.data(), kTextSize, "%s", text);
   sStatus = countsOf(sText.data(), &sStatusOk);
   sEditing = true;
+  sEdited = edited;
+}
+
+// a new set's name: "My Master Quest", or with a number when one of yours has it
+std::string newName() {
+  const std::string base = portTr("My Master Quest");
+  std::string name = base;
+  for (int k = 2, i = 0; i < portMasterQuestCustomCount(); i++) {
+    if (name == portMasterQuestCustomName(i)) {
+      name = base + " " + std::to_string(k++);
+      i = -1;
+    }
+  }
+  return name;
 }
 
 void formatHelp() {
@@ -192,7 +207,12 @@ void editor() {
   ImGui::BeginDisabled(!sStatusOk);
   if (ImGui::Button(portTrLabel("Save to your sets##mq"))) {
     char err[200] = {0};
-    if (portMasterQuestCustomSave(sText.data(), err, sizeof(err))) {
+    if (portMasterQuestCustomSave(sText.data(), sEdited, err, sizeof(err))) {
+      int* set = setting();
+      if (sEdited != 0 && set != nullptr && static_cast<unsigned>(*set) == sEdited) {
+        *set = static_cast<int>(portMasterQuestHash(sText.data())); // (the set in play stays the one in play)
+        portSettingsSave();
+      }
       portMasterQuestReload();
       sEditing = false;
       sMessage = portTr("Saved. Choose it on the Modes tab (Master Quest set).");
@@ -218,13 +238,13 @@ void editorSection(int) {
       std::string text = portMasterQuestCuratedText();
       const size_t at = text.find("name Master Quest");
       if (at != std::string::npos) {
-        text.replace(at, std::strlen("name Master Quest"), std::string("name ") + portTr("My Master Quest"));
+        text.replace(at, std::strlen("name Master Quest"), "name " + newName());
       }
-      edit(text.c_str());
+      edit(text.c_str(), 0);
     }
     portui::sameLineOrButton(portTrLabel("Start an empty set##mq"));
     if (ImGui::Button(portTrLabel("Start an empty set##mq"))) {
-      edit((std::string("name ") + portTr("My Master Quest") + "\n").c_str());
+      edit(("name " + newName() + "\n").c_str(), 0);
     }
   }
   ImGui::Spacing();
@@ -249,7 +269,7 @@ void editorSection(int) {
     }
     portui::sameLineOrSmallButton(portTrLabel("Copy the code##mq"));
     if (ImGui::SmallButton(portTrLabel("Copy the code##mq"))) {
-      if (char* code = portMasterQuestCode(text)) {
+      if (char* code = portMasterQuestShareCode(text)) {
         SDL_SetClipboardText(code);
         std::free(code);
         sMessage = portTr("The code is copied: paste it anywhere to share it.");
@@ -257,7 +277,7 @@ void editorSection(int) {
     }
     portui::sameLineOrSmallButton(portTrLabel("Edit##mq"));
     if (ImGui::SmallButton(portTrLabel("Edit##mq"))) {
-      edit(text);
+      edit(text, h);
     }
     portui::sameLineOrSmallButton(portTrLabel("Remove##mq"));
     if (ImGui::SmallButton(portTrLabel("Remove##mq"))) {
@@ -293,7 +313,7 @@ void editorSection(int) {
     char err[200] = {0};
     if (text == nullptr) {
       sMessage = portTr("That isn't a Master Quest code.");
-    } else if (portMasterQuestCustomSave(text, err, sizeof(err))) {
+    } else if (portMasterQuestCustomSave(text, 0, err, sizeof(err))) {
       portMasterQuestReload();
       sCode[0] = 0;
       sMessage = portTr("Added to your sets.");

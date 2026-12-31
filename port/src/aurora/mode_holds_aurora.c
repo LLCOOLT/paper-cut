@@ -9,6 +9,7 @@
 #include "port/glitz_career.h"
 #include "port/levels.h"
 #include "port/mods.h"
+#include "port/party.h"
 #include "port/pit1000.h"
 #include "port/playmodes.h"
 #include "port/pm64_media.h"
@@ -21,6 +22,7 @@
 #include "port/file_in_play.h"
 #include "port/title_menu.h"
 #include "port/versus.h"
+#include "port/wrapped.h"
 #include "driver/seqdrv.h"
 #include "mario/mariost.h"
 #include <stdio.h>
@@ -47,10 +49,13 @@ static int courseLends(void) {
     return portCourseState() != PORT_COURSE_OFF ? PORT_LEND_MAP : 0;
 }
 /* the modes' own maps (a start's and an end's frames too: the map change asked, not yet made). Star Haven is a host map
-   but no mode's: an ordinary room of the file, its board's refights and story bosses start from it as from the plaza
-   (pm64_haven_aurora.c) */
+   but no mode's: an ordinary room of the file, its board's refights and story bosses start from it as from the plaza,
+   and its own fights (the dojo, the other games' bosses) are the file's like a field enemy's: asked for the room alone,
+   not for its field, or each of them was a mode's (pm64_haven_aurora.c). The screening room has a row of its own above,
+   which the room's own question leaves out (portScreeningRefusal): counted here too, each scene asked for in it was
+   refused as if another mode ran */
 static int roomLends(void) {
-    return portModsIsHostMap(gp->currentMapName) && !portPm64HavenHere() ? PORT_LEND_MAP : 0;
+    return portModsIsHostMap(gp->currentMapName) && !portPm64HavenRoom() && !portScreeningRoomHere() ? PORT_LEND_MAP : 0;
 }
 static int badgeTryLends(void) {
     return portBadgeTryLending() ? PORT_LEND_POUCH : 0;
@@ -68,6 +73,12 @@ static int chapterOn(void) {
 }
 static int dmOn(void) {
     return gPortDmLive != 0;
+}
+static int cardsOn(void) {
+    return portCardsActive();
+}
+static int curtainOn(void) {
+    return portCurtainOn();
 }
 
 /* --- the table --- */
@@ -122,6 +133,10 @@ static const Hold kHolds[] = {
     /* (a turn of its: the unit, its weapon and targets are outside the state; a load into another battle had its menu
        use the other battle's weapon) */
     {"dungeon_master", "dungeon_master_aurora.c", NULL, dmOn, OUTSIDE, 0, "not during a dungeon master's battle", NULL},
+    /* (the duel, the show and their actors are the port's: a state made before left them running over the field, or over
+       another battle; one made in them came back with nobody to end them) */
+    {"cards", "cards_aurora.c cards_stage_aurora.c", NULL, cardsOn, OUTSIDE, 0, MODE_WHY, NULL},
+    {"curtain_call", "curtain_call_aurora.c", NULL, curtainOn, OUTSIDE, 0, MODE_WHY, NULL},
     {"special_place", "special_places_pc.c", portSpecialLending, NULL, INSIDE, 0, NULL, NULL}, /* (its end: seqdrv.c's */
     {"screening", "screening_pc.c", portScreeningLending, NULL, INSIDE, 0, NULL, NULL}, /* portSpecialSeq) */
     {"badge_try", "badge_try_pc.c", badgeTryLends, NULL, INSIDE, 0, NULL, NULL}, /* (dropped as it is next asked) */
@@ -132,7 +147,7 @@ static const Hold kHolds[] = {
 };
 #define HOLDS ((int)(sizeof(kHolds) / sizeof(kHolds[0])))
 #define ROOM (HOLDS - 2)
-_Static_assert(sizeof(kHolds) / sizeof(kHolds[0]) == 21, "the last two rows: the room (ROOM), the title's modes");
+_Static_assert(sizeof(kHolds) / sizeof(kHolds[0]) == 23, "the last two rows: the room (ROOM), the title's modes");
 
 static PortPlayRun sRuns[HOLDS];
 

@@ -110,6 +110,9 @@ struct Options {
   // places to find things at. 0: every seed as before them. The TTYD AP mod's open world has none of them.
   unsigned finds = 0;
   unsigned designs = 0; // kFindDesigns: the badge maker's slots that hold a design (a bit each, 8)
+  // The game's own story: the places that hold coins or a common item every shop restocks take part too (0.7.2,
+  // GitHub #161; commonPlace). false: every seed as before it. The open worlds always move them.
+  bool common = false;
   // Plan your own (port/settings/features/rando_plan.cpp): places given their item by the player, the rest
   // shuffled around them by the same logic, which checks the game can still be finished. Archipelago location
   // ids and item ids. Empty: the plan the seed names, if it names one (planOf).
@@ -129,6 +132,8 @@ std::string planSeedBase(const std::string& seed);
 std::string planSeedId(const std::string& seed);
 using PlanLookup = bool (*)(const std::string& id, Plan& out);
 void setPlanLookup(PlanLookup lookup);
+// counted up each time a plan is kept on this device: a seed that couldn't be made for its missing plan is tried again
+inline unsigned gPlansKept;
 // What a plan can use with these options (their seed's plan left out): each place that takes part, with its
 // name and region and the game's own item there; the items to place are those places' items.
 struct Plannable {

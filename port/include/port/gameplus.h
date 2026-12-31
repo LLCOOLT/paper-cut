@@ -237,6 +237,9 @@ int portEvtPitFloorCoins(struct EventEntry* event, int isFirstCall);
 /* jon.c idouya_setup (CALL(portEvtPitMover, LW(0)) after the roll): the
  * Mover's roll made a sure one once floor 50 was cleared. */
 int portEvtPitMover(struct EventEntry* event, int isFirstCall);
+/* jon.c jon_init_evt: a rest floor's (or floor 100's) number on a map that has none of their pipes: floor 1 again.
+ * Whatever took Mario out of the Pit by another way than its pipes left it in the file. */
+int portEvtPitFloorMend(struct EventEntry* event, int isFirstCall);
 /* Glitz Pit: tou.c (a lost match keeps the rank) and battle_seq.c (the
  * match's condition stays on screen). */
 
@@ -437,6 +440,22 @@ int portBattleExp(int exp);
 int portCollectiblesHere(int* pieces, int* piecesTotal, int* sprites, int* spritesTotal);
 /* A map's (its first six letters), with a file loaded: the area maps' (port/include/port/area_maps.h). */
 int portCollectiblesForMap(const char* map, int* pieces, int* piecesTotal, int* sprites, int* spritesTotal);
+/* What a file has collected, of how many, in a scope: a room's and an area's have Star Pieces and Shine Sprites alone.
+ * FALSE when the scope has none of that kind, no file is loaded, or (recipes) the Journal has no such page yet. The
+ * side bars' counters (side_bars.cpp) and the tracker ("collectible_tracker_scope") */
+enum { PORT_COLLECT_ROOM, PORT_COLLECT_AREA, PORT_COLLECT_GAME };
+enum { PORT_COLLECT_PIECES, PORT_COLLECT_SPRITES, PORT_COLLECT_BADGES, PORT_COLLECT_TATTLES, PORT_COLLECT_RECIPES,
+       PORT_COLLECT_KINDS };
+int portCollected(int scope, int kind, int* found, int* total);
+/* the corner tracker drawn this frame, once a game frame (gameplus_pc.c): each count its own picture and the status bar's
+ * digits. shown: the settings page isn't over the game */
+void portCollectTrackerFrame(void);
+/* a file in the field (the tracker shows there alone) */
+int portCollectInField(void);
+/* a kind's picture, an icon id (Tattles': -1, Goombella's face stands for them) */
+/* the status bar's banner (port/ui_kit.h PORT_UI_HUD_*) a kind's count stands on */
+int portCollectBanner(int kind);
+int portCollectIcon(int kind);
 /* The tracker's list, one by one (the Journal's hints, qol_pc.c): entry i's map,
  * whether it is a Shine Sprite and whether it was found; 0 past the end. */
 int portCollectibleAt(int i, const char** map, int* sprite, int* found);

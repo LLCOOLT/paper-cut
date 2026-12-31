@@ -10,13 +10,17 @@
 #include "port/mode_lending.h"
 #endif
 
-#define DANCE_AFTER (60 * 10) /* the dance's assist lasts this many frames after its last button check */
-
-static int sDanceFrames; /* frames left of Peach's dance's assist (0: none) */
+static int sDance; /* Peach's dance under way: from its start to its last step (aji_17.c), its retries too */
 
 void portMinigameMark(int which) {
     if (which == PORT_MINIGAME_DANCE) {
-        sDanceFrames = DANCE_AFTER;
+        sDance = 1;
+    }
+}
+
+void portMinigameEnd(int which) {
+    if (which == PORT_MINIGAME_DANCE) {
+        sDance = 0;
     }
 }
 
@@ -34,11 +38,8 @@ static int choiceSpeed(const char* key, int** cache) {
 static int which(void) {
     const char* map = gp != NULL ? gp->currentMapName : "";
     const int seq = (int)seqGetSeq();
-    if (sDanceFrames > 0) {
-        sDanceFrames--;
-    }
-    if (strcmp(map, "aji_17") != 0) {
-        sDanceFrames = 0;
+    if (strcmp(map, "aji_17") != 0 || seq != SEQ_GAME) {
+        sDance = 0; /* (the room left, however: a warp, the title, a load, of a save made in this very room too) */
     }
     if (seq != SEQ_GAME) {
         return PORT_MINIGAME_NONE; /* (a battle, a map change, the menus outside the game) */
@@ -46,17 +47,19 @@ static int which(void) {
     if (strncmp(map, "yuu_0", 5) == 0 && map[5] >= '0' && map[5] <= '3' && map[6] == '\0') {
         return PORT_MINIGAME_PARLOR;
     }
-    if (sDanceFrames > 0) {
+    if (sDance) {
         return PORT_MINIGAME_DANCE;
     }
-    if (strncmp(map, "kpa_", 4) == 0) {
+    if (strncmp(map, "kpa_0", 5) == 0 && map[5] >= '2' && map[5] <= '6' && map[6] == '\0') {
+        /* the side-scrolling stages only (kpa_02 .. kpa_06: three stages, two of them in two halves); the castle's
+           rooms (kpa_00, kpa_01) and the Rawk Hawk scene after stage 3 (kpa_07) are scenes, at the game's speed */
         return PORT_MINIGAME_BOWSER;
     }
     return PORT_MINIGAME_NONE;
 }
 
 int portMinigameSpeedPct(void) {
-    static int *sParlor, *sDance, *sBowser;
+    static int *sParlorKey, *sDanceKey, *sBowserKey;
     static int sTold = 100;
     static const char* const kNames[] = {"", "the Pianta Parlor's game", "Peach's dance", "Bowser's stage"};
     const int w = which();
@@ -71,13 +74,13 @@ int portMinigameSpeedPct(void) {
 #endif
     switch (w) {
     case PORT_MINIGAME_PARLOR:
-        pct = choiceSpeed("minigame_parlor_speed", &sParlor);
+        pct = choiceSpeed("minigame_parlor_speed", &sParlorKey);
         break;
     case PORT_MINIGAME_DANCE:
-        pct = choiceSpeed("minigame_dance_speed", &sDance);
+        pct = choiceSpeed("minigame_dance_speed", &sDanceKey);
         break;
     case PORT_MINIGAME_BOWSER:
-        pct = choiceSpeed("minigame_bowser_speed", &sBowser);
+        pct = choiceSpeed("minigame_bowser_speed", &sBowserKey);
         break;
     default:
         break;

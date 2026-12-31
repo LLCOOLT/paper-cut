@@ -107,11 +107,8 @@ void read() {
   if (sRead || portSettingsUserPath() == nullptr) {
     return;
   }
-  sRead = true;
-  size_t size = 0;
-  if (char* text = static_cast<char*>(SDL_LoadFile(path().c_str(), &size))) {
-    std::string all(text, size);
-    SDL_free(text);
+  // (one that is there and can't be read now, another program holds it, is asked for again: nothing is sent till then)
+  if (const std::string all = portfile::readKept(path(), sRead); !all.empty()) {
     size_t at = 0;
     while (at < all.size()) {
       size_t end = all.find('\n', at);
@@ -137,7 +134,7 @@ void read() {
       }
     }
   }
-  if (sState.token.size() != 16) {
+  if (sRead && sState.token.size() != 16) {
     unsigned char bytes[8];
     for (unsigned char& b : bytes) {
       b = static_cast<unsigned char>(SDL_rand(256)); // (a device's own; never sent as it is: the relay hashes it)
@@ -170,11 +167,17 @@ long long pending() {
 struct Board {
   long long week = -1, total = 0, helpers = 0, target = 0;
   bool open = false, known = false;
-  std::string why; // English: the last fetch's trouble
+  const char* why = ""; // English: the last request's trouble (a literal: the rows hand it on past the lock)
 } sBoard;
 std::atomic<bool> sBusy{false};
 Uint64 sReadAt;      // the last read's ticks (at most one every 10 minutes)
-bool sSentThisRun;   // once a session
+// The session's one send: asked for while a read was under way (it goes as soon as that is done), under way, and done:
+// the relay took it, or won't take another today. One that didn't get through isn't the session's: Send tries again at
+// once, the game by itself only after a while
+bool sSendWanted;
+std::atomic<bool> sSending{false}, sSentThisRun{false}, sTaken{false}; // (taken: the last one, by the relay)
+std::atomic<Uint64> sSendAfter{0}, sSendEnd{0}; // ticks: none by itself before the one; the last one's answer
+constexpr Uint64 kSendAgain = 10 * 60 * 1000;
 Uint64 sOnSince;     // ticks since it was on this run (the session's send waits 15 minutes into play)
 std::set<long long> sAskedPast; // past weekends helped, looked up this run
 
@@ -207,7 +210,7 @@ bool take(const std::string& text, long long added) {
     sBoard.target = target;
     sBoard.open = open != 0;
     sBoard.known = true;
-    sBoard.why.clear();
+    sBoard.why = "";
   }
   std::printf("[goal] week %lld: %lld of %lld, %lld helpers%s%s\n", w, total, target, helpers,
               added > 0 ? ", added " : "", added > 0 ? std::to_string(added).c_str() : "");
@@ -215,15 +218,17 @@ bool take(const std::string& text, long long added) {
   return true;
 }
 
-void ask(long long week, long long add) {
+// false: not asked (no relay in this build, or a request is under way)
+bool ask(long long week, long long add) {
   const std::string base = portrelay::relayBase();
   if (base.empty() || sBusy.exchange(true)) {
     if (base.empty()) {
       std::lock_guard<std::mutex> lock(sLock);
       sBoard.why = "This build has no relay.";
     }
-    return;
+    return false;
   }
+  sSending = add > 0;
   std::string body;
   if (add > 0) {
     body = "add " + std::to_string(kindOf(week)) + " " + std::to_string(add) + " " + sState.token;
@@ -248,8 +253,19 @@ void ask(long long week, long long add) {
       std::printf("[goal] week %lld: %s (%d %s)\n", week, error.c_str(), status, text.substr(0, 60).c_str());
       std::fflush(stdout);
     }
+    if (add > 0) {
+      if (ok || text.rfind("today:", 0) == 0 || text.rfind("closed:", 0) == 0 || text.rfind("bad:", 0) == 0) {
+        sSentThisRun = true;
+      } else {
+        sSendAfter = SDL_GetTicks() + kSendAgain;
+      }
+      sTaken = ok;
+      sSendEnd = SDL_GetTicks();
+    }
+    sSending = false;
     sBusy = false;
   }, base + "/goal/" + std::to_string(week), body, week, add);
+  return true;
 }
 
 // the board looked at: read it (at most every 10 minutes)
@@ -265,15 +281,18 @@ void lookedAt() {
   }
 }
 
-// the session's one send
+// the session's one send, or once the read under way is done; false: nothing to send
 bool sendNow() {
+  if (!sRead) {
+    return false; // (this device's own token isn't known yet)
+  }
   const long long w = weekendNow();
   const long long n = pending();
   if (!on() || w < 0 || n <= 0 || sSentThisRun) {
+    sSendWanted = false;
     return false;
   }
-  sSentThisRun = true;
-  ask(w, n);
+  sSendWanted = !ask(w, n) && !portrelay::relayBase().empty();
   return true;
 }
 
@@ -281,9 +300,13 @@ bool sendNow() {
 void watch(int) {
   if (!on()) {
     sOnSince = 0;
+    sSendWanted = false;
     return;
   }
   read();
+  if (!sRead) {
+    return;
+  }
   if (sOnSince == 0) {
     sOnSince = SDL_GetTicks();
   }
@@ -304,7 +327,8 @@ void watch(int) {
   }
   static const char* sAfter = SDL_getenv("TTYD_GOAL_SEND_AFTER");
   const Uint64 wait = static_cast<Uint64>(sAfter != nullptr ? std::atoi(sAfter) : 900) * 1000;
-  if (!sSentThisRun && !sBusy && w >= 0 && SDL_GetTicks() - sOnSince >= wait && pending() > 0) {
+  if (!sBusy && (sSendWanted || (!sSentThisRun && w >= 0 && SDL_GetTicks() - sOnSince >= wait &&
+                                 SDL_GetTicks() >= sSendAfter && pending() > 0))) {
     sendNow();
   }
   // a past weekend helped and not yet known to be met: looked up once a run (its reward)
@@ -353,8 +377,8 @@ void below(int) {
     ImGui::TextWrapped(portTr("Yours: %s, %s sent"), number(pending() + sState.sent).c_str(), number(sState.sent).c_str());
   }
   ImGui::TextWrapped(portTr("Weekends helped: %d"), int(sState.helped.size()));
-  if (!sBoard.why.empty()) {
-    ImGui::TextDisabled("%s", portTr(sBoard.why.c_str()));
+  if (sBoard.why[0] != '\0') {
+    ImGui::TextDisabled("%s", portTr(sBoard.why));
   }
   if (portUnlockOwned(kReward)) {
     portui::hint("You have the Wardrobe's Weekend colours.");
@@ -406,9 +430,14 @@ extern "C" int portGoalBoxRows(PortPauseRow* out, int max, int base) {
   out[n++] = all;
   PortPauseRow mine = portPauseRow("Yours", "What you did for it this weekend; it's sent once a session. {A} sends "
                                    "it now.", nullptr, base + 2);
+  const Uint64 sendEnd = sSendEnd;
   if (w < 0) {
     mine.valueTr = "From Friday";
     mine.flags = PORT_PAUSE_ROW_DIM;
+  } else if (sSending || sSendWanted) {
+    mine.valueTr = "Sending...";
+  } else if (sendEnd != 0 && SDL_GetTicks() - sendEnd < 5000 && (sTaken || !sSentThisRun)) {
+    mine.valueTr = sTaken ? "Sent." : "Try again"; // (how it went, for a few seconds: then the count again)
   } else {
     std::snprintf(text, sizeof(text), "%s", number(pending() + sState.sent).c_str());
     std::snprintf(mine.value, sizeof(mine.value), "%s", text);
@@ -450,9 +479,17 @@ extern "C" const char* portGoalBoxAct(int row, int dir) {
       return "The goal opens on Friday (UTC).";
     }
     if (sSentThisRun) {
-      return "Sent already this session: the rest goes next time.";
+      std::lock_guard<std::mutex> lock(sLock);
+      return sTaken || sBoard.why[0] == '\0' ? "Sent already this session: the rest goes next time." : sBoard.why;
     }
-    return sendNow() ? "Sent." : "Nothing new to send yet.";
+    if (sSending || sSendWanted) {
+      return nullptr; // (the row's value says it)
+    }
+    if (portrelay::relayBase().empty()) {
+      return "This build has no relay."; // (nothing goes out, and the row's value can't say so)
+    }
+    // (on its way, the row's value says how it goes: "Sent." was said here of a send that never began)
+    return sendNow() ? nullptr : "Nothing new to send yet.";
   }
   if (portUnlockOwned(kReward)) {
     return "Wear it in the Wardrobe: Theme, Weekend.";

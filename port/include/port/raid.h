@@ -14,7 +14,11 @@
  * (the file, the party, the players present as played) and the week, which
  * online is read from the game clock (the host's start: the same in every
  * game of a session), offline from the date; its timers count frames. Draw
- * and board code only read. */
+ * and board code only read. In a shared online battle, where each game plays
+ * at its own pace, player 1's game decides at the battle's step gates and the
+ * others take its word there (PortRaidWords). */
+
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -56,6 +60,9 @@ void portRaidAsk(void);
 const char* portRaidAskRefusal(void);
 /* A raid runs (its map, its fight). */
 int portRaidActive(void);
+/* Another player's file was given that week's Star Piece, and this one gets it from them (statesync_own_pc.inc): it is this
+ * file's of that week too, one a file. */
+void portRaidWeekTaken(int week);
 
 typedef struct PortRaidStatus {
     int active;          /* a raid runs */
@@ -154,6 +161,26 @@ const char* portRaidLobbyNote(void);
 void portRaidLobbyFetch(const char* version);
 int portRaidLobbyFetched(char* out, int cap);
 const PortRaidStatus* portRaidStatus(void);
+
+/* A shared battle's raid, player 1's word at each of its step gates (statesync_battle_pc.c battleStep: after the
+ * snapshot's units, where an older game doesn't look): the act or phase, the applause and the ovation, the cue, what the
+ * phase's condition has. Each game counted these for itself, frame by frame: two games a moment apart filled the meter
+ * at another hit, and one had the ovation (the dazed boss, 1.5x hits, the Life Shroom) alone. Fixed-width only. */
+#define PORT_RAID_WORDS 0x32574452u /* "RDW2" */
+enum { PORT_RAID_W_V2 = 1, PORT_RAID_W_OVATION = 2, PORT_RAID_W_SHELL = 4, PORT_RAID_W_STAGGERED = 8 };
+typedef struct PortRaidWords {
+    uint32_t magic;
+    uint8_t phase, cue, restless, flags; /* PORT_RAID_W_* */
+    int16_t cueTurn, ovationTurn;
+    int16_t applause, ovations, stylish, superguards;
+    int16_t shellHits, guardTotal;
+    uint32_t guarded[2]; /* the units (ids) that Superguarded, by bit */
+} PortRaidWords;
+/* Player 1's game at a step gate, before its random numbers and snapshot are taken: what the raid decides now (the cue,
+ * an ovation), then its words. 0: this battle is no raid's. */
+int portRaidWordsMake(PortRaidWords* out);
+/* Another game at the same gate: player 1's words are this game's too. */
+void portRaidWordsTake(const PortRaidWords* in);
 
 /* The last raid that ended this run: 1 won, 2 lost or fled (0: none yet); its
  * week, boss, frames, turns and players; and the names of its players

@@ -20,12 +20,16 @@
 #include "port/pause_forms.h"
 #include "port/playmodes.h"
 #include "port/restart.h"
+#include "port/resume.h"
+#include "port/save_files.h"
 #include "port/settings.h"
+#include "port/statesync.h"
 #include "port/tr.h"
 #include "port/versions.h"
 #include "../../archipelago/ttyd_rando.h"
 #include "../../archipelago/daily_day.h"
 #include "../../archipelago/rando_link.h"
+#include "../file_util.h"
 #include "../settings_ui.h"
 #include "daily_board.h"
 #include "../relay_util.h"
@@ -74,6 +78,7 @@ const char* const kKeys[] = {"difficulty",        "ac_attack_assist", "ac_guard_
 
 } // namespace
 extern "C" int portSettingsPlayKeys(const char** keys, int max); // settings_ui.cpp
+extern "C" int portConsoleAccurateKept(const char* key, int* value); // console_accurate.cpp (-1: not known now)
 namespace {
 
 // what a daily sets: its rules above, and every setting marked "changes play" (Run speed, the
@@ -104,6 +109,27 @@ bool dailyValue(const std::string& key, int* v) {
   return false;
 }
 
+// ... the player's own: in a room its host's rules are in place, and his are back once he leaves it
+bool ownValue(const std::string& key, int* v) {
+  int own = 0;
+  if (!dailyValue(key, v)) {
+    return false;
+  }
+  const int held = portStateSyncRuleOwn(key.c_str(), &own);
+  if (held == 1) {
+    *v = own;
+  } else if (held == 2) { // (he has none: its default then)
+    portSettingsDefault(key.c_str(), v);
+  }
+  return true;
+}
+// (in a room: for once he has left it)
+void ownSet(const std::string& key, int v) {
+  if (!portStateSyncRuleSetOwn(key.c_str(), v)) {
+    portSettingsSetKey(key.c_str(), std::to_string(v).c_str());
+  }
+}
+
 // (what the day fixes in the randomizer's settings: daily_day.h's table)
 using ttyd_rando::Day;
 using ttyd_rando::DayKept;
@@ -132,85 +158,183 @@ int valueFor(const Day& d, const char* key) {
 
 std::string beforePath() { return std::string(portSettingsUserPath()) + "/daily_before.txt"; }
 
-bool haveBefore() {
-  FILE* f = portFopen(beforePath().c_str(), "r");
-  if (f == nullptr) {
-    return false;
+bool haveBefore() { return portPathKind(beforePath().c_str()) == 1; }
+
+// ... as text ("" none). read false: it is there and can't be read now (portfile::readKept)
+std::string beforeText(bool& read) { return portfile::readKept(beforePath(), read); }
+
+const char kNotKept[] = "Your settings couldn't be saved, so the seed isn't set.";
+const char kBack[] = "Your own randomizer and challenge settings are back.";
+const char kNotRead[] = "Your settings from before couldn't be read.";
+const char kNotBack[] = "Your settings are back but couldn't be saved. Try again.";
+
+bool sBeforeSeen = false; // (portDailyKept has read it, and only this file writes it)
+
+bool beforeWrite(const std::string& text) {
+  sBeforeSeen = false;
+  FILE* f = portFileWriteOpen(beforePath().c_str(), "w"); // (to .tmp, renamed over it once whole)
+  if (f != nullptr) {
+    std::fputs(text.c_str(), f);
   }
-  std::fclose(f);
-  return true;
+  return f != nullptr && portFileWriteClose(f, beforePath().c_str());
 }
 
-// ... as text ("" none)
-std::string beforeText() {
-  std::string text;
-  if (FILE* f = portFopen(beforePath().c_str(), "r")) {
-    char part[512];
-    for (size_t n; (n = std::fread(part, 1, sizeof(part), f)) > 0;) {
-      text.append(part, n);
-    }
-    std::fclose(f);
-  }
-  return text;
+void beforeRemove() {
+  sBeforeSeen = false;
+  portRemove(beforePath().c_str());
 }
 
-// the player's own settings kept, then the day's put in place
-void playDay(const Day& d) {
+// the player's own settings kept, then the day's put in place. False: they couldn't be kept, so nothing is changed
+bool playDay(const Day& d) {
   declareRules();
   PortRandoSettings* s = portRandoSettings(portSettingsUserPath());
   // (kept by an older version: what it didn't name it left as it was, so that is still the player's)
-  const std::string before = beforeText();
+  bool read = false;
+  const std::string before = beforeText(read);
+  if (!read || portRandoSettingsUnread()) {
+    return false; // (his own, there and not to be read now: the day's in place would be taken for them)
+  }
   DayKept kept = ttyd_rando::dayKeptOf(before);
+  if (before.empty()) {
+    kept.hasOf = true;
+    kept.of = portSaveFilesSettingsOf();
+  }
   ttyd_rando::dayKeep(kept, *s);
   for (const std::string& key : dailyKeys()) {
     int v = 0;
-    if (!kept.hasSetting(key) && dailyValue(key, &v)) {
+    if (!kept.hasSetting(key) && ownValue(key, &v)) {
+      if (portConsoleAccurateKept(key.c_str(), &v) < 0) { // (the player's own, not the original's that mode has in place)
+        return false; // (its file can't be read now)
+      }
       kept.settings.emplace_back(key, v);
     }
   }
-  if (const std::string text = ttyd_rando::dayKeptText(kept); text != before) {
-    if (FILE* f = portFileWriteOpen(beforePath().c_str(), "w")) { // (to .tmp, renamed over it once whole)
-      std::fputs(text.c_str(), f);
-      portFileWriteClose(f, beforePath().c_str()); // (a full disk keeps no cut-short copy of the settings)
+  const std::string text = ttyd_rando::dayKeptText(kept);
+  if (text != before && !beforeWrite(text)) { // (a full disk)
+    return false;
+  }
+  if (!portSaveFilesSettingsDay()) { // (before they are in settings.txt: else a file saved meanwhile takes them for its own)
+    if (before.empty()) {
+      beforeRemove();
+    } else if (text != before) {
+      beforeWrite(before);
     }
+    return false;
   }
   ttyd_rando::daySet(d, *s);
   portRandoSaveSettings();
   for (const std::string& key : dailyKeys()) {
     int v = 0;
     if (dailyValue(key, &v)) {
-      portSettingsSetKey(key.c_str(), std::to_string(valueFor(d, key.c_str())).c_str());
+      ownSet(key, valueFor(d, key.c_str()));
     }
   }
-  portSettingsApply();
-  portSettingsSave();
-}
-
-bool putBack() {
-  if (!haveBefore()) {
-    return false;
-  }
-  const DayKept kept = ttyd_rando::dayKeptOf(beforeText());
-  ttyd_rando::dayPutBack(kept, *portRandoSettings(portSettingsUserPath()));
-  for (const auto& [key, value] : kept.settings) {
-    int now = 0;
-    if (dailyValue(key, &now)) {
-      portSettingsSetKey(key.c_str(), std::to_string(value).c_str());
-    }
-  }
-  portRemove(beforePath().c_str());
-  portRandoSaveSettings();
   portSettingsApply();
   portSettingsSave();
   return true;
 }
 
-// the first of the day's settings (its rules, every setting that changes play) that isn't as the day has it, "" none
-std::string ruleOther(const Day& d) {
+// (what to say: kBack, or what kept them from coming back)
+const char* putBack() {
+  bool read = false;
+  const std::string before = beforeText(read);
+  if (!read || !haveBefore() || portRandoSettingsUnread()) {
+    return kNotRead;
+  }
+  const DayKept kept = ttyd_rando::dayKeptOf(before);
+  ttyd_rando::dayPutBack(kept, *portRandoSettings(portSettingsUserPath()));
+  // (whose they were isn't in one kept by 0.7.1 or older: all set, and taken for changes of the file played, as there)
+  const bool all = !kept.hasOf || portSaveFilesPutBackBegin(kept.of.c_str(), 1) != 0;
+  for (const auto& [key, value] : kept.settings) {
+    int now = 0;
+    if (dailyValue(key, &now) && (all || !portSaveFilesPerFile(key.c_str()))) {
+      ownSet(key, value);
+    }
+  }
+  if (!kept.hasOf) {
+    beforeRemove();
+  }
+  const bool rando = portRandoSaveSettings() != 0;
+  portSettingsApply();
+  portSettingsSave();
+  if (kept.hasOf) {
+    if (!portSaveFilesPutBackEnd() || !rando) {
+      return kNotBack;
+    }
+    beforeRemove(); // (only once settings.txt has them: ended before, there is nothing else to go by)
+  }
+  return kBack;
+}
+
+// to the title, for a new file; the file played now as it is, for Continue
+void restartNow() {
+  portResumeFlush();
+  portRestartRequest(PORT_RESTART_TITLE);
+}
+
+// the first of the day's settings (its rules, every setting that changes play) that isn't as the day has it, "" none.
+// played: of those only the player moves (daily_day.h's dayRulePlayed)
+std::string ruleOther(const Day& d, bool played = false) {
   declareRules();
   for (const std::string& key : dailyKeys()) {
     int v = 0;
-    if (dailyValue(key, &v) && v != valueFor(d, key.c_str())) {
+    if (played && !ttyd_rando::dayRulePlayed(key)) {
+      continue;
+    }
+    if (ownValue(key, &v) && v != valueFor(d, key.c_str())) {
+      return key;
+    }
+  }
+  return "";
+}
+
+// (these change nothing in a battle shared with others: how fast one walks, and battles sped up, which shared ones never are)
+bool alonePlayed(const std::string& key) {
+  return key == "run_speed" || key == "walk_boost" || key == "battle_speed";
+}
+
+// in a friend's room: the first of the host's rules that makes the day easier than it is, or leaves one of its own out, ""
+// none. Of those in place in the player's own file too (what a battle pays, how hard enemies are); shared: a battle shared
+// there is fought on all of the host's. Harder ones are no gain
+std::string roomEasier(const Day& d, bool shared) {
+  std::vector<std::pair<std::string, int>> host;
+  for (int i = 0, n = portStateSyncRuleDiffs(); i < n; i++) {
+    int own = 0, theirs = 0;
+    const char* key = portStateSyncRuleDiffAt(i, &own, &theirs);
+    if (key != nullptr && ttyd_rando::dayRulePlayed(key) &&
+        ((shared && !alonePlayed(key)) || portStateSyncRuleOwn(key, &own) != 0)) {
+      host.emplace_back(key, theirs);
+    }
+  }
+  const auto now = [&](const char* key) {
+    int v = 0;
+    for (const auto& [name, value] : host) {
+      if (name == key) {
+        return value;
+      }
+    }
+    ownValue(key, &v);
+    return v;
+  };
+  for (const auto& [key, value] : host) {
+    const int day = valueFor(d, key.c_str());
+    if (key == "remix_seed") {
+      if (value != day && (valueFor(d, "remix_enemies") != 0 ||
+                           (valueFor(d, "remix_badge_draft") != 0 && now("remix_badge_draft") != 0))) {
+        return key; // (the day's draw: another seed is another day's)
+      }
+    } else if (key.compare(0, 10, "difficulty") == 0) { // (gameplus_pc.c's difficultyPercent; 3 the player's own numbers)
+      const int hard = now("difficulty"), needs = valueFor(d, "difficulty") == 2 ? 150 : 100;
+      const int hp = hard == 1 ? 75 : hard == 2 ? 150 : hard == 3 ? now("difficulty_enemy_hp") : hard == 4 ? 300 : 100;
+      const int attack = hard == 1 ? 50 : hard == 3 ? now("difficulty_enemy_attack") : hp;
+      if (hp < needs || attack < needs) {
+        return key;
+      }
+    } else if (key.compare(0, 10, "challenge_") == 0 || key == "remix_enemies") {
+      if (value < day) { // (a higher one is harder: no guarding at all, the hardest commands)
+        return key;
+      }
+    } else if (key != "master_quest" && value > day) { // (the badge draft with them: it gives badges)
       return key;
     }
   }
@@ -435,20 +559,20 @@ void section(int inGame) {
     ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), "%s",
                        portTr("Today's seed is set: begin a new file from the title screen."));
   } else if (ImGui::Button(portTrLabel("Play today's seed##daily"))) {
-    playDay(today);
-    sMessage = portTr("Set. Begin a new file from the title screen (Restart now first, if a file is in play).");
+    sMessage = portTr(playDay(today) ? "Set. Begin a new file from the title screen (Restart now first, if a file is in play)."
+                                     : kNotKept);
   }
   if (haveBefore()) {
     portui::sameLineOrButton(portTrLabel("Put my settings back##daily"));
     if (ImGui::Button(portTrLabel("Put my settings back##daily"))) {
-      sMessage = portTr(putBack() ? "Your own randomizer and challenge settings are back."
-                                  : "Your settings from before couldn't be read.");
+      const char* said = putBack();
+      sMessage = portTr(said != nullptr ? said : "Your settings from before couldn't be read.");
     }
   }
   if (inGame && dayInPlace(today) && portDailyFileDate() == 0 && portRestartSupported()) {
     portui::sameLineOrButton(portTrLabel("Restart now##daily"));
     if (ImGui::Button(portTrLabel("Restart now##daily"))) {
-      portRestartRequest(0);
+      restartNow();
     }
   }
 
@@ -662,7 +786,7 @@ int formRows(PortPauseRow* out, int max) {
   }
   const int fileDate = portDailyFileDate();
   if (set && fileDate == 0 && portRestartSupported()) {
-    out[n++] = portPauseRow("Restart now", "Press {A} twice to restart; quick resume brings you back.", nullptr,
+    out[n++] = portPauseRow("Restart now", "Press {A} twice to restart at the title. Continue brings this game back.", nullptr,
                             kRowRestart, PORT_PAUSE_ROW_CONFIRM);
   }
   if (portDailyFileOther() != 0) {
@@ -705,19 +829,21 @@ const char* formAct(int id, int dir) {
     if (gPortCompanionMenu) {
       return portPauseSecondScreenAct(id, dir);
     }
-    playDay(today);
+    if (!playDay(today)) {
+      return kNotKept;
+    }
     return "Set. Begin a new file from the title screen (Restart now first, if a file is in play).";
-  case kRowBack:
+  case kRowBack: {
     if (gPortCompanionMenu) {
       return portPauseSecondScreenAct(id, dir);
     }
-    putBack();
-    return "Your own randomizer and challenge settings are back.";
+    return putBack();
+  }
   case kRowRestart:
     if (gPortCompanionMenu) {
       return portPauseSecondScreenAct(id, dir);
     }
-    portRestartRequest(0);
+    restartNow();
     return nullptr;
   case kRowOther:
     return kOtherFile;
@@ -799,6 +925,44 @@ extern "C" const char* portDailyRulesOther(int date) {
   return sKey.empty() ? nullptr : sKey.c_str();
 }
 
+// (while a file of the day is played: port/src/aurora/daily_aurora.c)
+extern "C" const char* portDailyRuleMoved(int date) {
+  static std::string sKey;
+  sKey = ruleOther(dayOf(date), true);
+  return sKey.empty() ? nullptr : sKey.c_str();
+}
+extern "C" const char* portDailyRuleRoom(int date, int shared) {
+  static std::string sKey;
+  sKey = roomEasier(dayOf(date), shared != 0);
+  return sKey.empty() ? nullptr : sKey.c_str();
+}
+extern "C" const char* portDailyRoomText(void) {
+  return "The host's rules are easier than the day's. Once you fight on them, this file's time won't count.";
+}
+extern "C" const char* portDailyOtherText(void) { return kOtherFile; }
+extern "C" const char* portDailyMovedText(void) {
+  return "The day's rules were changed. Put them back, or this file's time won't count.";
+}
+
+// (a setting as the player had it before the day's)
+extern "C" int portDailyKept(const char* key, int* value) {
+  static DayKept sKept;
+  bool read = false;
+  if (!sBeforeSeen) { // (once: a save asks for each setting. Not to be read now: as it was, and asked again)
+    if (const std::string text = beforeText(read); read) {
+      sKept = ttyd_rando::dayKeptOf(text);
+      sBeforeSeen = true;
+    }
+  }
+  for (const auto& [name, v] : sKept.settings) {
+    if (name == key) {
+      *value = v;
+      return 1;
+    }
+  }
+  return 0;
+}
+
 extern "C" int portDailyRulesInPlace(void) { return portSettingsUserPath() != nullptr && haveBefore() ? 1 : 0; }
 
 extern "C" int portDailyTodaySet(void) { return dayInPlace(dayOf(portDailyToday())) ? 1 : 0; }
@@ -811,6 +975,8 @@ extern "C" const char* portDailyPlayToday(void) {
   if (dayInPlace(today)) {
     return "Today's seed is set: begin a new file from the title screen.";
   }
-  playDay(today);
+  if (!playDay(today)) {
+    return kNotKept;
+  }
   return "Set. Begin a new file from the title screen (Restart now first, if a file is in play).";
 }

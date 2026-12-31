@@ -122,14 +122,18 @@ unsigned portMasterQuestHash(const char* text);
 /* A set as a code (PCMQ1:<base64url of the text>) and back; malloc'd, NULL
  * when it isn't one. */
 char* portMasterQuestCode(const char* text);
+/* the same to share, with its check before it (port/code_seal.h: one cut short is refused); the list's own file has it
+ * without. FromCode gives the text the code holds, whole: the set's id is made from it */
+char* portMasterQuestShareCode(const char* text);
 char* portMasterQuestFromCode(const char* code);
 
 /* The custom sets (<user>/master_quest_sets.txt, a code a line). */
 int portMasterQuestCustomCount(void);
 const char* portMasterQuestCustomText(int i); /* NULL past the last */
 const char* portMasterQuestCustomName(int i);
-/* Adds or (same name) replaces a set; 0 and why when it isn't one. */
-int portMasterQuestCustomSave(const char* text, char* err, size_t errSize);
+/* Adds a set, or replaces the one it is an edit of (edited: that one's portMasterQuestHash, 0 none), and no other:
+ * two sets may have the same name. 0 and why when it isn't one. */
+int portMasterQuestCustomSave(const char* text, unsigned edited, char* err, size_t errSize);
 void portMasterQuestCustomRemove(int i);
 
 /* The set in play now (the curated set, the custom one the setting names, or

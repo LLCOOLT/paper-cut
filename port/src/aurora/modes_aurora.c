@@ -72,7 +72,6 @@
 #include "port/battlex.h"
 #include "port/fast_travel.h"
 #include "port/versus.h"
-#include "pmario_sound.h"
 
 #include "port/run_clock.h"
 #include <SDL3/SDL_timer.h>
@@ -138,19 +137,20 @@ _Static_assert(sizeof(kBeatenAt) / sizeof(kBeatenAt[0]) == sizeof(kBosses) / siz
 
 /* Paper Mario 64's bosses, after the game's own with "pm64_bosses" on (pm64_bosses_aurora.c): each on the
  * stage of a boss rush map (its battle entry gives the stage); refights once the story is over. The first ten
- * are the rush's; the eleventh, the Koopa Bros.' rematch (port/include/port/pm64.h), is the boss list's, the
- * board's and the story's only. */
+ * are the rush's; the Koopa Bros.' rematch and the Goomba King after them (port/include/port/pm64.h) are the boss
+ * list's, the board's and the story's only. */
 static const ModeFight kPm64Fights[] = {
     {"hei_m0", "hei_10", 19, NULL, 1},   {"gon_m0", "gon_11", 20, NULL, 2},   {"muj_m0", "muj_12", 4, NULL, 3},
     {"jin_m0", "jin_04", 5, NULL, 4},    {"tou_m0", "tou_03", 23, NULL, 5},   {"las_m0", "las_26", 14, NULL, 6},
     {"rsh_m0", "rsh_06_a", 1, NULL, 7},  {"aji_m0", "aji_00", 5, NULL, 8},    {"las_m2", "las_28", 13, NULL, 9},
     {"las_m2", "las_28", 13, NULL, 10},
     {"gon_m0", "gon_11", 20, NULL, 2}, /* the Koopa Bros.' rematch: their stage and boss again */
+    {"hei_m0", "hei_10", 19, NULL, 11}, /* the Goomba King, on Jr. Troopa's stage */
 };
 #define PM64_FIGHTS ((s32)(sizeof(kPm64Fights) / sizeof(kPm64Fights[0])))
 _Static_assert(PM64_FIGHTS == PM64_BOSS_FIGHTS, "the beaten marks: one per fight (port/include/port/pm64.h)");
 #define PM64_RUSH_FIGHTS PM64_BOSS_RUSH_FIGHTS /* (the rush's and the refights': not the rematch) */
-_Static_assert(PM64_BOSS_FIGHTS - 1 == PM64_FIGHT_KOOPA_BROS_REMATCH, "the rematch is the last fight");
+_Static_assert(PM64_BOSS_FIGHTS - 1 == PM64_FIGHT_GOOMBA_KING, "the Goomba King is the last fight");
 
 const char* portPm64FightEnglish(int fight) {
     if (fight == PM64_FIGHT_KOOPA_BROS_REMATCH) {
@@ -907,7 +907,7 @@ static void finish(int how) {
     fflush(stdout);
     restoreDifficulty();
     restorePouch();
-    if (!portReplayPlaying()) {
+    if (!portReplayApart()) {
         playbillEnd(how);
     }
     if (!sStatus.v2) {
@@ -1806,10 +1806,14 @@ const char* portModeStartRefusal(void) {
            asks to leave it and start the new one: port/include/port/mode_leave.h) */
         return "Another mode is running: finish it first.";
     }
-    if (psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) {
+    if (portTripIndoors()) {
         /* (a house or shop the game shows on walking in: come back to without its door, the inside is hidden and
            its floor off, and Mario fell for ever: resume_aurora.c) */
         return "Not indoors: step outside first.";
+    }
+    if (marioGetPtr() != NULL && marioGetPtr()->currMotionId == MARIO_MOTION_SHIP) {
+        /* (every way back puts Mario on his feet where he was: in the water, off the boat) */
+        return "Not as the boat: go ashore first.";
     }
     if ((story = portTravelStoryKeeps()) != NULL) {
         return story; /* (the trip away and back would undo the stretch: the train, a timer, a follower) */

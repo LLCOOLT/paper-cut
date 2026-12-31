@@ -12,7 +12,8 @@ Cut's own features to a multiworld. The story plays as the game has it: nothing 
 - The first visit to each Special place (the rooms only a scene reaches, visited from the Journal's map with fast
   travel on).
 
-Achievements that need a second player, or many hours of play, are checks only when the options say so.
+Achievements that need a second player, or many hours of play, are checks only when the options say so. The few a
+file can miss for good (*Early Bird* and the challenge seals) aren't checks.
 
 ## What are the items?
 

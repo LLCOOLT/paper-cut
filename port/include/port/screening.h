@@ -34,7 +34,7 @@
  * or a Special places visit runs. The engine is plain C, every build (port/src/common/screening_pc.c); the room, its
  * people and the curtains are Aurora's (port/src/aurora/screening_room_aurora.c).
  *
- * Tests: $TTYD_SCREENING_TEST=<scene> starts that scene once a game runs (from wherever Mario stands);
+ * Tests: $TTYD_SCREENING_TEST=<scene>[,<scene>...] starts each once a game runs (from wherever Mario stands);
  * $TTYD_SCREENING_ROOM=1 visits the room. Logged "[screening] ...". */
 
 #ifdef __cplusplus

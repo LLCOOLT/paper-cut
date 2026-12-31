@@ -3,6 +3,7 @@
 #include "port/labs.h"
 #include "port/discover.h"
 #include "port/mode_leave.h"
+#include "port/mode_lending.h"
 #include "port/postgame_extra.h"
 #include "port/settings.h"
 #include "port/world_people.h"
@@ -169,7 +170,8 @@ void portPartnersHomeInit(void) {
 
 void portPartnersHomeFrame(void) {
     static int sTold;
-    if (!sTold && portPartnersHomeOn() && gp != NULL && swByteGet(0) >= STORY_STG8_END_AFTER_THE_BATTLE) {
+    if (!sTold && portPartnersHomeOn() && gp != NULL && swByteGet(0) >= STORY_STG8_END_AFTER_THE_BATTLE &&
+        !portGameLends(PORT_LEND_WORDS)) { /* (by the file's own story) */
         sTold = 1;
         portDiscoverReady("partners_home");
     }

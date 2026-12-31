@@ -40,6 +40,7 @@
 #include "port/presets.h"
 #include "port/replay.h"
 #include "port/restart.h"
+#include "port/resume.h"
 #include "port/seals.h"
 #include "port/legend_mode.h"
 #include "port/settings.h"
@@ -798,7 +799,8 @@ static int begin(const Tile* t) {
         printf("[s3] adventure: restart now\n");
         fflush(stdout);
         portUiSfx(PORT_UI_SFX_OK);
-        portRestartRequest(0); /* (a fresh start, at the title: as the Daily seed's own Restart now) */
+        portResumeFlush();
+        portRestartRequest(PORT_RESTART_TITLE); /* (at the title, Continue's file as it is: as the Daily seed's own Restart now) */
         return 0;
     }
     recordParts(hero, sizeof(hero), style, sizeof(style), twists, sizeof(twists), diff, sizeof(diff));

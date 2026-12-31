@@ -41,6 +41,7 @@
 #include "npc_event.h"
 #include "pmario_sound.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -507,6 +508,63 @@ static void placeFoe(int i, const AreaFoe* f, NpcTribeInfo* tribe, NpcAiInfo* ai
     }
     printf("[rogue] area enemy %d: %s, battle %d, at %.0f %.0f %.0f\n", i, tribe->modelName, f->battle, pos->x, pos->y,
            pos->z);
+    fflush(stdout);
+}
+
+/* the floor under a point is within a step of base (an enemy's own ground); its height in *at */
+#define FOE_STEP 45.0f
+static int foeFloor(float x, float y, float z, float base, float* at) {
+    float hx, hy, hz, dist = 500.0f, nx, ny, nz;
+    if (hitCheckFilter(NULL, &hx, &hy, &hz, &dist, &nx, &ny, &nz, x, y + 1.0f, z, 0.0f, -1.0f, 0.0f) == NULL) {
+        return 0;
+    }
+    *at = hy;
+    return hy > base - FOE_STEP;
+}
+
+/* port/rogue_foe_ground.h */
+void portRogueFoeGround(NpcEntry* npc, float* x, float* y, float* z, float hover) {
+    float base, at = 0.0f, tx = *x, tz = *z;
+    int i, home;
+    if (npc == NULL || strncmp(npc->description, "rogue_area_", 11) != 0 ||
+        npc->initEvent == basabasa2_init_event) { /* (a Swoopula flies) */
+        return;
+    }
+    base = npc->territoryBase.y;
+    if (foeFloor(tx, npc->position.y, tz, base, &at)) {
+        return;
+    }
+    if (getenv("TTYD_ROGUE_FOES_LOOSE") != NULL) {
+        printf("[rogue] area enemy %s left to fall to %.0f (its ground %.0f)\n", npc->description, *y, base);
+        fflush(stdout); /* (tests: as before the fix) */
+        return;
+    }
+    for (home = 0; home < 2; home++) {
+        if (home) {
+            /* (nothing that way: back towards its own place, a glide's length at most) */
+            const float dx = npc->territoryBase.x - npc->position.x, dz = npc->territoryBase.z - npc->position.z;
+            const float far = sqrtf(dx * dx + dz * dz), part = far > 25.0f ? 25.0f / far : 1.0f;
+            tx = npc->position.x + dx * part;
+            tz = npc->position.z + dz * part;
+        }
+        for (i = home ? 4 : 3; i > 0; i--) {
+            const float t = (float)i / 4.0f;
+            const float px = npc->position.x + (tx - npc->position.x) * t;
+            const float pz = npc->position.z + (tz - npc->position.z) * t;
+            if (foeFloor(px, npc->position.y, pz, base, &at)) {
+                *x = px;
+                *y = at + hover;
+                *z = pz;
+                printf("[rogue] area enemy %s kept on its ground at %.0f %.0f %.0f\n", npc->description, *x, *y, *z);
+                fflush(stdout);
+                return;
+            }
+        }
+    }
+    *x = npc->territoryBase.x; /* (off its ground altogether: its own place) */
+    *y = base + hover;
+    *z = npc->territoryBase.z;
+    printf("[rogue] area enemy %s put back on its ground\n", npc->description);
     fflush(stdout);
 }
 

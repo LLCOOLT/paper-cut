@@ -34,6 +34,8 @@ static unsigned sInRun; /* frames of sRuns[sRunAt] played */
 static long sOutOfStep = -1;
 static int sStopAsked, sFinished;
 static u16 sLastButtons;
+static unsigned char* sChapters; /* each file loaded: the chapter played again it went on in, 0 none */
+static size_t sChapterCount, sChapterCap, sChapterAt;
 static int sPadIn[PORT_REPLAY_PADS]; /* the last read's controllers connected, as the replay has them */
 
 static void* grow(void* p, size_t* cap, size_t need, size_t size) {
@@ -61,6 +63,7 @@ static void clearAll(void) {
     sOutOfStep = -1;
     sStopAsked = sFinished = 0;
     sLastButtons = 0;
+    sChapterCount = sChapterAt = 0;
 }
 
 void portReplayRecordBegin(void) {
@@ -115,8 +118,54 @@ void portReplayPlayBegin(const PortReplayRun* runs, size_t runCount, const PortR
     fflush(stdout);
 }
 
+void portReplayChapterNote(int chapter) {
+    if (sMode == RECORDING) {
+        sChapters = grow(sChapters, &sChapterCap, sChapterCount + 1, 1);
+        sChapters[sChapterCount++] = (unsigned char)chapter;
+    }
+}
+
+void portReplayChapterNoteIs(int chapter) {
+    if (sMode == RECORDING && sChapterCount > 0) {
+        sChapters[sChapterCount - 1] = (unsigned char)chapter;
+    }
+}
+
+int portReplayChapterNext(void) {
+    return sMode == PLAYING && sChapterAt < sChapterCount ? sChapters[sChapterAt++] : 0;
+}
+
+const unsigned char* portReplayChapters(size_t* count) {
+    size_t i;
+    *count = 0;
+    for (i = 0; i < sChapterCount; i++) {
+        if (sChapters[i] != 0) {
+            *count = i + 1;
+        }
+    }
+    return *count > 0 ? sChapters : (const unsigned char*)"";
+}
+
+void portReplayChaptersSet(const unsigned char* chapters, size_t count) {
+    sChapters = grow(sChapters, &sChapterCap, count, 1);
+    if (count > 0) {
+        memcpy(sChapters, chapters, count);
+    }
+    sChapterCount = count;
+}
+
 int portReplayPlaying(void) {
     return sMode == PLAYING;
+}
+
+static int sApart;
+
+void portReplayApartBegin(void) {
+    sApart = 1;
+}
+
+int portReplayApart(void) {
+    return sApart || sMode == PLAYING;
 }
 
 int portReplayFinished(void) {

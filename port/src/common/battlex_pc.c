@@ -540,7 +540,7 @@ static void readCounts(void) {
     }
     sCountsRead = 1;
     countsPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) != NULL) {
+    if ((f = portKeptOpen(path, "r", &sCountsRead)) != NULL) {
         char line[64];
         while (fgets(line, sizeof(line), f) != NULL) {
             char letter;

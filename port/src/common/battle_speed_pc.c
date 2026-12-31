@@ -162,8 +162,16 @@ static int guarding(BattleWork* wp) {
     return 1;
 }
 
+const BattleWeapon* portBattleWeaponUsed(const BattleWork* wp) {
+    /* (the weapon the targets were last picked for stays there when the player goes back and picks an action with none:
+       Appeal, Defend, Run Away, Change Partner, Charge. The action running is the weapon's only by its own script) */
+    const BattleWeapon* w = wp != NULL ? wp->weaponTargets.weapon : NULL;
+    const BattleUnit* u = w != NULL ? BattleGetUnitPtr((BattleWork*)wp, wp->activeUnitId) : NULL;
+    return u != NULL && w->attackEvtScript != NULL && (const void*)u->attackEventCode == (const void*)w->attackEvtScript ? w : NULL;
+}
+
 void portBattleSpeedUpdate(BattleWork* wp) {
-    const BattleWeapon* w = wp->weaponTargets.weapon;
+    const BattleWeapon* w = portBattleWeaponUsed(wp);
     const int guard = guarding(wp);
     const int acting = wp->actionCommands.maincb != NULL || sMarked || (wp->flags & BATTLE_FLAG_COMMAND_INPUT) ||
                        ((wp->flags & BATTLE_FLAG_ACT_DECIDED) && w != NULL && w->baseSpCost > 0) || guard;

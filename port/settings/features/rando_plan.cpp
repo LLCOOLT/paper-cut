@@ -78,6 +78,15 @@ void setPlan(const ttyd_rando::Plan& plan) {
   }
 }
 
+void pasteButton() {
+  if (ImGui::Button(portTrLabel("Paste a plan code"))) {
+    char* text = SDL_GetClipboardText();
+    const char* why = portRandoApplyPlanCode(text);
+    SDL_free(text);
+    sSaid = why != nullptr ? portTr(why) : portTr("Plan code put in place.");
+  }
+}
+
 void section(int inGame) {
   if (!on()) return;
   PortRandoSettings* s = portRandoSettings(portSettingsUserPath());
@@ -104,6 +113,11 @@ void section(int inGame) {
   if (s == nullptr) return;
   if (!s->enabled) {
     hint("Turn on the built-in randomizer first.");
+    // (a file whose plan isn't on this device asks for its code here, the randomizer on for new files or not)
+    ImGui::BeginDisabled(shared);
+    pasteButton();
+    ImGui::EndDisabled();
+    if (!sSaid.empty()) ImGui::TextWrapped("%s", sSaid.c_str());
     return;
   }
   refresh(*s);
@@ -226,12 +240,7 @@ void section(int inGame) {
     }
     portui::notePlaceHere("Plan your own/Clear the plan");
   }
-  if (ImGui::Button(portTrLabel("Paste a plan code"))) {
-    char* text = SDL_GetClipboardText();
-    const char* why = portRandoApplyPlanCode(text);
-    SDL_free(text);
-    sSaid = why != nullptr ? portTr(why) : portTr("Plan code put in place.");
-  }
+  pasteButton();
   ImGui::EndDisabled();
   if (shared) hint("The session's settings can't be changed here.");
   if (!sSaid.empty()) ImGui::TextWrapped("%s", sSaid.c_str());

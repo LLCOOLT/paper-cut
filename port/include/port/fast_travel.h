@@ -33,10 +33,9 @@
  *   Riverside Station or the Grotto's wave run). A room he has been in with
  *   no way in on his record (one from before the entrances were kept) has
  *   its first way in, as a seeded hub has.
- * To or from Poshley Heights (from STORY_STG6_56_ROGUEPORT_STATION on, when the ride works both ways) the trip is the
- * game's own train ride: the train pulls into Poshley Heights under its title card, or into Rogueport Station with
- * Mario stepping out, and he goes on to the room asked for once he has his controls (portTravelRide: the Journal's
- * map names it, "The Excess Express"). The cars and Riverside's platform stay unreachable.
+ * To or from Poshley Heights (from STORY_STG6_56_ROGUEPORT_STATION on, when the train runs both ways) the trip is
+ * plain too, never the train's arrival scenes; the train is left where Mario is (fast_travel_pc.c, trainFollows). The
+ * cars and Riverside's platform stay unreachable.
  * The trip waits for a scene or a battle to end (online: a shared one); it is
  * dropped at the title or a Game Over. In a replay (recorded or played) it is
  * off, so a playback stays as it was recorded. Online, fast_travel stays each
@@ -68,9 +67,6 @@ int portTravelStoryLets(const char* map);
 /* Mario has been in the room (or its story says so) / knows the way in (portAreaExits' index). */
 int portTravelRoomKnown(int room);
 int portTravelWayKnown(int exit);
-/* "The Excess Express" (English, for portTrGame) when a trip to the room from where Mario is goes as the game's own
- * train ride (Poshley Heights, from chapter 6's return on: fast_travel_pc.c, the train), else NULL. */
-const char* portTravelRide(int room);
 /* The room's first way in (portAreaExits' index; the warp list's safe spawn), or -1. */
 int portTravelFirstWay(int room);
 /* 1: hit is one of the room's ways in, and one a trip may arrive through at any time (not a scene's name, a vehicle's

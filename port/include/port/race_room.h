@@ -7,7 +7,7 @@
  * their chapter and their last split: no place, no progress, no input. Each game plays as it would alone.
  *
  * The host's Start the race starts every runner's race clock (each counts its own game's frames from the
- * moment it hears the start). A split is the story reaching a new chapter, the end (the story's last battle
+ * moment it hears the start; a runner who comes into a story race under way, from the time it has run). A split is the story reaching a new chapter, the end (the story's last battle
  * won), or the practice timer's split (Practice > Timer's category, when it runs). The host's game keeps the
  * board (every runner's chapter and last split) and sends it to everyone on each change.
  *
@@ -38,6 +38,8 @@ enum {
     PORT_RACE_SPLIT_TIMER,   /* the practice timer's split: its name (as the runner's splits file has it) */
     PORT_RACE_SPLIT_TEST,    /* $TTYD_RACE_TEST_SPLIT */
     PORT_RACE_SPLIT_COURSE,  /* a time trial's checkpoint arg (port/include/port/courses.h) */
+    PORT_RACE_SPLIT_REFUSED, /* no split: the race's course can't start in that runner's game (1.0: an older game reads
+                                none) */
 };
 #define PORT_RACE_CHAPTER_NONE 255 /* not in a file (the title, the file menu) */
 
@@ -84,9 +86,14 @@ void portRaceSetCourse(int course);
 int portRaceCourse(void);
 unsigned portRaceId(void); /* this game's race (its start's id), 0 none */
 void portRaceCourseSplit(int checkpoint, unsigned frames, int finished);
+/* this game can't start the race's course (1: the board says so), or starts it after all (0) */
+void portRaceCourseRefused(int refused);
 
 /* src/system.c, each frame */
 void portRaceFrame(void);
+/* each pass of the window's loop while no game frame runs (vi_aurora.c: an iPhone behind Control Centre, a system alert):
+   the room's connection alone, read and answered; the race clock counts game frames and stands */
+void portRaceHeld(void);
 
 /* race_room_game_pc.c: the story's chapter now (as PortRaceRunner's chapter), and whether its end (the last
  * battle won) is reached; PORT_RACE_CHAPTER_NONE and 0 when no file is in play */

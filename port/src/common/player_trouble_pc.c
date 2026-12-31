@@ -8,6 +8,7 @@
  * board takes one, for a test script to complete ("[trouble] ..." lines). */
 #include "port/place_names.h"
 #include "port/player_trouble.h"
+#include "port/remake_icons.h" /* portChoicePageRows */
 #include "port/labs.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
@@ -374,10 +375,14 @@ int portTroubleEncode(const PortTrouble* in, char* out, int size) {
 int portTroubleDecode(const char* text, PortTrouble* out) {
     unsigned char b[CODE_BYTES + 4];
     const char* at;
+    const char* next;
     unsigned v = 0;
     int bits = 0, n = 0;
     if (text == NULL || (at = strstr(text, kPrefix)) == NULL) {
         return 0;
+    }
+    while ((next = strstr(at + 1, kPrefix)) != NULL) {
+        at = next; /* (the last one: a code pasted after a prefix typed or already there) */
     }
     for (at += strlen(kPrefix); *at != '\0'; at++) {
         const char* c;
@@ -448,16 +453,18 @@ void portTroubleRewardText(const PortTrouble* t, char* out, int size) {
 
 /* --- <user>/troubles.txt -------------------------------------------------------------------------------- */
 
+#define LIST_MAX 64  /* your Troubles kept (<user>/troubles.txt) */
+
 static void listPath(char* out, size_t size) {
     snprintf(out, size, "%s/troubles.txt", portSettingsUserPath());
 }
 
 int portTroubleFileRead(PortTrouble* out, int max) {
     char path[1024], line[512];
-    int n = 0;
+    int n = 0, read;
     FILE* f;
     listPath(path, sizeof(path));
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &read); /* (there but not to be read now: the list isn't written over) */
     if (f == NULL) {
         return 0;
     }
@@ -470,13 +477,58 @@ int portTroubleFileRead(PortTrouble* out, int max) {
     return n;
 }
 
+/* the file's lines that no list read from it has: those past the most the game keeps, and what this version can't make
+ * out (a later one's). A write puts them back as they are; NULL none */
+static char* otherLines(const char* path) {
+    char line[512];
+    PortTrouble t;
+    char* kept = NULL;
+    size_t used = 0;
+    int n = 0, start = 1, keep = 0;
+    FILE* f = portFopen(path, "r");
+    if (f == NULL) {
+        return NULL;
+    }
+    while (fgets(line, sizeof(line), f) != NULL) {
+        const size_t len = strlen(line);
+        if (start) { /* (a line longer than this comes in parts) */
+            keep = line[0] != '#' && line[strspn(line, " \t\r\n")] != '\0' &&
+                   (!portTroubleDecode(line, &t) || n++ >= LIST_MAX);
+        }
+        start = len + 1 < sizeof(line) || line[len - 1] == '\n'; /* (len 0: zeros a power cut left) */
+        if (keep) {
+            char* more = (char*)realloc(kept, used + len + 2);
+            if (more == NULL) {
+                break;
+            }
+            kept = more;
+            memcpy(kept + used, line, len + 1);
+            used += len;
+        }
+    }
+    fclose(f);
+    if (kept != NULL && kept[used - 1] != '\n') {
+        memcpy(kept + used, "\n", 2);
+    }
+    return kept;
+}
+
 int portTroubleFileWrite(const PortTrouble* list, int count) {
     char path[1024], code[64];
+    char* others;
     int i;
     FILE* f;
     listPath(path, sizeof(path));
+    f = portFopen(path, "r");
+    if (f != NULL) {
+        fclose(f);
+    } else if (portPathKind(path) != 0) {
+        return 0; /* (there but not to be read now, another program has it: the list to write was read from it as empty) */
+    }
+    others = otherLines(path);
     f = portFileWriteOpen(path, "w");
     if (f == NULL) {
+        free(others);
         return 0;
     }
     fprintf(f, "# Paper Cut's Player Troubles: Modes > Your Troubles (a code a line)\n");
@@ -484,6 +536,10 @@ int portTroubleFileWrite(const PortTrouble* list, int count) {
         if (portTroubleEncode(&list[i], code, (int)sizeof(code)) > 0) {
             fprintf(f, "%s\n", code);
         }
+    }
+    if (others != NULL) {
+        fputs(others, f);
+        free(others);
     }
     return portFileWriteClose(f, path);
 }
@@ -508,8 +564,8 @@ int portTroubleHere(int* place, int* x, int* y, int* z) {
 #define CLIENT "pc_ptr_client"
 #define HIDDEN "pc_ptr_hidden"
 #define REWARD "pc_ptr_reward"
-#define LIST_MAX 64  /* your Troubles kept (<user>/troubles.txt) */
-#define BOARD_PAGE 4 /* the board's choice has room for 8 rows: the requests, 4 of these, More, Write, Close */
+/* the board's choice has room for 8 rows: the requests, 4 of these, More, Write, Close (the remake's for 6: 2) */
+#define BOARD_PAGE (portChoicePageRows(8) - 4)
 
 static int on(void) {
     int* v = portSettingsDeclare("player_troubles", 0, 0, 1);
@@ -743,20 +799,26 @@ static void ratedPath(char* out, size_t size) {
     snprintf(out, size, "%s/troubles_rated.txt", portSettingsUserPath());
 }
 
+/* (it couldn't be read before: what was rated meanwhile stays, the file's others after it; written with the next) */
 static void ratingsRead(void) {
     char p[1024], line[64];
+    const int met = sRatedCount;
     FILE* f;
     sRatedRead = 1;
-    sRatedCount = 0;
     ratedPath(p, sizeof(p));
-    f = portFopen(p, "r");
+    f = portKeptOpen(p, "r", &sRatedRead);
     if (f == NULL) {
         return;
     }
     while (sRatedCount < RATED_MAX && fgets(line, sizeof(line), f) != NULL) {
         unsigned hash;
-        int stars;
+        int stars, i;
         if (line[0] != '#' && sscanf(line, "%x %d", &hash, &stars) == 2 && stars >= 1 && stars <= 3) {
+            for (i = 0; i < met && sRatedHash[i] != hash; i++) {
+            }
+            if (i < met) {
+                continue;
+            }
             sRatedHash[sRatedCount] = hash;
             sRatedStars[sRatedCount++] = stars;
         }
@@ -1012,7 +1074,8 @@ static USER_FUNC(evt_ptr_giveup) {
  * lists (nothing typed, so nothing to moderate; each player reads it in their own language) ----------------- */
 
 enum { W_WHO, W_GOAL, W_TARGET, W_COUNT, W_PLACE, W_REWARD, W_VALUE, W_GREET, W_REASON, W_THANKS, W_READ };
-#define W_PAGE 6 /* entries a page: with More and Back, the 8 rows the choice has */
+/* entries a page: with More and Back, the 8 rows the choice has (the remake's: 6) */
+#define W_PAGE (portChoicePageRows(8) - 2)
 static PortTrouble sDraft;
 static int sWStep, sWPage;
 static int sWRow[8]; /* each row: an entry (0..), -1 Back or Cancel, -2 More, -3 Post it, -4 Start over */
@@ -1344,6 +1407,8 @@ EVT_BEGIN(portPlayerTroubleBoard)
     CALL(evt_msg_continue)
     CALL(evt_ptr_board_pick, LW(1), LW(0), LW(2), LW(3))
     IF_INT_EQUAL(LW(2), 5)
+        /* (the next page takes them again, in the same tick: one count a page was left at the end) */
+        CALL(evt_mario_key_onoff, 1)
         GOTO(0)
     END_IF
     SWITCH(LW(2))

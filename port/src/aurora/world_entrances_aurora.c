@@ -13,6 +13,7 @@
 #include "port/raid.h"
 #include "port/remix2.h"
 #include "port/rogue.h"
+#include "port/room_visit.h"
 #include "port/versus.h"
 #include "port/settings.h"
 #include "port/hook_list.h"
@@ -46,7 +47,7 @@
 #include "manager/fontmgr.h"
 #include "mario/mario.h"
 #include "mario/mariost.h"
-#include "pmario_sound.h"
+#include "port/special_places.h"
 #include "win/win_main.h"
 #include <math.h>
 #include <stdio.h>
@@ -677,7 +678,7 @@ static int sLeading;                                   /* the walk to the start'
    asked of a host inside one waits until he steps out (startFrame), and so does a form whose Start takes him away
    (kAway: its Start menu opens once he's out); a page to read opens at once */
 static int indoors(void) {
-    return (psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) != 0;
+    return portTripIndoors();
 }
 
 static const char* const kAway[] = {"Action-command dojo", "Ghost races", "Time trials"};
@@ -1446,6 +1447,10 @@ static void startFrame(void) {
         sSettle = 0;
         return;
     }
+    if (portModeStartWaits()) {
+        sSettle = 0; /* (the talk's last line still holds Mario's keys: read on, it was refused as a story scene's hold) */
+        return;
+    }
     if (++sSettle < 20) {
         return; /* (the talk's window gone for good first: the quiz show draws over a field with none) */
     }
@@ -1475,6 +1480,7 @@ static void startFrame(void) {
 }
 
 static int sPlaced[ENTRANCES]; /* placed in this visit */
+static unsigned int sVisit;
 static int sScanned;
 
 static void frameHook(void) {
@@ -1491,8 +1497,7 @@ static void frameHook(void) {
     if (gp == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         memset(sPlaced, 0, sizeof(sPlaced));
         sScanned = 0;
         sQuizCase = -1; /* (the room's cases went with the room) */

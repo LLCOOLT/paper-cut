@@ -12,6 +12,7 @@
  * The field waits under it (system level 1), as under the Wrapped card. Draw-only otherwise: the game's
  * random numbers are put back after the font takes its own. Never online or in a replay. */
 #include "port/file_in_play.h"
+#include "port/field_windows.h"
 #include "port/story_recap.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
@@ -578,6 +579,10 @@ int portStoryRecapShowing(void) {
     return sShowing;
 }
 
+int portStoryRecapHolds(void) { /* (port/field_windows.h) */
+    return sShowing;
+}
+
 static void recapOpen(void) {
     sShowing = 1;
     sPageAt = 0;
@@ -632,7 +637,7 @@ static int fieldIdle(void) {
 
 /* the recap at all (the Journal's Recap entry reads it whenever asked) */
 static int allowed(void) {
-    return gp != NULL && portLabOn("recap") && !portReplayActive() && !portStateSyncOn();
+    return gp != NULL && portLabOn("recap") && !portReplayActive() && !portReplayApart() && !portStateSyncOn();
 }
 
 /* the recap by itself after days away (no switch since settings merge 8: Story recap's Off is recap_on 0,
@@ -681,7 +686,7 @@ static long long playedRead(int slot) {
 static void playedWrite(int slot) {
     char path[1024];
     FILE* f;
-    if (slot < 0 || portReplayActive()) {
+    if (slot < 0 || portReplayActive() || portReplayApart()) {
         return;
     }
     snprintf(path, sizeof(path), "%s/Recap", portPracticeUserDir());

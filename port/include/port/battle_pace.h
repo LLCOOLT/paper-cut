@@ -32,6 +32,9 @@ int portBattlePace(PortBattlePace* s, const PortBattlePaceIn* in);
 #define PORT_MISS_STALL_MS 20000  /* without the part, a duo's half: after it fell due, whatever they say */
 #define PORT_MISS_LIMIT_MS 8000   /* with it: the one limit from when it fell due here, whatever the line does */
 
+#define PORT_MISS_THROWS_MS 18000 /* a command of three throws (Bobbery's Bomb Squad): the most they take with no press,
+                                     6 s each: the limit above counts from what their game last said, up to this */
+
 enum { PORT_MISS_NO, PORT_MISS_PASSED, PORT_MISS_SILENT, PORT_MISS_DUE };
 
 typedef struct PortMissIn {

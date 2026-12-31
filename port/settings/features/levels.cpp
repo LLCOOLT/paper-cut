@@ -106,8 +106,10 @@ std::string bestOf(const std::string& id) {
 
 // the levels added from a code or a file (someone else's), a line each in <user>/levels/added.txt: finished, one
 // pays the Playbill's "Someone's level played" (portLevelPlayAdded)
+std::string sAdded; // (lines not in it yet: it couldn't be read or written as they came)
 bool wasAdded(const std::string& id) {
-  const std::string text = portfile::readFile(portLevelsDir() + "/added.txt");
+  bool read = false;
+  const std::string text = sAdded + portfile::readKept(portLevelsDir() + "/added.txt", read);
   size_t at = 0;
   while (at < text.size()) {
     const size_t end = text.find('\n', at);
@@ -121,10 +123,11 @@ bool wasAdded(const std::string& id) {
 
 void addedFromCode(const std::string& id) {
   const std::string path = portLevelsDir() + "/added.txt";
-  const std::string text = portfile::readFile(path) + id + "\n";
-  if (FILE* f = portFileWriteOpen(path.c_str(), "w")) {
-    std::fwrite(text.data(), 1, text.size(), f);
-    portFileWriteClose(f, path.c_str());
+  bool read = false;
+  sAdded += id + "\n";
+  const std::string text = portfile::readKept(path, read) + sAdded;
+  if (read && portfile::writeAll(path, text)) { // (else with the next one: there and not read, nothing goes over it)
+    sAdded.clear();
   }
 }
 

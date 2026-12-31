@@ -339,10 +339,10 @@ void button(const char* id, const std::function<std::string()>& code, bool small
   label += "##codecard_show";
   // (tests: $TTYD_SETTINGS_PRESS=codecard_show presses the first one drawn, as a controller's A would)
   if (portui::button(label.c_str(), small) || portui::testPress("codecard_show")) {
-    sOpenId = id;
     sOpenCode = code();
     sWindowSaid.clear();
-    sWantOpen = true;
+    sWantOpen = !sOpenCode.empty(); // (none now: nothing to show, the page says why)
+    sOpenId = sWantOpen ? id : "";
     std::printf("[codecard] %s: shown (%d letters)\n", id, int(sOpenCode.size()));
     std::fflush(stdout);
   }

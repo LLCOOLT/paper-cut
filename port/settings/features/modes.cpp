@@ -16,14 +16,18 @@
 #include "port/overlay_place.h"
 #include "port/mode_leave.h"
 #include "port/pm64_foes.h"
+#include "port/record_file.h"
 #include "port/replay.h"
 #include "port/results.h"
 #include "port/resume.h"
+#include "port/savestate.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
+#include "../file_util.h"
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#include <algorithm>
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
@@ -101,34 +105,58 @@ constexpr const char* kBegins = "It begins once this page is closed.";
 
 std::string bestsFile() { return std::string(portSettingsUserPath()) + "/modes.txt"; }
 
+// path's lines, each to take (portfile::readLines); one that was damaged is told of. true: path is to be written again
+template <class Take>
+bool readLines(const std::string& path, bool& read, Take&& take) {
+  const bool late = portKeptHeld(path.c_str()) != 0;
+  std::string kept;
+  const bool some = portfile::readLines(path, read, kept, take);
+  if (!kept.empty()) {
+    std::printf("[modes] %s has lines that can't be read; as it was: %s\n", path.c_str(), kept.c_str());
+    portSaveStateNotice(portTrf("%s was damaged. What it had is kept in %s.", path.substr(path.rfind('/') + 1).c_str(),
+                                kept.c_str()));
+  }
+  return !kept.empty() || (late && some); // (what was won before it could be read goes in)
+}
+
+void writeBests();
+
+// (one that is there and can't be read now, held by another program, is asked for again, and nothing goes over it until
+// then; what was won meanwhile stays: the better of each)
 void readBests() {
   if (sBestsRead) {
     return;
   }
-  sBestsRead = true;
-  if (FILE* f = portFopen(bestsFile().c_str(), "r")) {
+  const bool again = readLines(bestsFile(), sBestsRead, [](const char* line) {
     char key[32];
     unsigned long long v;
-    while (std::fscanf(f, "%31s %llu", key, &v) == 2) {
-      for (int i = 0; i < PORT_LOADOUT_COUNT; i++) {
-        if (std::string(key) == "rush" + std::to_string(i)) {
-          sBestRush[i] = v;
-        }
-      }
-      for (int i = 0; i < PORT_BR2_TIERS; i++) {
-        if (std::string(key) == "rush2_" + std::to_string(i + 1)) {
-          sBestRush2[i] = v;
-        }
-      }
-      if (std::string(key) == "pit") {
-        sBestRound = int(v);
+    if (std::sscanf(line, "%31s %llu", key, &v) != 2) {
+      return false;
+    }
+    for (int i = 0; i < PORT_LOADOUT_COUNT; i++) {
+      if (std::string(key) == "rush" + std::to_string(i) && (sBestRush[i] == 0 || (v != 0 && v < sBestRush[i]))) {
+        sBestRush[i] = v;
       }
     }
-    std::fclose(f);
+    for (int i = 0; i < PORT_BR2_TIERS; i++) {
+      if (std::string(key) == "rush2_" + std::to_string(i + 1) &&
+          (sBestRush2[i] == 0 || (v != 0 && v < sBestRush2[i]))) {
+        sBestRush2[i] = v;
+      }
+    }
+    if (std::string(key) == "pit" && int(v) > sBestRound) {
+      sBestRound = int(v);
+    }
+    return true;
+  });
+  if (again) {
+    writeBests();
   }
 }
 
 void writeBests() {
+  bool ok = false;
+  readBests(); // (asked for again: what it has is joined with what was won)
   if (FILE* f = portFileWriteOpen(bestsFile().c_str(), "w")) { // (to .tmp, renamed over it once whole)
     for (int i = 0; i < PORT_LOADOUT_COUNT; i++) {
       std::fprintf(f, "rush%d %llu\n", i, sBestRush[i]);
@@ -137,7 +165,10 @@ void writeBests() {
       std::fprintf(f, "rush2_%d %llu\n", i + 1, sBestRush2[i]);
     }
     std::fprintf(f, "pit %d\n", sBestRound);
-    portFileWriteClose(f, bestsFile().c_str()); // (a full disk keeps the old file)
+    ok = portFileWriteClose(f, bestsFile().c_str()) != 0; // (a full disk keeps the old file)
+  }
+  if (!ok) {
+    portRecordOwedDevice(writeBests);
   }
 }
 
@@ -253,27 +284,58 @@ bool sRecRead;
 
 std::string recFile() { return std::string(portSettingsUserPath()) + "/modes2.txt"; }
 
+// a record of the file's joined with one won while it couldn't be read (the lines' own meaning: above)
+void joinRec(const std::string& key, const Rec& r) {
+  const auto [at, fresh] = sRec.emplace(key, r);
+  Rec& now = at->second;
+  const auto less = [](unsigned long long& mine, unsigned long long v) { mine = mine == 0 || (v != 0 && v < mine) ? v : mine; };
+  if (fresh) {
+    return;
+  }
+  if (key.rfind("boss.", 0) == 0) {
+    now.a |= r.a;
+    less(now.b, r.b);
+    less(now.c, r.c);
+  } else if (key == "pit") {
+    now = r.a > now.a || (r.a == now.a && r.b > now.b) ? r : now;
+  } else { // (rush., split.: the time, the medals)
+    less(now.a, r.a);
+    now.b = std::max(now.b, r.b);
+  }
+}
+
+void writeRecs();
+
+// (as readBests)
 void readRecs() {
   if (sRecRead) {
     return;
   }
-  sRecRead = true;
-  if (FILE* f = portFopen(recFile().c_str(), "r")) {
+  const bool again = readLines(recFile(), sRecRead, [](const char* line) {
     char key[48];
     Rec r;
-    while (std::fscanf(f, "%47s %llu %llu %llu", key, &r.a, &r.b, &r.c) == 4) {
-      sRec[key] = r;
+    if (std::sscanf(line, "%47s %llu %llu %llu", key, &r.a, &r.b, &r.c) != 4) {
+      return false;
     }
-    std::fclose(f);
+    joinRec(key, r);
+    return true;
+  });
+  if (again) {
+    writeRecs();
   }
 }
 
 void writeRecs() {
+  bool ok = false;
+  readRecs();
   if (FILE* f = portFileWriteOpen(recFile().c_str(), "w")) { // (to .tmp, renamed over it once whole)
     for (const auto& [k, r] : sRec) {
       std::fprintf(f, "%s %llu %llu %llu\n", k.c_str(), r.a, r.b, r.c);
     }
-    portFileWriteClose(f, recFile().c_str()); // (a full disk keeps the old file)
+    ok = portFileWriteClose(f, recFile().c_str()) != 0; // (a full disk keeps the old file)
+  }
+  if (!ok) {
+    portRecordOwedDevice(writeRecs);
   }
 }
 

@@ -21,7 +21,7 @@ static void runPath(char* out, size_t size) {
 /* a replay played back (a leaderboard's daily run checked): its run is the recording's, never this player's, so
    none of the files is touched (the run kept to continue, the history) */
 static int playback(void) {
-    return portReplayPlaying();
+    return portReplayApart();
 }
 
 int rogueSaveWrite(const RogueSave* s, const PortLentKeep* k) {

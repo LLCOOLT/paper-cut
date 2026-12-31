@@ -71,6 +71,10 @@ class PaperCutWorld(World):
         unlock_names = {i["name"] for i in self.unlocks}
         self.checks = []
         for loc in LOCATIONS:
+            if loc["missable"]:
+                # (a file can lose it for good: no check of a new world. The game still sends it to a room made with an
+                # older one, where it is a check)
+                continue
             if loc["kind"] == LOC_SPECIAL and not o.special_places:
                 continue
             if loc["pm64"] and not o.paper_mario_64:

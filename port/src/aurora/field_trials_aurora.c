@@ -204,16 +204,20 @@ static void filePath(char* out, size_t size) {
     snprintf(out, size, "%s/field_trials.txt", portSettingsUserPath());
 }
 
+static void writeRecords(void);
+
+/* (again: it couldn't be read before, and what was won meanwhile stands beside it: the better of each) */
 static void records(void) {
     char p[1024], line[256];
     FILE* f;
+    int again;
     if (sRead) {
         return;
     }
     sRead = 1;
-    memset(sBest, 0, sizeof(sBest));
     filePath(p, sizeof(p));
-    f = portFopen(p, "r");
+    again = portKeptHeld(p);
+    f = portKeptOpen(p, "r", &sRead);
     if (f == NULL) {
         return;
     }
@@ -225,12 +229,15 @@ static void records(void) {
             continue;
         }
         for (i = 0; i < TRIALS; i++) {
-            if (strcmp(key, kTrials[i].key) == 0) {
+            if (strcmp(key, kTrials[i].key) == 0 && (sBest[i] == 0 || (frames != 0 && frames < sBest[i]))) {
                 sBest[i] = frames;
             }
         }
     }
     fclose(f);
+    if (again) {
+        writeRecords();
+    }
 }
 
 static void writeRecords(void) {
@@ -460,7 +467,7 @@ static const char* refusal(void) {
     if (portHardcoreActive()) {
         return "Not on a hardcore file.";
     }
-    if (portApNativeOn()) {
+    if (portApSessionOn()) { /* (any session, a Paper Cut slot's too: Again and Leave both put a state back) */
         return "Not in an Archipelago game: items sent and received can't go back.";
     }
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle || marioGetPtr() == NULL ||

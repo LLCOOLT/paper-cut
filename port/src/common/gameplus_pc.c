@@ -71,6 +71,7 @@
 #include "manager/evtmgr_cmd.h"
 #include "evt/evt_cmd.h"
 #include "port/world_npc_clear.h"
+#include "port/walkers.h"
 #include <dolphin/pad.h>
 
 void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture (keeps the pointer) */
@@ -518,9 +519,10 @@ int portStarPowerRemake(float* root, float* a, float* b, float* mm, float* pm, f
 
 /* the data the remake balance changes, kept as the game had it */
 static void remakeData(int on) {
-    static int sApplied, sFirstAttackBp;
-    static u32 sThrowWork[6];
-    static int sThrowHow;
+    /* (in a state with the tables they tell of: PORT_STATE_DATA, port_prefix.h) */
+    static int sApplied PORT_STATE_DATA, sFirstAttackBp PORT_STATE_DATA;
+    static u32 sThrowWork[6] PORT_STATE_DATA;
+    static int sThrowHow PORT_STATE_DATA;
     /* Hammer Throw: 1 the game's way of counting (more for each Hammer Throw worn)
      * from 1 with any hammer, so that one badge gives the same 2; 2 the same from the linked remake's numbers */
     int words[6] = {1, 1, 1, 1, 1, 1}, how, i;
@@ -674,9 +676,11 @@ void portGameplusFrame(void) {
     portFightPreviewFrame();
     portShareCureFrame();   /* counts and clocks another player's game put wrong in this file (online_share.h) */
     portOpenFranklyFrame(); /* (before the trips: a follower left over from a skipped scene goes home first) */
+    portWalkersMendFrame(); /* (and one a replay left in a file from before 1.0) */
     portRandoPoolFrame();   /* the randomizer's more finds: the file set up (port/rando_pool.h) */
     portOpenGearFrame();    /* a randomizer file's boots and hammer levels, as the ones held (open_world.h) */
     fastTravelFrame();
+    portCollectTrackerFrame(); /* the Star Piece and Shine Sprite tracker (gameplus2_pc.c) */
     sceneSpeedFrame(); /* (Skip repeated scenes: a boss's intro after a Game Over) */
     portQolFrame(); /* the partner hint (port/include/port/qol.h) */
     portLoadoutFrame(); /* a loadout worn from the Start menu, once it is closed */
@@ -838,7 +842,7 @@ static int sceneSeen(int scene) {
     int i, stars = 0;
     switch (scene) {
         case PORT_SCENE_CRYSTAL_STAR:
-            if (portRandoPoolStars()) {
+            if (portOpenStarsAnywhere()) {
                 for (i = 1; i <= 7; i++) {
                     stars += portOpenChapterStarDone(i);
                 }
@@ -1256,6 +1260,22 @@ int portEvtPitMover(struct EventEntry* event, int isFirstCall) {
         if (t != NULL && atoi(t) > 0) {
             evtSetValue(event, event->args[0], 1000);
         }
+    }
+    return EVT_RETURN_DONE;
+}
+
+/* Floors 10, 20 ... 100 (the word: 9, 19 ... 99) are jon_03 to jon_06's own; jon_00 to jon_02 are the floors between.
+   With a rest floor's number they are set up with a rest floor's pipes, which they don't have: no way on, no way home,
+   and the file saved there stayed so. */
+int portEvtPitFloorMend(struct EventEntry* event, int isFirstCall) {
+    const int floor = swByteGet(GSW_JON_FLOOR);
+    (void)event;
+    (void)isFirstCall;
+    if (gp != NULL && strncmp(gp->currentMapName, "jon_0", 5) == 0 && gp->currentMapName[5] >= '0' &&
+        gp->currentMapName[5] <= '2' && floor % 10 == 9) {
+        swByteSet(GSW_JON_FLOOR, 0);
+        printf("[pit] %s with floor %d's number: floor 1 again\n", gp->currentMapName, floor + 1);
+        fflush(stdout);
     }
     return EVT_RETURN_DONE;
 }

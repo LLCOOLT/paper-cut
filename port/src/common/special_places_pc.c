@@ -13,29 +13,32 @@
 #include "port/players.h" /* (portCoopStoryFollowerId: the guest on a visit, guestComes) */
 #include "port/labs.h"
 #include "port/look_hp.h"
+#include "port/luigi.h"
 #include "port/mode_lending.h"
 #include "port/open_world.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "port/toggles.h"
+#include "port/walkers.h"
 #include "port/menu_tap.h"
 #include "port/platform.h"
+#include "port/remake_3d.h"
 #include "port/remake_maps.h"
 #include "port/replay.h"
 #include "port/screening.h"
+#include "port/shops_kept.h"
 #include "port/special_places.h"
 #include "port/statesync.h"
 #include "version.h"
 #include "driver/animdrv.h"
+#include "driver/mapdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
-#include "evt/evt_badgeshop.h"
 #include "evt/evt_bero.h"
 #include "evt/evt_cmd.h"
 #include "evt/evt_door.h"
 #include "evt/evt_story.h"
-#include "evt/evt_yuugijou.h"
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
 #include "party.h"
@@ -186,10 +189,9 @@ static struct {
     u8 words[WORDS_SIZE];
     PouchData pouch;
     NpcDeadInfo dead[64];
-    BadgeShopWork badgeShop;
-    PiantaParlorWork parlor;
+    PortShopsKept shops;
     int character;
-    int party[2];
+    PortWalkers walkers;
     Vec pos;
     f32 dir;
     char map[16];
@@ -306,9 +308,30 @@ static int placeOf(const char* map) {
     return -1;
 }
 
+/* A part of the room its own script shows in place of the rest, with no word to the sound: a cabin of the Excess
+ * Express (the corridor hidden), the dining car's shop, Riverside Station's lower floor. The room comes up again with
+ * the rest shown and that part hidden, Mario in it, and the shop's door back wants the picture its door in made. */
+static int partShown(void) {
+    static const char* const kRest[][2] = {{"rsh_", "rouka"}, {"rsh_03", "shokudou"}, {"eki_00", "s_eki_00"}};
+    size_t i;
+    if (gp == NULL) {
+        return 0;
+    }
+    for (i = 0; i < sizeof(kRest) / sizeof(kRest[0]); i++) {
+        if (strncmp(gp->currentMapName, kRest[i][0], strlen(kRest[i][0])) == 0) {
+            const MapObject* rest = mapGetMapObj(kRest[i][1]);
+            if (rest != NULL && (rest->flags & MAPOBJ_FLAG_HIDE)) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 int portTripIndoors(void) {
     /* (Keelhaul Key's shop and inn open by a script of the room's own, which sets no sound flag: the door shown) */
-    return (psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) != 0 || portStateSyncDoorInside() != 0 || portDoorWalking();
+    return (psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) != 0 || portStateSyncDoorInside() != 0 || portDoorWalking() ||
+           partShown();
 }
 
 /* the way Mario came in, else (none: a load, a warp) the room's first */
@@ -335,17 +358,12 @@ const char* portTripWayIn(void) {
 
 static void snapTake(void) {
     MarioWork* mp = marioGetPtr();
-    PartyEntry* party;
+    portWalkersKeep(&sSnap.walkers); /* (first: a trade of places ends in it, and its look is in the words) */
     memcpy(sSnap.words, &gp->gsw0, sizeof(sSnap.words));
     memcpy(&sSnap.pouch, pouchGetPtr(), sizeof(PouchData));
     memcpy(sSnap.dead, fbatGetPointer()->deadInfo, sizeof(sSnap.dead));
-    memcpy(&sSnap.badgeShop, bdsw, sizeof(BadgeShopWork));
-    memcpy(&sSnap.parlor, yuwp, sizeof(PiantaParlorWork));
+    portShopsKeep(&sSnap.shops);
     sSnap.character = mp->characterId;
-    party = partyGetPtr(marioGetPartyId());
-    sSnap.party[0] = party != NULL ? party->currentMemberId : mp->prevPartyMemberId[0];
-    party = partyGetPtr(marioGetExtraPartyId());
-    sSnap.party[1] = party != NULL ? party->currentMemberId : mp->prevPartyMemberId[1];
     sSnap.pos = mp->position;
     sSnap.dir = mp->displayDirection;
     snprintf(sSnap.map, sizeof(sSnap.map), "%s", gp->currentMapName);
@@ -363,8 +381,7 @@ static void snapPut(int keepPicks) {
     memcpy(&gp->gsw0, sSnap.words, sizeof(sSnap.words));
     memcpy(pouchGetPtr(), &sSnap.pouch, sizeof(PouchData));
     memcpy(fbatGetPointer()->deadInfo, sSnap.dead, sizeof(sSnap.dead));
-    memcpy(bdsw, &sSnap.badgeShop, sizeof(BadgeShopWork));
-    memcpy(yuwp, &sSnap.parlor, sizeof(PiantaParlorWork));
+    portShopsPut(&sSnap.shops);
     for (i = 0; keepPicks && i < sPickCount; i++) {
         if (!swGet(sPicks[i].flag)) {
             swSet(sPicks[i].flag);
@@ -466,6 +483,19 @@ int portSpecialRoom(const char* map) {
     return placeOf(map) >= 0;
 }
 
+int portSpecialSceneRoom(const char* map) {
+    static const char* const kScenes[] = {"aaa_00", "kpa_00", "kpa_07", "muj_20", "muj_21", "sys_01", "gor_10",
+                                          "gor_11", "gor_12", "tou_20", "tou_00", "hom_10", "hom_11", "hom_12",
+                                          "moo_03", "moo_04", "end_00", "dmo_00", "dig_00", "dou_10"};
+    size_t i;
+    for (i = 0; map != NULL && i < sizeof(kScenes) / sizeof(kScenes[0]); i++) {
+        if (strcmp(map, kScenes[i]) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 const char* portSpecialRefusal(int i) {
     const char* why;
     if (i < 0 || i >= PLACES) {
@@ -477,7 +507,7 @@ const char* portSpecialRefusal(int i) {
     if (!portTravelOn()) {
         return "Fast travel is off (Settings, Helpers).";
     }
-    if (portStateSyncOn() || portReplayActive()) {
+    if (portStateSyncOn() || portReplayActive() || portReplayApart()) {
         return "Only in the field, and not online or in a replay."; /* (as the warp map) */
     }
     if (!portSpecialSeen(i)) {
@@ -668,6 +698,7 @@ static void spotFrame(void) {
     if (!fieldFree()) {
         return;
     }
+    portWalkersPut(&sSnap.walkers, "the visit"); /* (whoever its scenes put out, or left at home) */
     if (sSpotBack && sSnap.indoors && !portTripIndoors() && strcmp(gp->currentMapName, sSnap.map) == 0) {
         printf("[special] back in %s by %s: the house he was in is shut\n", sSnap.map, sSnap.bero);
     } else if (sSpotBack && strcmp(gp->currentMapName, sSnap.map) == 0) {
@@ -683,12 +714,6 @@ static void spotFrame(void) {
             }
         }
         printf("[special] back at %.0f %.0f %.0f in %s\n", sSnap.pos.x, sSnap.pos.y, sSnap.pos.z, sSnap.map);
-    }
-    for (i = 0; i < 2 && mp->characterId == 0; i++) {
-        if (sSnap.party[i] > 0 && mp->currPartySlotId[i] < 0) {
-            printf("[special] partner %d called back\n", sSnap.party[i]);
-            marioPartyEntry((PartyId)sSnap.party[i]);
-        }
     }
     logSums("after");
     sPhase = PH_NONE;
@@ -847,7 +872,7 @@ void portSpecialFrame(void) {
         if (!guestComes(&kPlaces[i]) && portCoopStoryFollowerId() >= 0) {
             /* (forgotten for the visit, partyKill2: no entrance there puts the guest back; home calls it back from
                the snapshot, spotFrame) */
-            printf("[special] the guest (member %d) waits at home\n", sSnap.party[1]);
+            printf("[special] the guest (member %d) waits at home\n", sSnap.walkers.follower);
             fflush(stdout);
             partyKill2(portCoopStoryFollowerId());
         }
@@ -987,6 +1012,26 @@ int portEvtBunkText(struct EventEntry* event, int isFirstCall) {
                  portTrGame("Not now"));
     }
     evtSetValue(event, event->args[1], (EvtWord)portTextOwn(sText[which]));
+    return EVT_RETURN_DONE;
+}
+
+/* where Mario lies: his head on the pillow, the rest of him under the turned-down blanket (its top is y 103; at the
+ * mattress's middle, y 103, he lay on top of it, his head short of the pillow). The flat sheet of a remake model draws
+ * lower, nearer the camera and further down the bed than the GameCube's, and each Play as pick's by its size: a spot
+ * for each. Bowser is longer than the bed: along it, over its foot */
+int portEvtBunkSpot(struct EventEntry* event, int isFirstCall) {
+    static const s16 kSpots[2][PORT_PLAY_AS_COUNT][3] = {
+        /* Mario, Luigi, Peach, Bowser */
+        {{-95, 97, -380}, {-95, 97, -380}, {-95, 97, -380}, {-40, 103, -400}},
+        {{-80, 101, -390}, {-80, 101, -390}, {-75, 109, -390}, {-30, 114, -410}}, /* Remake models */
+    };
+    const int as = portPlayAs();
+    const s16* at = kSpots[portRemakeModelsOn() != 0][as > 0 && as < PORT_PLAY_AS_COUNT ? as : 0];
+    int i;
+    (void)isFirstCall;
+    for (i = 0; i < 3; i++) {
+        evtSetValue(event, event->args[i], at[i]);
+    }
     return EVT_RETURN_DONE;
 }
 

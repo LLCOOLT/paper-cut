@@ -270,6 +270,23 @@ bool vanillaSafe(int64_t item) {
   return rom >= 0x7E && rom <= 0xEF && it->cls != 1;      // items nothing needs (not coins, hearts)
 }
 
+// The common items (Options::common): the ones a shop restocks for good, so wherever a seed puts a block's one nobody
+// is left without. (An item only some place gives, a Coconut or a Mystic Egg, stays where the story and the troubles
+// look for it)
+bool commonItem(int64_t item) {
+  static const char* const kCommon[] = {"10 Coins",    "Courage Shell", "Fire Flower",   "Honey Syrup", "Ice Storm",
+                                        "Jammin' Jelly", "Life Shroom", "Mushroom",      "Point Swap",  "Ruin Powder",
+                                        "Shooting Star", "Slow Shroom", "Super Shroom",  "Ultra Shroom", "Volt Shroom"};
+  const std::string name = itemName(item);
+  return std::find(std::begin(kCommon), std::end(kCommon), name) != std::end(kCommon);
+}
+
+// A place that takes part with them: not the lottery's prize (days of luck away) or the Excess Express passenger's
+// thanks, which can be missed
+bool commonPlace(const TtydRandoLocation& l) {
+  return commonItem(l.vanilla) && l.id != 78780082 && l.id != 78780532;
+}
+
 std::string hex(uint64_t v) {
   char text[24];
   std::snprintf(text, sizeof(text), "%016llX", static_cast<unsigned long long>(v));
@@ -1086,6 +1103,7 @@ struct PcSweep : Sweep {
   // the tracker's (reachedNow): what a trip's places hold, so a trip whose end lies in what it finds on the way is
   // taken; nothing it finds counts as in hand outside it (only its places are reached)
   const std::vector<int64_t>* tripItems = nullptr;
+  bool palm = false; // a trip's Coconut is the palm's own, whatever the seed left there (pcTripCanEnd)
 
   // A trip taken from here: if it can be finished with what is in hand and
   // what it finds on the way, it is, and what it reached is collected.
@@ -1097,8 +1115,18 @@ struct PcSweep : Sweep {
     s.region[t.entry] = 1;
     std::vector<int> found;
     bool ends = false;
+    static const int kPalm = [] { // Keelhaul Key Jungle Bridge: Coconut 1
+      int i = 0;
+      while (i < kLocationCount - 1 && kTtydRandoLocations[i].id != 78780483) i++;
+      return i;
+    }();
     for (bool changed = true; changed;) {
       changed = false;
+      if (s.palm && t.inside[L.regionAt[kPalm]] && s.placeOpen(kPalm)) {
+        s.palm = false;
+        s.collect(kTtydRandoLocations[kPalm].vanilla);
+        changed = true;
+      }
       for (const PcLogic::Edge& e : L.edges) {
         if (!s.region[e.from] || !t.inside[e.from]) continue;
         if (e.to == t.exitRegion) {
@@ -1798,6 +1826,9 @@ bool pcTripCanEnd(const Options& o, const std::vector<Placement>& placements, in
   PcSweep s;
   s.need = o.goalStars;
   s.tripsOff = true;
+  // Before logic 2 the Coconuts were shuffled away from Keelhaul Key's palm, and one eaten or sold was missing here
+  // for good. The palm gives its own again once the seed's item there is found (muj_04; portApOnceItem), on any visit
+  s.palm = o.pcLogic < 2;
   s.items = &at;
   s.logic = &inLogic;
   for (int64_t h : held) s.collect(h);
@@ -2451,6 +2482,7 @@ Result generate(const Options& options) {
   Options o = options;
   o.finds &= o.logic == kOpenWorld ? 0u : o.logic == kPaperCut ? unsigned(kFindAll) : unsigned(kFindAll) & ~unsigned(kFindStars);
   if (!(o.finds & kFindDesigns)) o.designs = 0;
+  o.common = o.common && o.logic == kVanillaStory && (o.pools & kItems) != 0;
   if (o.finds & kFindPm64) o.extra &= ~unsigned(kExtraPm64); // (found as themselves, not with a place's item)
   // the plan: the options' own, else the one the seed names (missing: no game, never one without its plan)
   Plan plan = o.plan;
@@ -2509,7 +2541,9 @@ Result generate(const Options& options) {
       // the same draws, and the same placements, everywhere; only the disc
       // that can't write it keeps its own item there)
       part[i] = (pool & pools) != 0 && plainScriptLocation(loc, l, (o.extra & kExtraTroubles) != 0, true) &&
-                vanillaSafe(l.vanilla);
+                (vanillaSafe(l.vanilla) || (o.common && !(l.tags & RANDO_TAG_TROUBLE) && commonPlace(l)));
+      // (with the common blocks, a seed no older version made: not a slot on any disc, so JP loses nothing to it)
+      if (o.common && !onEveryDisc(l.id)) part[i] = 0;
       part[i] = part[i] || ((o.finds & kFindShops) && findShelf(loc, l)) ||
                 ((o.finds & kFindPit) && findPitOrDazzle(loc, l));
       written[i] = part[i] && placedHere(loc);
@@ -2633,6 +2667,7 @@ Result generate(const Options& options) {
   t += std::string("Logic: ") + (open ? "open world (the TTYD AP mod)" : "vanilla story") + "\n";
   if (open) t += logicLine(o);
   t += "Shuffled: " + poolsText(pools) + "\n";
+  if (o.common) t += "Common blocks: the places with coins and common items take part\n";
   t += findsLine(o, r);
   if (!placed.empty()) t += "Planned by the player: " + std::to_string(placed.size()) + " places\n";
   t += std::to_string(r.shuffled) + " locations, " + std::to_string(r.moved) + " items moved\n";

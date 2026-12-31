@@ -2232,7 +2232,8 @@ static void hudDraw(void) {
     BattleWork* wp = _battleWorkPointer;
     /* at the frame's right edge as the modes' box (16 in, the safe area's), under the status bar or under that box
        when one is up (fixed at 168, 158 it lay on the Star Power gauge's end and the run's box) */
-    const f32 w = 130.0f, x = portUiSafeHalfWidth() - 16.0f - w;
+    const f32 name = 74.0f; /* a name's room */
+    f32 w = 130.0f, x, need;
     const f32 hudBottom = portModeHudBottom();
     f32 y = hudBottom > 0.0f ? 240.0f - hudBottom * 480.0f - 6.0f : portModeHudTop();
     BattleUnit* list[8];
@@ -2245,10 +2246,15 @@ static void hudDraw(void) {
             continue;
         }
         list[n++] = u;
+        /* (wider for an HP of three digits, which ran into the name: "150/150") */
+        snprintf(hp, sizeof(hp), "%d/%d", u->currentHp, u->maxHp);
+        need = 8.0f + name + 6.0f + (f32)FontGetMessageWidth(hp) * 0.55f * DK + 8.0f;
+        w = need > w ? need : w;
     }
     if (n == 0) {
         return;
     }
+    x = portUiSafeHalfWidth() - 16.0f - w;
     windowDispGX_Waku_col(0, kPanel, x, y, w, (22.0f + n * 30.0f) * DK, 10.0f);
     snprintf(tag, sizeof(tag), "%dP", portDmPlayer() + 1);
     text(x + 8.0f, y - 4.0f, 0.55f, 24.0f, kBlue, tag);
@@ -2259,7 +2265,7 @@ static void hudDraw(void) {
         const int acting = u->unitId == wp->activeUnitId && sDm.evtId != 0;
         const f32 frac = u->maxHp > 0 ? (f32)u->currentHp / (f32)u->maxHp : 0.0f;
         int icons = 0;
-        text(x + 8.0f, ry, 0.55f, 74.0f, acting ? kRed : kBlack, msgSearch(u->kindParams->name));
+        text(x + 8.0f, ry, 0.55f, name, acting ? kRed : kBlack, msgSearch(u->kindParams->name));
         snprintf(hp, sizeof(hp), "%d/%d", u->currentHp, u->maxHp);
         textRight(x + w - 8.0f, ry, 0.55f, kBlack, hp);
         quad(x + 8.0f, ry - 16.0f * DK, w - 16.0f, 4.0f, (GXColor){0x40, 0x40, 0x40, 0xC0});

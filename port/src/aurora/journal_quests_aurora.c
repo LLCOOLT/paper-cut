@@ -29,6 +29,8 @@
 #include "port/text_fit.h"
 #include "port/text_scale.h"
 #include "port/tr.h"
+#include "port/record_file.h"
+#include "port/replay.h"
 #include "port/troubles_more.h"
 #include "port/ui_kit.h"
 #include "port/warp_map.h"
@@ -94,13 +96,17 @@ static void pinsWrite(void);
 static void pinsRead(int slot, int blank) {
     char path[512], line[128], stamp[32] = "";
     const int fresh = sNewGameSlot >= 0 && slot == sNewGameSlot;
-    int stamped = 0, idKept = 0;
+    int stamped = 0, idKept = 0, read;
     FILE* f;
     sPins.slot = slot;
     sPins.count = 0;
     portCardSlotId(slot, sPins.save, sizeof(sPins.save));
     pinPath(path, sizeof(path), slot);
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &read);
+    if (!read) {
+        sPins.slot = -1; /* (there, but it can't be read now: asked for again, never written over) */
+        return;
+    }
     if (f == NULL) {
         sNewGameSlot = -1;
         return;
@@ -160,7 +166,7 @@ static int pinsLoad(void) {
     if (sPins.slot != gp->saveSlot) {
         pinsRead(gp->saveSlot, 0);
     }
-    return 1;
+    return sPins.slot >= 0;
 }
 
 void portJournalPinsFileLoaded(void) {
@@ -170,6 +176,10 @@ void portJournalPinsFileLoaded(void) {
 
 void portJournalPinsSaved(int slot) {
     char id[32];
+    if (!portFileInPlay()) {
+        sPins.slot = -1; /* (a new game's, at its name entry: the pins read last are the file's before it) */
+        return;
+    }
     portCardSlotId(slot, id, sizeof(id));
     if (sPins.slot != slot) {
         if (id[0] != '\0') {
@@ -190,19 +200,22 @@ static void pinsWrite(void) {
     char path[512];
     FILE* f;
     int i;
-    if (sPins.slot < 0) {
+    if (sPins.slot < 0 || portReplayApart()) {
         return;
     }
     pinPath(path, sizeof(path), sPins.slot);
     f = portFileWriteOpen(path, "w");
     if (f == NULL) {
+        portRecordOwed(pinsWrite);
         return;
     }
     fprintf(f, "save=%s\nids=1\n", sPins.save); /* (ids=1: since 0.7.1 only a copy's id is new) */
     for (i = 0; i < sPins.count; i++) {
         fprintf(f, "pin=%.1f,%.1f,%s\n", sPins.pins[i].x, sPins.pins[i].y, sPins.pins[i].map);
     }
-    portFileWriteClose(f, path);
+    if (!portFileWriteClose(f, path)) {
+        portRecordOwed(pinsWrite);
+    }
 }
 
 /* a place's name in the game's text ("menu_monosiri_<map>"), or "?" */

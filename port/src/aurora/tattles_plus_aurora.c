@@ -242,25 +242,58 @@ static void keysPath(char* out, size_t size) {
     snprintf(out, size, "%s/pc_tattles.txt", portSettingsUserPath());
 }
 
+static int sKeysRead;
+
+static int keysWrite(void) {
+    char path[1024];
+    FILE* f;
+    int i;
+    keysPath(path, sizeof(path));
+    if ((f = portFileWriteOpen(path, "w")) == NULL) {
+        return 0;
+    }
+    fprintf(f, "# Paper Cut's own foes tattled (the Tattle Log's Paper Cut page)\n");
+    for (i = 0; i < sKeys; i++) {
+        fprintf(f, "%s\n", sKey[i]);
+    }
+    return portFileWriteClose(f, path);
+}
+
+/* (it couldn't be read before: those tattled meanwhile stay, the file's others after them) */
 static void keysRead(void) {
     char path[1024], line[64];
+    int met, i;
     FILE* f;
-    if (sKeys >= 0) {
+    if (sKeysRead) {
         return;
     }
-    sKeys = 0;
+    met = sKeys = sKeys < 0 ? 0 : sKeys;
     keysPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) == NULL) {
+    if ((f = portKeptOpen(path, "r", &sKeysRead)) == NULL) {
         return;
     }
     while (sKeys < KEYS && fgets(line, sizeof(line), f) != NULL) {
-        size_t n = strcspn(line, "\r\n");
+        const size_t n = strcspn(line, "\r\n");
+        int c = n == sizeof(line) - 1 ? 0 : '\n';
+        /* (a line longer than this, as the file's heading is: its end is no key. Read as one, ")", it was written back and
+           one more came each time, until the last foes tattled had no room) */
+        while (c != '\n' && c != EOF) {
+            c = fgetc(f);
+        }
+        if (n == 1 && line[0] == ')') {
+            line[0] = '#'; /* (one an older version wrote: not taken, so the next write leaves it out) */
+        }
         line[n] = '\0';
-        if (n > 0 && line[0] != '#') {
+        for (i = 0; i < met && strcmp(sKey[i], line) != 0; i++) {
+        }
+        if (n > 0 && line[0] != '#' && i == met) {
             snprintf(sKey[sKeys++], sizeof(sKey[0]), "%s", line);
         }
     }
     fclose(f);
+    if (met > 0) {
+        keysWrite();
+    }
 }
 
 static int keyTattled(const char* key) {
@@ -276,22 +309,11 @@ static int keyTattled(const char* key) {
 
 /* 1 when it was new */
 static int keyMark(const char* key) {
-    char path[1024];
-    FILE* f;
-    int i;
     if (key == NULL || key[0] == '\0' || keyTattled(key) || sKeys >= KEYS) {
         return 0;
     }
     snprintf(sKey[sKeys++], sizeof(sKey[0]), "%s", key);
-    keysPath(path, sizeof(path));
-    if ((f = portFileWriteOpen(path, "w")) == NULL) {
-        return 1;
-    }
-    fprintf(f, "# Paper Cut's own foes tattled (the Tattle Log's Paper Cut page)\n");
-    for (i = 0; i < sKeys; i++) {
-        fprintf(f, "%s\n", sKey[i]);
-    }
-    portFileWriteClose(f, path);
+    (void)keysWrite();
     return 1;
 }
 

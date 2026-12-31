@@ -23,6 +23,7 @@
  * on demand in the field (the game paused under it). A or B closes it, X (or its button) saves a picture: the
  * buttons are hidden for the frames the picture is taken in. */
 #include "port/wrapped.h"
+#include "port/field_windows.h"
 #include "port/text_scale.h"
 #include "port/labs.h"
 #include "port/stats.h"
@@ -1759,6 +1760,10 @@ static void cardDisp(CameraId cam, void* param) {
     portRandSetState(seed);
 }
 
+int portCurtainCardHolds(void) { /* (port/field_windows.h) */
+    return sCard != CARD_OFF;
+}
+
 static void cardOpen(int kind) {
     sCard = kind;
     sCardAge = 0;
@@ -1852,6 +1857,10 @@ USER_FUNC(evt_cc_after) {
     return EVT_RETURN_DONE;
 }
 
+int portCurtainOn(void) {
+    return sState != CC_OFF || sCard != CARD_OFF;
+}
+
 /* --- the controllers ---------------------------------------------------------------- */
 
 void portCurtainPad(PADStatus* pads) {
@@ -1922,6 +1931,7 @@ int portCurtainOpen(void) {
 }
 
 static int fieldAllowed(const char** why) {
+    const char* refusal;
     if (gp == NULL || pouchGetPtr() == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle) {
         *why = "Start it in the field, with a file loaded.";
         return 0;
@@ -1932,6 +1942,12 @@ static int fieldAllowed(const char** why) {
     }
     if (portModeLending() != 0 || sState != CC_OFF) {
         *why = "Not while another mode runs.";
+        return 0;
+    }
+    /* (it goes to its stage and back as every mode does, so what they refuse: a mode that lends nothing, the Pit in
+       co-op, was ended by the trip; from an inside Mario fell; port/modes.h) */
+    if ((refusal = portModeStartRefusal()) != NULL) {
+        *why = refusal;
         return 0;
     }
     return 1;
@@ -2049,7 +2065,7 @@ static void frameHook(void) {
         __atomic_store_n(&sCardAsk, 0, __ATOMIC_SEQ_CST);
         cardOpen(CARD_FIELD);
     }
-    if (sState == CC_OFF && __atomic_load_n(&sAsk, __ATOMIC_SEQ_CST) && fieldIdle()) {
+    if (sState == CC_OFF && __atomic_load_n(&sAsk, __ATOMIC_SEQ_CST) && fieldIdle() && !portModeStartWaits()) {
         __atomic_store_n(&sAsk, 0, __ATOMIC_SEQ_CST);
         sFromCredits = 0;
         sState = CC_GOING;

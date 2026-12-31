@@ -19,6 +19,7 @@
 #include "../../archipelago/ttyd_ap.h"
 #include "../../archipelago/ttyd_rando.h"
 #include "../../archipelago/rando_gen.h"
+#include "../../archipelago/rando_defaults.h"
 
 #include <SDL3/SDL.h>
 #ifdef __APPLE__
@@ -266,7 +267,7 @@ void seedTyped(const char* text) {
   PortRandoSettings* s = settings();
   if (std::strcmp(s->seed, text != nullptr ? text : "") != 0) s->designs = 0; // (another seed: the badges designed now)
   std::snprintf(s->seed, sizeof(s->seed), "%s", text != nullptr ? text : "");
-  s->logic = ttyd_rando::Options::kPcLogicVersion; // (typed by hand: the newest)
+  ttyd_rando::seedIsNew(*s); // (typed by hand: the newest)
   sCheck.clear();
   portRandoSaveSettings();
   sChangedThisRun = true;

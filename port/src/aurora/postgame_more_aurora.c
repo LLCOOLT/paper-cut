@@ -26,6 +26,7 @@
 #include "port/postgame_extra.h"
 #include "port/online.h"
 #include "port/replay.h"
+#include "port/room_visit.h"
 #include "port/settings.h"
 #include "port/glitz_career.h"
 #include "port/modes.h"
@@ -463,6 +464,7 @@ static int spotWanted(int i) {
 }
 
 static char sMap[16];
+static unsigned int sVisit;
 static int sAsked;
 static unsigned sAskedOn; /* the settings the room's spots were set by (a bit each, spotBit) */
 
@@ -482,8 +484,7 @@ static void spots(void) {
     if (gp->inBattle || seqCheckSeq() || marioStGetSystemLevel() != 0) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         sAsked = 0;
     }
     now = spotsOn();

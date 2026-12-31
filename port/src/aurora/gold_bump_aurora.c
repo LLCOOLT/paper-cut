@@ -106,6 +106,7 @@ void portGoldBumpFrame(void) {
         fflush(stdout);
         sWas = -1;
     }
+    portGoldBumpKeep();
     if (portGoldBumpOwned() != sWas) {
         sWas = portGoldBumpOwned();
         printf("[gold bump] in the Important Things: %s\n", sWas ? "yes" : "no");

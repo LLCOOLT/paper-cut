@@ -12,6 +12,7 @@
  *
  * Every hook returns at once unless a versus fight is on (sState), so the
  * game's own battles, replays and online play are as they were. */
+#include "port/coop_baton.h"
 #include "port/hud.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
@@ -270,7 +271,7 @@ static void readSetup(void) {
     sSetupRead = 1;
     portVersusSetupDefaults(&sSetup);
     setupPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) != NULL) {
+    if ((f = portKeptOpen(path, "r", &sSetupRead)) != NULL) {
         while (fgets(line, sizeof(line), f) != NULL) {
             parseLine(line);
         }
@@ -821,36 +822,47 @@ static void ladderPath(char* out, size_t size) {
     snprintf(out, size, "%s/versus_ladder.txt", portSettingsUserPath());
 }
 
-static void ladderReadBest(void) {
-    char path[512];
-    FILE* f;
-    if (sLadderBest >= 0) {
-        return;
-    }
-    sLadderBest = 0;
-    ladderPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) != NULL) {
-        if (fscanf(f, "best=%d", &sLadderBest) != 1 || sLadderBest < 0) {
-            sLadderBest = 0;
-        }
-        fclose(f);
-    }
-}
+static int sLadderRead;
 
-/* a rung won: the best kept */
-static void ladderRecord(int won) {
+static void ladderWrite(void) {
     char path[512];
     FILE* f;
-    ladderReadBest();
-    if (won <= sLadderBest) {
-        return;
-    }
-    sLadderBest = won;
     ladderPath(path, sizeof(path));
     if ((f = portFileWriteOpen(path, "w")) != NULL) {
         fprintf(f, "best=%d\n", sLadderBest);
         portFileWriteClose(f, path);
     }
+}
+
+/* (again: it couldn't be read before, and what was won meanwhile stands beside it: the better of the two) */
+static void ladderReadBest(void) {
+    char path[512];
+    int best, again;
+    FILE* f;
+    if (sLadderRead) {
+        return;
+    }
+    ladderPath(path, sizeof(path));
+    again = portKeptHeld(path);
+    if ((f = portKeptOpen(path, "r", &sLadderRead)) != NULL) {
+        if (fscanf(f, "best=%d", &best) == 1 && best > sLadderBest) {
+            sLadderBest = best;
+        }
+        fclose(f);
+        if (again) {
+            ladderWrite();
+        }
+    }
+}
+
+/* a rung won: the best kept */
+static void ladderRecord(int won) {
+    ladderReadBest();
+    if (won <= sLadderBest) {
+        return;
+    }
+    sLadderBest = won;
+    ladderWrite();
 }
 
 /* Luigi's side for a rung, against Mario's side as set up now */
@@ -1065,31 +1077,47 @@ static void recordPath(char* out, size_t size) {
     snprintf(out, size, "%s/versus_record.txt", portSettingsUserPath());
 }
 
+static void recordWrite(void);
+
+/* (again: it couldn't be read before, and what was fought meanwhile is added to it) */
 static void recordRead(void) {
     char path[512], line[128];
     FILE* f;
+    int again;
     if (sRecordRead) {
         return;
     }
     sRecordRead = 1;
-    memset(&sRecord, 0, sizeof(sRecord));
     recordPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) == NULL) {
+    again = portKeptHeld(path);
+    if ((f = portKeptOpen(path, "r", &sRecordRead)) == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
+        int a, b, c;
         line[strcspn(line, "\r\n")] = '\0';
-        if (sscanf(line, "sets=%d,%d", &sRecord.sets[0], &sRecord.sets[1]) == 2 ||
-            sscanf(line, "bouts=%d,%d", &sRecord.bouts[0], &sRecord.bouts[1]) == 2 ||
-            sscanf(line, "run=%d,%d,%d", &sRecord.run, &sRecord.runSide, &sRecord.bestRun) == 3 ||
-            sscanf(line, "nights=%d", &sRecord.nights) == 1) {
-            continue;
-        }
-        if (strncmp(line, "champion=", 9) == 0) {
+        if (sscanf(line, "sets=%d,%d", &a, &b) == 2) {
+            sRecord.sets[0] += a;
+            sRecord.sets[1] += b;
+        } else if (sscanf(line, "bouts=%d,%d", &a, &b) == 2) {
+            sRecord.bouts[0] += a;
+            sRecord.bouts[1] += b;
+        } else if (sscanf(line, "run=%d,%d,%d", &a, &b, &c) == 3) {
+            if (sRecord.run == 0) {
+                sRecord.run = a;
+                sRecord.runSide = b;
+            }
+            sRecord.bestRun = c > sRecord.bestRun ? c : sRecord.bestRun;
+        } else if (sscanf(line, "nights=%d", &a) == 1) {
+            sRecord.nights += a;
+        } else if (strncmp(line, "champion=", 9) == 0 && sRecord.lastChampion[0] == '\0') {
             snprintf(sRecord.lastChampion, sizeof(sRecord.lastChampion), "%s", line + 9);
         }
     }
     fclose(f);
+    if (again) {
+        recordWrite();
+    }
 }
 
 static void recordWrite(void) {
@@ -2589,6 +2617,7 @@ static void frameHook(void) {
         snprintf(sReturnMap, sizeof(sReturnMap), "%s", gp->currentMapName);
         sReturnPos = marioGetPtr()->position;
         sReturnPosAsked = 0; /* (asked once the fight is over: returnToSpot) */
+        portCoopBatonEnd("versus", 1); /* (a trade of places' look is in the words: port/walkers.h) */
         fileWordsTake();
         sState = STATE_GOING;
         sStage = fightStage();

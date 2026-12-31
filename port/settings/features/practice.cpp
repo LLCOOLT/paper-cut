@@ -305,8 +305,12 @@ void runSection(int) {
                               "then the split's name)."
                             : "Splits are added as the story moves.");
   }
-  if (setting("split_category") == 2 && ImGui::Button(portTrLabel("Read splits.txt again"))) {
-    portSplitsReload();
+  if (setting("split_category") == 2) {
+    ImGui::BeginDisabled(state == PORT_TIMER_RUNNING); // (a run keeps the splits it began with)
+    if (ImGui::Button(portTrLabel("Read splits.txt again"))) {
+      portSplitsReload();
+    }
+    ImGui::EndDisabled();
   }
   // LiveSplit's splits file (splits_lss_pc.c): read again when the timer's state changes
   if (setting("split_category") != 1 && portSplitCount() > 0) {

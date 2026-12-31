@@ -188,7 +188,7 @@ static unsigned long long sMsBefore; /* time played before this sitting (a conti
 static RoguePick sPicks[ROGUE_MAX_PICKS];
 static int sPickCount;
 static PouchData sSavedPouch;
-static int sPouchSaved, sSavedParty, sScaled;
+static int sPouchSaved, sScaled;
 static char sReturnMap[16];
 static Vec sReturnPos;
 static int sReturnAsked;
@@ -357,12 +357,12 @@ static void scale(void) {
                            pc > 0 ? pc + (rogueEncore() >= 9 ? 10 : 0) : 0);
 }
 
-/* the file's pouch kept, the run's lent; Mario's partner out kept and put away */
+/* the file's pouch kept, the run's lent; Mario's partner put away (kept by the lend: port/walkers.h) */
 static void lend(void) {
     portMembersLend("the roguelike", PORT_LEND_PLACES); /* (first: the partners' own ranks and HP are the file's) */
+    portMembersLentDraft(); /* (only who is picked in the run comes) */
     sSavedPouch = *pouchGetPtr();
     sPouchSaved = 1;
-    sSavedParty = marioGetParty(); /* (the partner, 1-7; marioGetPartyId is a party slot) */
     portPm64JoinHold(1); /* (the run's partners aren't joins: no PM64 partner by them) */
     marioPartyKill();
 }
@@ -491,7 +491,7 @@ static void continueNow(void) {
         /* (kept by a build that didn't keep who came: the drafts' picks still say so) */
         for (i = 0; i < sPickCount; i++) {
             if (sPicks[i].kind == PICK_PM64) {
-                portMemberLentJoin(portMemberOfPm64(sPicks[i].id));
+                portMemberLentJoin(rogueMetaPickMember(&sPicks[i]));
             }
         }
     }
@@ -509,7 +509,7 @@ static void continueNow(void) {
     free(s);
 }
 
-static void restore(int goHome) {
+static void restore(void) {
     portDifficultyOverride(0, 0);
     sScaled = 0;
     rogueMetaRestore(); /* (rogue_meta.h) */
@@ -523,12 +523,6 @@ static void restore(int goHome) {
         fflush(stdout);
     }
     portPm64JoinHold(0);
-    if (goHome) {
-        marioPartyKill();
-        if (sSavedParty > 0) {
-            marioPartyEntry((PartyId)sSavedParty); /* (the file's partner out again, as before the run) */
-        }
-    }
 }
 
 /* Back to the title during a run: the run kept as it was after its last floor (Continue the run), the file's pouch
@@ -539,7 +533,7 @@ static void suspendRun(void) {
     rogueDraftClose();
     rogueRouteClose();
     __atomic_store_n(&sActive, 0, __ATOMIC_SEQ_CST);
-    restore(0);
+    restore();
 }
 
 static void endRun(int result, int goHome) {
@@ -583,7 +577,7 @@ static void endRun(int result, int goHome) {
         __atomic_store_n(&sLostOver, 1, __ATOMIC_SEQ_CST);
     }
     __atomic_store_n(&sActive, 0, __ATOMIC_SEQ_CST);
-    restore(goHome);
+    restore();
     if (goHome && gp != NULL) {
         sReturnAsked = 1;
         marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
@@ -738,6 +732,13 @@ USER_FUNC(evt_rogue_foe) {
     }
     printf("[rogue] floor %d: battle %d, %s\n", sFloor, sPlan[sFloor].battle, sCause[0] ? sCause : "?");
     printf("[rogue] floor %d: partner out %d\n", sFloor, (int)marioGetParty()); /* (the battle's partner: 0 none) */
+    printf("[rogue] floor %d: with Mario:", sFloor);
+    for (i = 1; i < PORT_MEMBER_COUNT; i++) {
+        if (portMemberAvailable(i)) {
+            printf(" %d", i);
+        }
+    }
+    printf("\n");
     fflush(stdout);
     return EVT_RETURN_DONE;
 }
@@ -1063,7 +1064,7 @@ void portRogueFileGone(void) {
         suspendRun(); /* (kept to continue, as at the title) */
     }
     if (sPouchSaved) {
-        restore(0);
+        restore();
     }
     sReturnAsked = 0;
     __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);

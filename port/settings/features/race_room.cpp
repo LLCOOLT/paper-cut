@@ -90,6 +90,8 @@ std::string splitText(const PortRaceRunner& r, bool game) {
   case PORT_RACE_SPLIT_TEST:
     std::snprintf(what, sizeof(what), "%s", "Test");
     break;
+  case PORT_RACE_SPLIT_REFUSED:
+    return tr("Can't run this course");
   default:
     return tr("No split yet");
   }

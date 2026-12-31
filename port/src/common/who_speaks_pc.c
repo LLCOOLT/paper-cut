@@ -3,6 +3,7 @@
  * story's people of that kind), else Paper Cut's few (Peach, Luigi, Pianta, Puni), translated. The base game's people
  * with names of their own (Podley, Don Pianta, the Punies, the fighters, the passengers...) and when the player has
  * heard each: who_speaks_people_pc.c. */
+#include "port/open_world.h"
 #include "port/who_speaks.h"
 #include "port/who_speaks_people.h"
 #include "port/discover.h"
@@ -248,7 +249,7 @@ static void noteRevealLine(const char* tag) {
     static char sLastTag[64];
     int i;
     const int story = storyNow();
-    if (story < sRevealStory) {
+    if (story < sRevealStory && !portOpenOn()) { /* (an open-world file's changes with the room) */
         sRevealSeen = 0; /* (an earlier save loaded: what was heard after it is unheard) */
         sLastTag[0] = '\0';
     }
@@ -283,7 +284,7 @@ static const char* asKnown(const char* model, const char* name) {
         if (strncmp(model, kReveals[i].prefix, n) != 0) {
             continue;
         }
-        if (namesFromStart() || storyNow() >= kReveals[i].storyFrom || (sRevealSeen & (1u << i))) {
+        if (namesFromStart() || portStoryReached(kReveals[i].storyFrom) || (sRevealSeen & (1u << i))) {
             return name;
         }
         return msgSearch("btl_un_hatena");

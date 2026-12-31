@@ -18,6 +18,7 @@
 #include <string.h>
 #include "port/map_edits.h"
 #include "port/battlex.h"
+#include "port/field_windows.h"
 #include "data/item_data.h"
 #include <dolphin/pad.h>
 #include "port/mod_host.h"
@@ -1630,6 +1631,10 @@ static void change(int slot, int undo) {
 }
 
 static int sHeld; /* (below: Mario held for the editor) */
+
+int portMapEditsHolds(void) { /* (port/field_windows.h) */
+    return sHeld;
+}
 
 /* a thing's action (a sign's words, an NPC's talk) ended before its own last lines. A sign's own lines give
    Mario's keys back (counted: marioKeyOff/On) and let the NPCs go, so ending it between them left him frozen

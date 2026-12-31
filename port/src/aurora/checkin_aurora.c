@@ -73,9 +73,11 @@ static void save(void) {
 static void load(void) {
     char p[512], line[128];
     FILE* f;
-    sLoaded = 1;
     path(p, sizeof(p));
-    f = fopen(p, "r");
+    f = portKeptOpen(p, "r", &sLoaded);
+    if (!sLoaded) {
+        return; /* (there, and another program holds it: asked for again) */
+    }
     if (f == NULL) {
         /* (no file: a new install, or a player from before this came, who isn't asked) */
         sAsked = portSettingsFileFound() ? 1 : 0;
@@ -205,7 +207,7 @@ void portCheckinFrame(void) {
     if (!sLoaded) {
         load();
     }
-    if (sAsked && sTestFrames < 0) {
+    if ((sAsked || !sLoaded) && sTestFrames < 0) {
         return;
     }
     if (++sFrames % (60 * 60) == 0 && sTestFrames < 0) {

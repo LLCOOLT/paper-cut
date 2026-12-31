@@ -941,6 +941,13 @@ float portEasyFirstStrikeStomp(void) {
     return on ? FIRST_STRIKE_STEP : 0.0f;
 }
 
+/* --- Low HP warnings ------------------------------------------------------------------------------------ */
+
+int portLowHpShown(void) {
+    int* v = portSettingsDeclare("low_hp_warnings", 1, 0, 1);
+    return v == NULL || *v != 0;
+}
+
 /* --- Danger lines --------------------------------------------------------------------------------------- */
 
 static int dangerOn(void) {

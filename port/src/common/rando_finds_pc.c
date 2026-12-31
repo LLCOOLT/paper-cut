@@ -6,6 +6,7 @@
 #include "port/battlex.h" /* PORT_ITEM_END: a badge of ours or a partner has its name too */
 #include "port/discover.h"
 #include "port/labs.h"
+#include "port/mode_lending.h"
 #include "port/open_world.h"
 #include "port/replay.h"
 #include "port/settings.h"
@@ -184,8 +185,9 @@ void portRandoFindsFrame(void) {
         }
         return;
     }
-    if (seq != SEQ_GAME || pouchGetPtr() == NULL || portReplayActive()) {
-        return;
+    if (seq != SEQ_GAME || pouchGetPtr() == NULL || portReplayActive() ||
+        portGameLends(PORT_LEND_POUCH | PORT_LEND_WORDS)) {
+        return; /* (a visit's or a level's step of the story, a raid's stars: nothing found, no chapter of this seed) */
     }
     sTick++;
     if (sTick % POLL_FRAMES == 0) {

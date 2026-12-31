@@ -25,7 +25,7 @@ extern "C" {
 #endif
 
 #define PORT_REPLAY_FORMAT 3
-#define PORT_GAME_LOGIC 6
+#define PORT_GAME_LOGIC 7 /* 7: 0.7.2; 6: 0.6.0 to 0.7.1 */
 
 /* the formats */
 #define PORT_REPLAY_FORMAT_030 1 /* 0.3.0: PCRPLAY1, input and checks only */

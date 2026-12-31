@@ -23,9 +23,9 @@ int portLentRunWrite(const char* path, const void* record, size_t size, const Po
 }
 
 int portLentRunRead(const char* path, void* record, size_t size, PortLentKeep* k) {
-    FILE* f = portFopen(path, "rb");
+    int read, whole;
+    FILE* f = portKeptOpen(path, "rb", &read); /* (there but not to be read now: no other run goes over it) */
     PortLentKeep got;
-    int whole;
     if (k != NULL) {
         memset(k, 0, sizeof(*k));
     }

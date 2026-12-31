@@ -2,9 +2,11 @@
 // protocol documentation and the decomp; nothing here comes from the TTYD AP
 // mod (GPL), whose part this is when it's installed.
 #include "ap_native_session.h"
+#include "ttyd_ap.h"
 
 #include "port/rando_seeds.h"
 #include "port/ap_native.h"
+#include "port/mode_leave.h"
 #include "port/statesync.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
@@ -54,6 +56,8 @@ void noticePoster() {
 
 // DeathLink
 bool sDeathPending;          // one came in, not shown yet
+unsigned sDeathFile;         // ... in this file (portApFileSerial)
+bool sDeathPassed;           // one that found no game of the slot's to end: said in its next file
 bool sDeathFromServer;       // the Game Over up now is one we were sent
 bool sWasGameOver;
 int sDeathWait;              // frames since Mario's HP went to 0 for one (game frames, not the clock:
@@ -180,13 +184,23 @@ void giveItems(port_ap::Client& client, const std::vector<port_ap::NetworkItem>&
           unsigned(items.size()));
 }
 
+bool modeHolds() { return portModeLeaveLabel() != nullptr || portApPouchLent() != 0; }
+
 void deathLinkIn(const std::string& source, const std::string& cause) {
   SDL_Log("archipelago: DeathLink from %s: %s", source.c_str(), cause.c_str());
   sDeathPending = true;
+  sDeathFile = portApFileSerial();
 }
+
+void deathLinkReset() { sDeathPending = sDeathPassed = false; }
 
 void deathLinkFrame(port_ap::Client& client, bool enabled, bool canDie) {
   const bool over = portApNativeGameOver() != 0;
+  if (over && sDeathPending && enabled) { // (down already: the file loaded after it is no part of this)
+    sDeathPending = false;
+    SDL_Log("archipelago: DeathLink in: Mario is down already");
+    if (sWasGameOver || !sDeathFromServer) notice(portTr("DeathLink: another player fell, and so do you."));
+  }
   if (over && !sWasGameOver) {
     if (sDeathFromServer) {
       sDeathFromServer = false; // (ours to take, not to send back)
@@ -200,8 +214,17 @@ void deathLinkFrame(port_ap::Client& client, bool enabled, bool canDie) {
   if (sDeathFromServer && !over && ++sDeathWait > 600) { // (10 s at 60 Hz)
     sDeathFromServer = false; // (the Game Over didn't come: a later one of Mario's own is sent again)
   }
-  if (sDeathPending && !enabled) {
+  if (!canDie) sDeathFile = portApFileSerial(); // (a mode's own loads: it waits until the mode is over)
+  // (a scripted run is in its file from the start, and loads none)
+  if (sDeathPending &&
+      (!enabled || (!portApFileScripted() && (portApNativeNoFile() || sDeathFile != portApFileSerial())))) {
     sDeathPending = false;
+    sDeathPassed = true;
+    SDL_Log("archipelago: DeathLink passed over: not in the slot's file, or it came before this one was loaded");
+  }
+  if (sDeathPassed && enabled && canDie && portApNativeCanGive()) {
+    sDeathPassed = false;
+    notice(portTr("DeathLink: another player fell before this file was loaded."));
   }
   if (sDeathPending && canDie && !over && portApNativeKill()) {
     sDeathPending = false;
@@ -209,6 +232,22 @@ void deathLinkFrame(port_ap::Client& client, bool enabled, bool canDie) {
     sDeathWait = 0;
     SDL_Log("archipelago: DeathLink in: Mario's HP to 0");
     notice(portTr("DeathLink: another player fell, and so do you."));
+  }
+}
+
+void linkFrame(const port_ap::Client& client, bool joined) {
+  static bool sLost; // (the drop was said)
+  if (!joined) {
+    sLost = false;
+  } else if (client.status() == port_ap::Status::Connected) {
+    if (sLost) notice(portTr("Connected"));
+    sLost = false;
+  } else if (client.refused()) { // (not tried again: reconnectDue)
+    if (sLost) notice(portTr("Disconnected."));
+    sLost = false;
+  } else if (!sLost && portApInFile()) {
+    sLost = true;
+    notice(portTr("Connection lost: reconnecting..."));
   }
 }
 
@@ -268,15 +307,12 @@ void reconnectReset() {
 
 std::string uuid(const std::string& userPath) {
   const std::string path = userPath + "/archipelago_uuid.txt";
-  size_t size = 0;
-  if (void* data = SDL_LoadFile(path.c_str(), &size)) {
-    std::string id(static_cast<const char*>(data), size);
-    SDL_free(data);
-    while (!id.empty() && (id.back() == '\n' || id.back() == '\r' || id.back() == ' ')) id.pop_back();
-    if (id.size() == 32) return id;
-  }
+  bool read = false;
+  std::string id = portfile::readKept(path, read); // (there and can't be read now: one for this start, not written over it)
+  while (!id.empty() && (id.back() == '\n' || id.back() == '\r' || id.back() == ' ')) id.pop_back();
+  if (id.size() == 32) return id;
   std::random_device rd;
-  std::string id;
+  id.clear();
   for (int i = 0; i < 32; i++) id += "0123456789abcdef"[rd() & 15];
   portfile::writeAll(path, id); // (whole or not at all: a cut-short id is made again next time)
   return id;

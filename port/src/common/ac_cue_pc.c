@@ -639,7 +639,7 @@ void portAcCueJudged(int kind, int result) {
             }
         }
     }
-    if (testing()) {
+    if (testing() || portPressCueWanted()) {
         printf("[accue] retrace %u: %s verdict %d (%s)\n", (unsigned)VIGetRetraceCount(), kind == 1 ? "timed-A" : "guard",
                result, kind == 1 ? "3 = in time" : "4 guard, 5 superguard");
         fflush(stdout);

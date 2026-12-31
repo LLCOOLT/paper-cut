@@ -6,6 +6,7 @@
 #include "port/fast_travel.h"
 #include "port/fast_travel_story.h"
 #include "port/open_world.h"
+#include "port/resume.h" /* (portGlitzGuardComing) */
 #include "port/special_places.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
@@ -246,7 +247,17 @@ const char* portTravelStoryStopHint(int room) {
     return "Story scene on the way";
 }
 
+const char* portTravelGuardComing(void) {
+    /* chapter 3 and after: a match booked at a locker room's terminal, and Security fetches Mario (tou.c and tou_10.c
+       evt_gardman, spawned by the terminal alone). A trip left the guard behind and kept the booking: the terminal
+       only repeated it, nobody came, and at the first match the door was shut too */
+    return portGlitzGuardComing() ? "Not yet: a match is booked. Go with the guard." : NULL;
+}
+
 const char* portTravelStoryHeld(void) {
+    if (rulesOn() && portTravelGuardComing() != NULL) {
+        return portTravelGuardComing();
+    }
     /* chapter 7: back from the Moon, in the sewers' teleporter house; Professor Frankly's scene plays as its door
        closes behind Mario on his way out (tik_00.c evt_door_04_close at STORY_STG7_26_THE_HIDEOUT_EXPLODES), and no
        way in stands in for that door. Until then the pedestal by the Thousand-Year Door waits */
@@ -281,11 +292,16 @@ void portTravelStoryLeaving(const char* map) {
         printf("[travel] story: out of mri_15 (its pipe's flag: Lord Crump gone)\n");
         fflush(stdout);
     }
-    /* out of Grubba's office other than to tou_13 (its west door): the north door's exit script (tou_05.c
-       n_bero_match_reset) calls off a match signed up for and not fought */
-    if (strncmp(from, "tou_05", 6) == 0 && strncmp(map, "tou_13", 6) != 0 && swGet(GSWF_TOU_MATCH_RESERVED)) {
+    /* out of Grubba's office, or the air duct to it (tou_13, from the champion's room), and not to the other: the
+       office's north door's exit script (tou_05.c n_bero_match_reset) calls off a match signed up for and not fought.
+       Not chapter 3's title match on its way to the ring (its opening not seen yet): the ring needs it, and the walk
+       never passes the office then */
+    if ((strncmp(from, "tou_05", 6) == 0 || strncmp(from, "tou_13", 6) == 0) && strncmp(map, "tou_05", 6) != 0 &&
+        strncmp(map, "tou_13", 6) != 0 && swGet(GSWF_TOU_MATCH_RESERVED) && !swGet(GSWF_TOU_TITLE_MATCH_RESERVED) &&
+        (s != STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK || swGet(GSWF_TOU_CHAMP_OPENING_SEEN))) {
         swClear(GSWF_TOU_MATCH_RESERVED);
-        printf("[travel] story: out of Grubba's office (the match signed up for is called off)\n");
+        printf("[travel] story: out of Grubba's %s (the match signed up for is called off)\n",
+               strncmp(from, "tou_13", 6) == 0 ? "duct" : "office");
         fflush(stdout);
     }
 }

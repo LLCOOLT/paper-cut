@@ -56,18 +56,40 @@ void rogueLogPlace(int host) {
            d->currentHP, d->maximumHP, portMemberMoves(m, portMemberRank(m), w, NULL, 8));
 }
 
+/* a friend's pick (PICK_PM64): a Paper Mario 64 partner by his own number, a Pixl or a partner of Luigi's by his
+ * member's (members.h) from PICK_MEMBER on */
+#define PICK_MEMBER 100
+
+int rogueMetaPickMember(const RoguePick* p) {
+    return p->kind != PICK_PM64 ? 0 : p->id >= PICK_MEMBER ? p->id - PICK_MEMBER : portMemberOfPm64(p->id);
+}
+
 int rogueMetaPartnerDraw(PortSeedRand* r, RoguePick* out) {
-    int cand[PM64_PARTNER_COUNT], n = 0, p;
-    if (!roguePm64PartnersReady()) {
-        return 0; /* (no draw taken from r: a run without the ROM is the same run) */
+    int cand[PORT_MEMBER_COUNT], n = 0, p;
+    /* (none of them here: no draw taken from r, a run without a linked game is the same run) */
+    for (p = PORT_MEMBER_PIXL_FIRST; p < PORT_MEMBER_COUNT && !portStateSyncOn(); p++) {
+        if (portMemberDraftable(p)) {
+            cand[n++] = PICK_MEMBER + p;
+        }
     }
-    for (p = 1; p < PM64_PARTNER_COUNT; p++) {
+    for (p = 1; p < PM64_PARTNER_COUNT && roguePm64PartnersReady(); p++) {
         const int host = portPm64PartnerHost(p);
         if (host >= 1 && host <= 7 && !partyChkJoin((PartyId)host)) {
             cand[n++] = p;
         }
     }
-    /* one partner pick in two, while a host is free ($TTYD_ROGUE_PM64_PARTNER=1, tests: every one) */
+    /* one partner pick in two, while a host is free ($TTYD_ROGUE_PM64_PARTNER=1, tests: every one, a Paper Mario
+       partner; 2: a Pixl or a partner of Luigi's) */
+    {
+        const char* e = getenv("TTYD_ROGUE_PM64_PARTNER");
+        int i, k = 0;
+        for (i = 0; e != NULL && i < n; i++) {
+            if ((cand[i] >= PICK_MEMBER) == (e[0] == '2')) {
+                cand[k++] = cand[i];
+            }
+        }
+        n = e != NULL ? k : n;
+    }
     if (n == 0 || (portSeedRandNext(r, 2) == 0 && getenv("TTYD_ROGUE_PM64_PARTNER") == NULL)) {
         return 0;
     }
@@ -77,12 +99,14 @@ int rogueMetaPartnerDraw(PortSeedRand* r, RoguePick* out) {
 }
 
 int rogueMetaPickHost(const RoguePick* p) {
-    const int host = p->kind == PICK_PM64 ? portPm64PartnerHost(p->id) : 0;
+    const int host = p->kind == PICK_PM64 ? portMemberEngine(rogueMetaPickMember(p)) : 0;
     return host >= 1 && host <= 7 ? host : 1;
 }
 
 void rogueMetaPickName(const RoguePick* p, char* out, int size) {
-    const char* name = p->kind == PICK_PM64 ? portPm64PartnerGameName(p->id) : NULL;
+    const char* name = p->kind != PICK_PM64 ? NULL
+                       : p->id >= PICK_MEMBER ? portMemberGameName(rogueMetaPickMember(p))
+                                              : portPm64PartnerGameName(p->id);
     snprintf(out, (size_t)size, "%s", name != NULL ? name : "?");
 }
 
@@ -91,7 +115,9 @@ const char* rogueMetaPickDescription(const RoguePick* p) {
     char host[64];
     const RoguePick h = {PICK_PARTNER, (short)rogueMetaPickHost(p)};
     roguePickName(&h, host, sizeof(host));
-    snprintf(sText, sizeof(sText), portTrGame("A partner from Paper Mario, in %s's place, with Paper Mario's moves."),
+    snprintf(sText, sizeof(sText), portTrGame(p->id >= PICK_MEMBER
+                                                   ? "A partner in %s's place, with their own moves."
+                                                   : "A partner from Paper Mario, in %s's place, with Paper Mario's moves."),
              host);
     return sText;
 }
@@ -106,13 +132,18 @@ void rogueMetaGive(const RoguePick* p) {
         const RoguePick h = {PICK_PARTNER, (short)host};
         rogueGive(&h); /* (the host joins, out at once if none is) */
     }
-    portMemberLentJoin(portMemberOfPm64(p->id)); /* (with the run, met on the file or not) */
-    portPm64PartnerWear(host, p->id);
+    portMemberLentJoin(rogueMetaPickMember(p)); /* (with the run, met on the file or not) */
+    if (p->id >= PICK_MEMBER) {
+        portMemberWear(rogueMetaPickMember(p));
+    } else {
+        portPm64PartnerWear(host, p->id);
+    }
     portPm64WornGet(rogueMetaRun()->worn);
     portLookHpSync(0);
     pouchRevisePartyParam();
     pouchGetPtr()->partyData[host].currentHP = pouchGetPtr()->partyData[host].maximumHP; /* (his own, not the host's) */
-    printf("[rogue] Paper Mario partner %d joins in partner %d's place\n", p->id, host);
+    printf("[rogue] %s %d joins in partner %d's place\n", p->id >= PICK_MEMBER ? "friend" : "Paper Mario partner",
+           p->id >= PICK_MEMBER ? p->id - PICK_MEMBER : p->id, host);
     rogueLogPlace(host);
 }
 

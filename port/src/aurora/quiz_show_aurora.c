@@ -24,6 +24,7 @@
  * and sends ShowNet on the quiz's channel (PORT_PARTY_QUIZ); its size tells it from the old quiz's state
  * (quiz_aurora.c, kept to show an older host's quiz). The field stands still while it is up. */
 #include "port/achievements.h"
+#include "port/field_windows.h"
 #include "port/luigi_challenge.h"
 #include "port/menu_tap.h"
 #include "port/party.h"
@@ -130,6 +131,10 @@ static int sTrialRecord;
 static int sTick; /* frames while up: the shake and the drawing's own time */
 static unsigned short sUsed[64];
 static int sUsedN;
+
+int portQuizShowHolds(void) { /* (port/field_windows.h) */
+    return sOwnLevel;
+}
 
 int portQuizShowActive(void) {
     return S.state != Z_OFF;
@@ -2092,6 +2097,7 @@ void portQuizShowFrame(void) {
     music();
     if (S.state != Z_OFF) {
         dispEntry(CAMERA_2D, 904.0f, 1, disp, NULL);
+        portUiTopNoticesOver();
     }
     netSend();
 }
@@ -2183,6 +2189,7 @@ static void guestFrame(void) {
         }
         portStateSyncPartyPress(PORT_PARTY_QUIZ, b);
         dispEntry(CAMERA_2D, 904.0f, 1, disp, NULL);
+        portUiTopNoticesOver();
     }
 }
 

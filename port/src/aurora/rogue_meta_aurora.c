@@ -95,17 +95,20 @@ static void profilePath(char* out, size_t size) {
     snprintf(out, size, "%s/roguelike_profile.txt", portSettingsUserPath());
 }
 
-/* (under the lock) */
+static void writeProfile(void);
+
+/* (under the lock) (again: it couldn't be read before, and what was earned meanwhile is added to it) */
 static void readProfile(void) {
     char p[1024], line[512];
+    int again;
     FILE* f;
     if (sRead) {
         return;
     }
     sRead = 1;
-    sMedals = sEarned = sOwned = sEncoreOpen = sConverted = 0;
     profilePath(p, sizeof(p));
-    f = portFopen(p, "r");
+    again = portKeptHeld(p);
+    f = portKeptOpen(p, "r", &sRead);
     if (f == NULL) {
         return;
     }
@@ -117,14 +120,14 @@ static void readProfile(void) {
         }
         *v++ = '\0';
         if (strcmp(line, "medals") == 0) {
-            sMedals = atoi(v);
+            sMedals += atoi(v);
         } else if (strcmp(line, "earned") == 0) {
-            sEarned = atoi(v);
+            sEarned += atoi(v);
         } else if (strcmp(line, "converted") == 0) {
             sConverted = atoi(v) != 0;
         } else if (strcmp(line, "encore") == 0) {
-            sEncoreOpen = atoi(v);
-            sEncoreOpen = sEncoreOpen < 0 ? 0 : sEncoreOpen > ROGUE_ENCORES ? ROGUE_ENCORES : sEncoreOpen;
+            const int open = atoi(v);
+            sEncoreOpen = open > ROGUE_ENCORES ? ROGUE_ENCORES : open > sEncoreOpen ? open : sEncoreOpen;
         } else if (strcmp(line, "unlocks") == 0) {
             char* k;
             while ((k = field(&v, ',')) != NULL) {
@@ -139,6 +142,9 @@ static void readProfile(void) {
     }
     fclose(f);
     sMedals = sMedals < 0 ? 0 : sMedals;
+    if (again) {
+        writeProfile();
+    }
 }
 
 /* (under the lock) */
@@ -281,7 +287,7 @@ static void convertMedals(void) {
     readProfile();
     medals = sMedals;
     owned = sOwned;
-    if (sConverted) {
+    if (sConverted || !sRead) { /* (not to be read now: at the next start) */
         unlock();
         return;
     }

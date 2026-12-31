@@ -167,6 +167,9 @@ struct Editor {
   bool layer = false, layerUsed = false; // LB held: the second layer
   Uint64 backDownAt = 0;
   bool showHelp = false;
+  bool helpFocus = false;  // (the tests: a controller's cursor on the panel's Help)
+  bool helpLong = false;   // (the help is longer than its window)
+  int helpPages = 0;       // Page Down (> 0) or Up pressed in it, to be turned
   int scrollEnd = 0;       // frames the panel and the help stay scrolled to their foot (> 0) or top (< 0): the _end stills
   bool pickPart = false;   // the next click on the room names a collision object for the picked change
   // touch: the finger driving the mouse, or the room's look (one finger) and flight (two)
@@ -404,7 +407,12 @@ bool save() {
   cleanName();
   const std::string dir = portfile::join(portModsDir(), E.mod);
   const std::string manifest = dir + "/mod.json";
-  const std::string existing = portfile::readFile(manifest);
+  bool read = false;
+  const std::string existing = portfile::readKept(manifest, read);
+  if (!read) {
+    say(portTrf("%s: it couldn't be read.", "mod.json"));
+    return false;
+  }
   // a folder of another mod's (one installed, not made here): its own maps/*.json would be
   // replaced by this editor's list, which never read them
   if (!existing.empty() && manifestId(existing) != modId()) {
@@ -429,10 +437,16 @@ bool save() {
     char** names = SDL_GlobDirectory((dir + "/maps").c_str(), "*.json", 0, &n);
     for (int i = 0; names != nullptr && i < n; i++) {
       const std::string file = std::string("maps/") + names[i];
+      const std::string text = portfile::readKept(dir + "/" + file, read);
+      if (!read) { // (it may be this room's: written to another file, both would have its things)
+        say(portTrf("%s: it couldn't be read.", file.c_str()));
+        SDL_free(names);
+        return false;
+      }
       std::string room;
       std::vector<PortMapThing> got;
       std::vector<std::string> errors;
-      const bool ok = portMapEditsParse(portfile::readFile(dir + "/" + file), file, room, got, errors);
+      const bool ok = portMapEditsParse(text, file, room, got, errors);
       if (!room.empty()) {
         filesOf[room].push_back(file);
         unreadable[room] = unreadable[room] || !ok || !errors.empty();
@@ -1533,6 +1547,7 @@ void cameraWindow() {
     gamelook::windowFrame(portTr("Camera"));
     ImGui::Dummy(ImVec2(1.f, ImGui::GetFontSize() * 0.3f));
   }
+  // (no nav: a controller flies and looks by its sticks and triggers)
   if (gamelook::button("##cam_fold", sCamOpen ? portTr("Close") : portTr("Camera"), ImGui::GetFontSize())) {
     sCamOpen = !sCamOpen;
   }
@@ -1684,9 +1699,10 @@ std::string padText(const char* english) {
 }
 
 const char* const kKeysLine =
-    "Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag: "
-    "look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: "
-    "undo / redo. Tab: test play. H: the panel. F1: help. Esc: save and close.";
+    "Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag, or "
+    "J / L, U / O: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. "
+    "Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Page Up / Page Down: the help's pages. Esc: "
+    "save and close.";
 const char* const kPadLine =
     "{ok}: place. {north}: next kind. {LB} / {RB}: pick. D-pad: nudge. R3: turn. L3: on the floor. {LB}+{RB}: move it here. "
     "{third}: take away. {LB}+{east} / {LB}+{north}: undo / redo. {VIEW}: test play. {MENU}: the panel. {back}: save and close.";
@@ -1742,6 +1758,7 @@ void panel() {
     if (ImGui::Begin("Panel##mapeditor_fold", nullptr,
                      ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar |
                          ImGuiWindowFlags_NoBackground)) {
+      // (no nav: Start on a controller, H on the keyboard)
       if (gamelook::button("##panel_unfold", E.level ? portTr("Level editor") : portTr("Map editor"), u)) {
         E.panelFolded = false;
       }
@@ -1761,7 +1778,7 @@ void panel() {
   const ImGuiCond heightCond = sStripWas != sStripTop ? ImGuiCond_Always : sized;
   sStripWas = sStripTop;
   ImGui::SetNextWindowSize(ImVec2(width, std::max(160.f, std::min(600.f * k, bottom - 16.f - tab))), heightCond);
-  if (E.panelPad) {
+  if (E.panelPad && !E.showHelp) { // (the help over it has the controller first)
     ImGui::SetNextWindowFocus();
   }
   // the game's window (port/settings/game_look.h): its frame, the name in the blue tab; dragged by its empty parts
@@ -1937,6 +1954,10 @@ void panel() {
     }
   }
   portui::sameLineOrButton(portTrLabel("Help##mapeditor"));
+  if (E.helpFocus) {
+    ImGui::SetKeyboardFocusHere();
+    E.helpFocus = false;
+  }
   if (ImGui::Button(portTrLabel("Help##mapeditor"))) {
     E.showHelp = !E.showHelp;
   }
@@ -1947,6 +1968,7 @@ void panel() {
   portui::sameLineOrButton(portTrLabel("Hide the panel##fold"));
   if (ImGui::Button(portTrLabel("Hide the panel##fold"))) {
     E.panelFolded = true;
+    panelPadOff(); // (a controller goes on in the room: left with the hidden panel it flew nothing, and Start showed it again)
   }
   portui::sameLineOrButton(portTrLabel("Close"));
   if (ImGui::Button(portTrLabel("Close"))) {
@@ -2020,16 +2042,31 @@ void helpWindow() {
     sFootWas = foot;
     ImGui::SetNextWindowPos(ImVec2(std::max(8.f, hx), y), fit);
     ImGui::SetNextWindowSize(helpSize, fit);
+    if (E.panelPad) {
+      ImGui::SetNextWindowFocus(); // (opened from the panel by a controller: its stick and D-pad scroll this one)
+    }
     if (ImGui::Begin("Help##mapeditor_help", &E.showHelp, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground)) {
       keepRect();
       gamelook::windowFrame(E.level ? portTr("How to make a level") : portTr("Controls"));
       if (E.scrollEnd != 0) {
         ImGui::SetScrollY(E.scrollEnd > 0 ? ImGui::GetScrollMaxY() : 0.f);
       }
+      E.helpLong = ImGui::GetScrollMaxY() > 0.f;
+      if (E.helpPages != 0) { // (the keyboard's way through it)
+        ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + float(E.helpPages) * ImGui::GetWindowHeight() * 0.8f, 0.f,
+                                     ImGui::GetScrollMaxY()));
+        E.helpPages = 0;
+      }
       ImGui::Dummy(ImVec2(1.f, u * 0.3f));
-      const char* close = portTr("Close");
-      ImGui::SameLine(std::max(0.f, ImGui::GetWindowContentRegionMax().x - gamelook::measure(u, close).x - u * 1.6f));
-      if (gamelook::button("##help_close", close, u)) {
+      const std::string close =
+          (E.panelPad ? padLabel(SDL_GamepadButton(portMenuRoleButton(PORT_MENU_BACK, 0))) + std::string(": ") : std::string()) +
+          portTr("Close");
+      ImGui::SameLine(std::max(0.f, ImGui::GetWindowContentRegionMax().x - gamelook::measure(u, close.c_str()).x - u * 1.6f));
+      // (no nav: with no key to go to, a controller's directions scroll the page; its back and its confirm close it from
+      // anywhere in it. Not in the frame it comes up in, whose confirm opened it)
+      const bool padClose = E.panelPad && !ImGui::IsWindowAppearing() &&
+                            (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_Space, false));
+      if (gamelook::button("##help_close", close.c_str(), u) || padClose) {
         E.showHelp = false;
       }
       helpBody();
@@ -2328,12 +2365,14 @@ void tick(int pageOpen) {
                              float(SDL_GetGamepadAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER))) /
                                 32767.f;
   my += sHeldMove[1];
-  float fast = 1.f;
+  float fast = 1.f, turn = sHeldTurn[0], tilt = sHeldTurn[1];
   if (!io.WantCaptureKeyboard) {
     const bool* k = SDL_GetKeyboardState(nullptr);
     mx += float(k[SDL_SCANCODE_D]) - float(k[SDL_SCANCODE_A]);
     mz += float(k[SDL_SCANCODE_W]) - float(k[SDL_SCANCODE_S]);
     my += float(k[SDL_SCANCODE_E]) - float(k[SDL_SCANCODE_Q]);
+    turn += float(k[SDL_SCANCODE_L]) - float(k[SDL_SCANCODE_J]); // (a keyboard alone looks around too)
+    tilt += float(k[SDL_SCANCODE_O]) - float(k[SDL_SCANCODE_U]);
     fast = k[SDL_SCANCODE_LSHIFT] || k[SDL_SCANCODE_RSHIFT] ? 3.f : 1.f;
   }
   // the mouse wheel over the room: forward and back (the mouse alone flies: wheel, right-drag looks)
@@ -2344,8 +2383,8 @@ void tick(int pageOpen) {
       E.eye[i] += f[i] * io.MouseWheel * 60.f * fast;
     }
   }
-  E.yaw += (stick(p, SDL_GAMEPAD_AXIS_RIGHTX) + sHeldTurn[0]) * 1.8f * dt;
-  E.pitch = std::clamp(E.pitch + (-stick(p, SDL_GAMEPAD_AXIS_RIGHTY) + sHeldTurn[1]) * 1.2f * dt, -1.5f, 1.5f);
+  E.yaw += (stick(p, SDL_GAMEPAD_AXIS_RIGHTX) + turn) * 1.8f * dt;
+  E.pitch = std::clamp(E.pitch + (-stick(p, SDL_GAMEPAD_AXIS_RIGHTY) + tilt) * 1.2f * dt, -1.5f, 1.5f);
   {
     const float speed = 350.f * fast * dt;
     float f[3];
@@ -2734,6 +2773,10 @@ int event(const void* ev) {
       const float step = shift ? 1.f : 5.f;
       nudge(k == SDL_SCANCODE_LEFT ? -step : k == SDL_SCANCODE_RIGHT ? step : 0.f, 0.f,
             k == SDL_SCANCODE_UP ? -step : k == SDL_SCANCODE_DOWN ? step : 0.f, 0.f);
+    } else if (k == SDL_SCANCODE_J || k == SDL_SCANCODE_L || k == SDL_SCANCODE_U || k == SDL_SCANCODE_O) {
+      // (they look around while they are down: tick. Not I: the item wheel reads it itself)
+    } else if (E.showHelp && E.helpLong && (k == SDL_SCANCODE_PAGEUP || k == SDL_SCANCODE_PAGEDOWN)) {
+      E.helpPages += k == SDL_SCANCODE_PAGEUP ? -1 : 1;
     } else if (k == SDL_SCANCODE_PAGEUP || k == SDL_SCANCODE_PAGEDOWN) {
       nudge(0.f, k == SDL_SCANCODE_PAGEUP ? 5.f : -5.f, 0.f, 0.f);
     } else {
@@ -3138,9 +3181,14 @@ void testDevice(const char* mode, int f) {
     case 240: testButton(SDL_GAMEPAD_BUTTON_BACK); break;
     case 246: testDeviceLog("Back (editing again)"); break;
     case 250: testButton(SDL_GAMEPAD_BUTTON_START); break;
-    case 256: testDeviceLog("Start (the panel by the controller)"); testShot(mode, "04_panel"); break;
-    case 260: testButton(SDL_GAMEPAD_BUTTON_START); break;
-    case 266: testDeviceLog("Start (the room again)"); testShot(mode, "05_room"); break;
+    case 254: testDeviceLog("Start (the panel by the controller)"); testShot(mode, "04_panel"); break;
+    case 255: E.helpFocus = true; break;
+    case 257: testButton(ok); break;
+    case 262: testDeviceLog("A (the panel's Help)"); testShot(mode, "04_help"); break;
+    case 265: testButton(back); break; // (in the help: closes it, not the editor)
+    case 268: testDeviceLog("B (the help closed)"); break;
+    case 269: testButton(SDL_GAMEPAD_BUTTON_START); break;
+    case 274: testDeviceLog("Start (the room again)"); testShot(mode, "05_room"); break;
     case 278: testButtonEdge(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true); break; // LB+Start: save
     case 279: testButton(SDL_GAMEPAD_BUTTON_START); break;
     case 280: testButtonEdge(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false); break;

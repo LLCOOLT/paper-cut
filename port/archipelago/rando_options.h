@@ -37,6 +37,7 @@ inline Options optionsFor(const PortRandoSettings& s, unsigned designs, bool apW
                        (s.transports ? kEntranceTransports : 0u);
   o.finds = unsigned(s.finds) & kFindAll;
   o.designs = designs;
+  o.common = s.commonBlocks == 1 && o.logic == kVanillaStory;
   return o;
 }
 

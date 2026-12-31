@@ -6,8 +6,10 @@
 #include "rando_link.h"
 #include "rando_gen.h"
 #include "rando_options.h"
+#include "rando_plan_block.h"
 
 #include "port/battlex.h"
+#include "port/cardsave_pc.h"
 #include "port/json.h"
 #include "port/mods.h"
 #include "port/online.h"
@@ -31,6 +33,7 @@
 #include <cstring>
 #include <ctime>
 #include <iterator>
+#include <map>
 #include <string>
 
 using port_json::Json;
@@ -67,7 +70,13 @@ uint64_t codeOf(const PortRandoSettings& s) {
          uint64_t(s.music != 0) << 22 | uint64_t(s.sounds != 0) << 23 | uint64_t(s.gates != 0) << 24 |
          uint64_t(s.rooms != 0) << 25 | uint64_t(s.mixWays != 0) << 26 | uint64_t(s.transports != 0) << 27 |
          uint64_t(s.pm64 != 0) << 28 | uint64_t(s.shineGoal & 7) << 29 | uint64_t(s.moves != 0) << 32 |
-         uint64_t(unsigned(s.finds) & ttyd_rando::kFindAll) << 33 | uint64_t(designsOf(s)) << 43;
+         uint64_t(unsigned(s.finds) & ttyd_rando::kFindAll) << 33 | uint64_t(designsOf(s)) << 43 |
+         (s.commonBlocks == 1 && !s.openWorld ? ttyd_rando::kLinkCommon : 0);
+}
+// a preset's: the same, and the common blocks turned off by the player told from a preset from before them
+constexpr uint64_t kPresetNoCommon = uint64_t(1) << 52;
+uint64_t presetCodeOf(const PortRandoSettings& s) {
+  return codeOf(s) | (s.commonBlocks == 0 && !s.openWorld ? kPresetNoCommon : 0);
 }
 
 void applyCode(PortRandoSettings& s, uint64_t c) {
@@ -94,6 +103,8 @@ void applyCode(PortRandoSettings& s, uint64_t c) {
   s.moves = int(c >> 32 & 1);
   s.finds = int(c >> 33 & ttyd_rando::kFindAll);
   s.designs = (s.finds & int(ttyd_rando::kFindDesigns)) ? PORT_RANDO_DESIGNS_SET | int(c >> 43 & 0xFF) : 0;
+  // (the open world has them always, so its code says nothing: on, for when it's turned off)
+  s.commonBlocks = s.openWorld || (c & ttyd_rando::kLinkCommon) ? 1 : (c & kPresetNoCommon) ? 0 : PORT_RANDO_COMMON_OLD;
 }
 
 // the settings and their seed as a permalink (rando_link.h)
@@ -106,7 +117,8 @@ struct Preset {
   bool builtIn;
 };
 const Preset kBuiltIn[] = {
-    {"Casual", "The game's own story: badges, items, Star Pieces and Shine Sprites move.", 0x0F, true},
+    {"Casual", "The game's own story: badges, items, Star Pieces and Shine Sprites move.", 0x0F | ttyd_rando::kLinkCommon,
+     true},
     {"Open world", "Paper Cut's open world, every chapter in any order, all seven stars, glitchless.", 0x0F | 1u << 5,
      true},
     {"Short open world", "Paper Cut's open world with a goal of three Crystal Stars.", 0x0F | 1u << 5 | 3u << 6, true},
@@ -146,7 +158,13 @@ std::string settingsFile() { return sUserPath + "/randomizer.json"; }
 // that names one ("<text>~<id>": the settings', an open-world file's stamp, a session's) finds it again
 std::string planFile(const std::string& id) { return sUserPath + "/randomizer/plans/" + id + ".txt"; }
 
+std::map<std::string, ttyd_rando::Plan> sPlans; // (those kept since the start: a full disk doesn't lose them now)
+
 bool planLookup(const std::string& id, ttyd_rando::Plan& out) {
+  if (const auto at = sPlans.find(id); at != sPlans.end()) {
+    out = at->second;
+    return true;
+  }
   if (sUserPath.empty()) return false;
   size_t size = 0;
   void* data = SDL_LoadFile(planFile(id).c_str(), &size);
@@ -158,7 +176,10 @@ bool planLookup(const std::string& id, ttyd_rando::Plan& out) {
 }
 
 void planKeep(const ttyd_rando::Plan& plan) {
-  if (sUserPath.empty() || plan.empty()) return;
+  if (plan.empty()) return;
+  sPlans[ttyd_rando::planId(plan)] = plan;
+  ttyd_rando::gPlansKept++;
+  if (sUserPath.empty()) return;
   SDL_CreateDirectory((sUserPath + "/randomizer/plans").c_str());
   const std::string text = ttyd_rando::planText(plan) + "\n";
   portfile::writeAll(planFile(ttyd_rando::planId(plan)), text.data(), text.size());
@@ -225,6 +246,12 @@ void parseSettings(const std::vector<uint8_t>& bytes, const std::string& from, b
   } else if (sSettings.openWorld && sSettings.seed[0] != '\0') {
     sSettings.logic = ttyd_rando::kLinkOldLogic;
   }
+  // the common blocks: not named is from before 0.7.2 (or such a seed kept since): its places stay as they were made
+  if (j.get("common_blocks") != nullptr) {
+    flag("common_blocks", sSettings.commonBlocks);
+  } else if (!sSettings.openWorld && sSettings.seed[0] != '\0') {
+    sSettings.commonBlocks = PORT_RANDO_COMMON_OLD;
+  }
   // a plan the settings carry (a session's, a replay's: its text with them): kept here, so the seed finds it
   ttyd_rando::Plan plan;
   const std::string planText = j.str("plan");
@@ -241,26 +268,59 @@ void parsePresets(const std::vector<uint8_t>& bytes) {
   if (!port_json::parseJson(bytes, j, why)) return;
   const Json* p = j.get("presets");
   if (p == nullptr || p->type != Json::Object) return;
-  sPresets.clear();
   for (const auto& [name, v] : p->fields) {
-    if (v.type == Json::Number && !name.empty()) sPresets.push_back({name, "", uint64_t(v.n) & ttyd_rando::kLinkCodeBits, false});
+    if (v.type != Json::Number || name.empty()) continue;
+    const Preset his{name, "", uint64_t(v.n) & (ttyd_rando::kLinkCodeBits | kPresetNoCommon), false};
+    const auto named = [&](const std::string& n) {
+      return std::find_if(sPresets.begin(), sPresets.end(), [&](const Preset& p) { return p.name == n; });
+    };
+    if (const auto mine = named(name); mine != sPresets.end()) {
+      if (mine->code == his.code) continue;
+      std::string free = name; // (made meanwhile under the name of one in the file: both stay)
+      for (int k = 2; named(free) != sPresets.end(); k++) free = name + " " + std::to_string(k);
+      mine->name = free;
+    }
+    sPresets.push_back(his);
   }
 }
 
+std::string fileTextOf(const PortRandoSettings& s);
+
+std::string sKeptBad[2]; // randomizer.json's and sound_editor.json's as they were, damaged: what they are called now
+
+// text parses? If not (a hand edit gone wrong), it is kept beside the file, and the page says so: the defaults go over it
+bool wellFormed(const std::string& path, const std::string& text, Json& j, int which) {
+  std::string why;
+  if (port_json::parseJson(std::vector<uint8_t>(text.begin(), text.end()), j, why)) return true;
+  sKeptBad[which] = portfile::keepBad(path, text);
+  SDL_Log("randomizer: %s: %s; kept as %s", path.c_str(), why.c_str(),
+          sKeptBad[which].empty() ? "nothing" : sKeptBad[which].c_str());
+  if (!sKeptBad[which].empty()) SDL_RemovePath(path.c_str()); // (told once)
+  return false;
+}
+
+// (one that is there and can't be read now, held by another program, is asked for again, and nothing goes over it until
+// then: the settings are the defaults meanwhile. A preset made meanwhile stays)
 void readSettings() {
   if (sRead || sUserPath.empty()) return;
-  sRead = true;
-  size_t size = 0;
-  void* data = SDL_LoadFile(settingsFile().c_str(), &size);
-  if (data == nullptr) return;
-  std::vector<uint8_t> bytes(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + size);
-  SDL_free(data);
-  parseSettings(bytes, settingsFile(), false);
-  parsePresets(bytes);
+  const bool held = portKeptHeld(settingsFile().c_str()) != 0;
+  const std::string text = portfile::readKept(settingsFile(), sRead);
+  if (!sRead || text.empty()) return;
+  const std::vector<uint8_t> bytes(text.begin(), text.end());
+  if (!held) sPresets.clear(); // (read again after a session or a replay: the file's own, and nothing to write)
+  const bool late = !sPresets.empty();
+  if (Json j; wellFormed(settingsFile(), text, j, 0)) {
+    parseSettings(bytes, settingsFile(), false);
+    parsePresets(bytes);
+  }
+  if (late && !sForRun) {
+    const std::string now = fileTextOf(sSettings);
+    portfile::writeAll(settingsFile(), now.data(), now.size());
+  }
 }
 
 Json jsonOf(const PortRandoSettings& s) {
-  return port_json::object({{"enabled", port_json::boolean(s.enabled != 0)},
+  Json j = port_json::object({{"enabled", port_json::boolean(s.enabled != 0)},
                                     {"seed", port_json::string(s.seed)},
                                     {"logic", port_json::number(s.logic)},
                                     {"badges", port_json::boolean(s.badges != 0)},
@@ -287,6 +347,8 @@ Json jsonOf(const PortRandoSettings& s) {
                                     {"partner_moves", port_json::boolean(s.moves != 0)},
                                     {"finds", port_json::number(s.finds)},
                                     {"designs", port_json::number(s.designs)}});
+  if (s.commonBlocks != PORT_RANDO_COMMON_OLD) j.fields.push_back({"common_blocks", port_json::boolean(s.commonBlocks != 0)});
+  return j;
 }
 
 // (online's setup and a replay's: the settings that make the game, no presets; a planned seed's plan with them,
@@ -337,28 +399,28 @@ std::string writeSpoiler(const std::string& seed, const std::string& text) {
 
 std::string editsFile() { return sUserPath + "/sound_editor.json"; }
 
+void saveEdits();
+
+// (as readSettings: what was set meanwhile stays)
 void readEdits() {
   if (sEditsRead || sUserPath.empty()) return;
-  sEditsRead = true;
-  size_t size = 0;
-  void* data = SDL_LoadFile(editsFile().c_str(), &size);
-  if (data == nullptr) return;
-  std::vector<uint8_t> bytes(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + size);
-  SDL_free(data);
+  const std::string text = portfile::readKept(editsFile(), sEditsRead);
+  if (!sEditsRead || text.empty()) return;
+  const bool late = !sEdits[0].empty() || !sEdits[1].empty();
   Json j;
-  std::string why;
-  if (!port_json::parseJson(bytes, j, why)) {
-    SDL_Log("randomizer: %s: %s", editsFile().c_str(), why.c_str());
-    return;
-  }
+  if (!wellFormed(editsFile(), text, j, 1)) j = Json(); // (nothing of its: what was set meanwhile is written all the same)
   const char* const keys[2] = {"music", "sounds"};
   for (int k = 0; k < 2; k++) {
     const Json* m = j.get(keys[k]);
     if (m == nullptr || m->type != Json::Object) continue;
     for (const auto& [from, to] : m->fields) {
-      if (to.type == Json::String && !from.empty() && !to.s.empty()) sEdits[k].emplace_back(from, to.s);
+      const auto same = [&from = from](const auto& mine) { return mine.first == from; };
+      if (to.type == Json::String && !from.empty() && !to.s.empty() &&
+          (!late || std::none_of(sEdits[k].begin(), sEdits[k].end(), same)))
+        sEdits[k].emplace_back(from, to.s);
     }
   }
+  if (late) saveEdits();
 }
 
 void saveEdits() {
@@ -407,13 +469,22 @@ PortRandoSettings* portRandoSettings(const char* userPath) {
   return &sSettings;
 }
 
-void portRandoSaveSettings(void) {
-  if (sUserPath.empty() || sForRun) return; // (the session's settings: never this player's file)
+const char* portRandoKeptBad(int edits) { return sKeptBad[edits != 0].c_str(); }
+
+int portRandoSettingsUnread(void) {
+  readSettings();
+  return !sRead && !sUserPath.empty();
+}
+
+int portRandoSaveSettings(void) {
+  if (sUserPath.empty() || sForRun) return 1; // (the session's settings: never this player's file)
   const std::string text = fileTextOf(sSettings);
-  if (!portfile::writeAll(settingsFile(), text.data(), text.size())) {
+  const bool written = portfile::writeAll(settingsFile(), text.data(), text.size());
+  if (!written) {
     SDL_Log("randomizer: can't write %s: %s", settingsFile().c_str(), SDL_GetError());
   }
   if (sBooted) applySound(); // (cosmetic: at once)
+  return written ? 1 : 0;
 }
 
 void portRandoNewSeed(void) {
@@ -421,7 +492,7 @@ void portRandoNewSeed(void) {
   const uint64_t entropy = SDL_GetTicksNS() ^ (uint64_t(std::time(nullptr)) << 20) ^ uint64_t(uintptr_t(&sSettings));
   std::snprintf(sSettings.seed, sizeof(sSettings.seed), "%s", ttyd_rando::seedText(entropy).c_str());
   sSettings.designs = 0; // (a seed of this device's: its own badge designs again, not a permalink's)
-  sSettings.logic = ttyd_rando::Options::kPcLogicVersion;
+  ttyd_rando::seedIsNew(sSettings);
   portRandoSaveSettings();
 }
 
@@ -468,6 +539,7 @@ const char* portRandoApplyPermalink(const char* text) {
   while (!t.empty() && std::isspace(static_cast<unsigned char>(t.front()))) t.erase(t.begin());
   ttyd_rando::Link link;
   if (const char* why = ttyd_rando::linkParse(t, link)) return why;
+  if (ttyd_rando::linkInSeed(link.seed)) return "Those are two permalinks: paste one of them alone.";
   if (link.seed.size() >= sizeof(sSettings.seed)) return "Not a permalink: its seed is too long.";
   if (sForRun) return "The session's settings can't be changed here.";
   applyCode(sSettings, link.code);
@@ -487,6 +559,60 @@ const char* portRandoPlanCode(void) {
   return sCode.c_str();
 }
 
+// A save file's plan, in its block (port/include/port/open_world.h; written and read in cardsave_pc.c)
+static std::string planNamed(const char* seed) { // (a seed's text, or a permalink; to its line's end)
+  std::string t = seed != nullptr ? seed : "";
+  t = t.substr(0, t.find_first_of("\r\n"));
+  ttyd_rando::Link link;
+  return ttyd_rando::planSeedId(ttyd_rando::linkParse(t, link) == nullptr ? link.seed : t);
+}
+
+int portRandoPlanHere(const char* seed) {
+  ttyd_rando::Plan plan;
+  const std::string id = planNamed(seed);
+  return id.empty() || planLookup(id, plan);
+}
+
+// (gPortCardPlanSave: a copy's is the plan of the file it came from; one last saved by an older version has none in its
+// block, but this device may have it)
+static void planSave(char* block, int cap, const char* old, int copy, int from) {
+  const std::string text = block;
+  const char* run = std::strstr(copy && old != nullptr ? old : block, "\nrun.rando=");
+  const std::string id = planNamed(copy && from >= 0 ? portOpenSlotSeed(from)
+                                   : !copy && portOpenOn() ? portOpenFileSeed()
+                                   : run != nullptr ? run + 11 : "");
+  ttyd_rando::Plan plan;
+  const bool had = ttyd_rando::planOfBlock(old != nullptr ? old : "", plan);
+  if (text.empty() || text.back() != '\n' ||
+      !((had && (copy || ttyd_rando::planId(plan) == id)) || (!id.empty() && planLookup(id, plan)))) {
+    return;
+  }
+  const std::string line = ttyd_rando::planBlockLine(plan);
+  if (text.size() + line.size() < size_t(cap)) {
+    std::memcpy(block + text.size(), line.c_str(), line.size() + 1);
+  } else {
+    std::printf("[rando] the file's plan (%zu places) has no room in its save: another device asks for its plan code\n",
+                plan.size());
+    std::fflush(stdout);
+  }
+}
+
+void portRandoPlanTake(const char* block) {
+  ttyd_rando::Plan plan, here;
+  if (block == nullptr || !ttyd_rando::planOfBlock(block, plan)) return;
+  const std::string id = ttyd_rando::planId(plan);
+  if (planLookup(id, here)) return;
+  planKeep(plan);
+  std::printf("[rando] the file's plan %s (%zu places) taken from its save\n", id.c_str(), plan.size());
+  std::fflush(stdout);
+}
+
+static const bool sCardPlan = [] {
+  gPortCardPlanSave = planSave;
+  gPortCardPlanLoaded = portRandoPlanTake;
+  return true;
+}();
+
 const char* portRandoApplyPlanCode(const char* text) {
   std::string t = text != nullptr ? text : "";
   while (!t.empty() && std::isspace(static_cast<unsigned char>(t.back()))) t.pop_back();
@@ -500,6 +626,19 @@ const char* portRandoApplyPlanCode(const char* text) {
     return "Not a plan code: its seed and its plan don't belong together.";
   }
   if (sForRun) return "The session's settings can't be changed here.";
+  const std::string id = ttyd_rando::planId(plan);
+  if (!portRandoPlanHere(("~" + id).c_str())) {
+    for (int slot = -1; slot < 4; slot++) {
+      if (planNamed(slot < 0 ? portOpenFileSeed() : portOpenSlotSeed(slot)) != id) continue;
+      // (the plan a file waited for, the one in play (a co-op guest's: the host's file) or one on the card, which the
+      // game asks for: that alone. The settings for new files stay the player's; the same code pasted again takes its
+      // seed and settings too)
+      planKeep(plan);
+      std::printf("[rando] a file's plan %s taken from its code (file %d); the settings stay\n", id.c_str(), slot + 1);
+      std::fflush(stdout);
+      return nullptr;
+    }
+  }
   planKeep(plan);
   return portRandoApplyPermalink(t.substr(0, bar).c_str());
 }
@@ -533,13 +672,14 @@ void portRandoApplyPreset(int i) {
   if (p == nullptr || sForRun) return;
   applyCode(sSettings, p->code);
   sSettings.logic = ttyd_rando::Options::kPcLogicVersion;
+  if (sSettings.seed[0] == '\0') ttyd_rando::seedIsNew(sSettings); // (else the seed kept is as it was)
   sCheck.clear();
   portRandoSaveSettings();
 }
 
 void portRandoSavePreset(const char* name) {
   if (name == nullptr || name[0] == '\0') return;
-  const uint64_t code = codeOf(sSettings);
+  const uint64_t code = presetCodeOf(sSettings);
   for (Preset& p : sPresets) {
     if (p.name == name) {
       p.code = code;
@@ -688,7 +828,7 @@ const char* portRandoSetPlan(const std::vector<std::pair<int64_t, int64_t>>& pla
   if (!plan.empty()) {
     if (base.empty()) { // (a new seed)
       base = ttyd_rando::seedText(SDL_GetTicksNS() ^ uint64_t(std::time(nullptr)) << 20);
-      sSettings.logic = ttyd_rando::Options::kPcLogicVersion;
+      ttyd_rando::seedIsNew(sSettings);
     }
     base = base.substr(0, sizeof(sSettings.seed) - 10); // (room for "~<id>")
     planKeep(plan);
@@ -761,6 +901,9 @@ bool portRandoStartRun(const char* userPath, PortRandoRun& out) {
 
 std::string portRandoSessionText(const char* userPath) {
   portRandoSettings(userPath);
+  if (sFileRun && !sForRun && (sFileRunSettings.enabled || !sSettings.openWorld)) {
+    return textOf(sFileRunSettings); // (as portRandoStartRun: this start is a save file's. The open world is a new file's)
+  }
   if (sSettings.enabled && sSettings.seed[0] == '\0' && !sForRun) {
     portRandoNewSeed(); // (made here once, and kept: every side plays the same seed)
   }

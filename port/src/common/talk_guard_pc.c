@@ -9,6 +9,7 @@
 static int sCool;
 static float sMX, sMZ; /* Mario's place when the talk began */
 static int sMoved;
+static int sGiven; /* said once: the talk gave Mario back */
 static int sHeld; /* keyOffCount this talk expects (what it took), 0 none running */
 static int sBattle; /* a battle started from this talk is on (1), or was and the talk goes on (2) */
 
@@ -26,6 +27,7 @@ void portTalkStarted(const char* who) {
     MarioWork* m = marioGetPtr();
     sHeld = m != NULL ? (int)m->keyOffCount : 1;
     sMoved = 0;
+    sGiven = 0;
     sBattle = 0;
     sMX = m != NULL ? m->position.x : 0.0f;
     sMZ = m != NULL ? m->position.z : 0.0f;
@@ -64,9 +66,12 @@ void portTalkRunning(void) {
             fflush(stdout);
         }
     }
-    while (m->keyOffCount < sHeld) {
-        marioKeyOff(); /* (something gave the talk's lock back: Mario stays where he is until it ends) */
-        printf("[talk] lock lost mid-talk: Mario held again (keys held %d)\n", (int)m->keyOffCount);
+    /* (Never held again here when the count drops: a talk's own script gives Mario back when it wants him, as the Super
+       Hammer's lesson inside the keeper's talk does. 0.7.1 took him again at once, so the stick read as let go, only B
+       came through, and the lesson could never end: GitHub #154) */
+    if (!sGiven && m->keyOffCount < sHeld) {
+        sGiven = 1;
+        printf("[talk] the talk gives Mario back for a while (keys held %d)\n", (int)m->keyOffCount);
         fflush(stdout);
     }
 }

@@ -30,6 +30,7 @@
 #include "port/playbill.h"
 #include "port/postgame_extra.h"
 #include "port/replay.h"
+#include "port/room_visit.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/text_fit.h"
@@ -267,7 +268,7 @@ static void recRead(void) {
     }
     sRead = 1;
     recPath(p, sizeof(p));
-    if ((f = portFopen(p, "r")) == NULL) {
+    if ((f = portKeptOpen(p, "r", &sRead)) == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
@@ -602,6 +603,7 @@ static const Place kPlaces[] = {
 static NpcEntry* sNpc[PLAYERS];  /* the player's NPC in this room (this visit's) */
 static EvtWord* sOwn[PLAYERS];   /* its own talk script, put back when not offered */
 static char sMap[32];
+static unsigned int sVisit;
 
 static int whoIs(const NpcEntry* npc) {
     int i;
@@ -910,8 +912,7 @@ void portCardsJourneyFrame(void) {
         sFreeFrames = 0;
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         memset(sNpc, 0, sizeof(sNpc));
         memset(sOwn, 0, sizeof(sOwn));
         sXnTried = 0;

@@ -61,7 +61,7 @@ static const float kPageX[2] = {20.0f, 250.0f};
 int portAlbumOn(void) {
     const int* v = portSettingsFind("album");
     /* (its Experimental tag too: $TTYD_LABS=none turns it off) */
-    return portLabOn("album") && (v == NULL || *v != 0) && !portReplayActive();
+    return portLabOn("album") && (v == NULL || *v != 0) && !portReplayActive() && !portReplayApart();
 }
 
 /* --- the entries: the badges, the items, the key items, the game's own that have a name --------------------- */
@@ -138,7 +138,8 @@ static void save(void) {
     portMkdir(dir);
     snprintf(dir, sizeof(dir), "%s/Album/%s", portPracticeUserDir(), PORT_GAME_ID);
     portMkdir(dir);
-    if ((f = portFileWriteOpen(sPath, "w")) == NULL) {
+    if ((f = portRecordWriteOpen(sPath)) == NULL) {
+        portRecordOwed(save);
         return;
     }
     fprintf(f, "# Paper Cut's album: what this save file has had, and the hints bought\nname=%s\n", sName);
@@ -152,13 +153,16 @@ static void save(void) {
     }
     if (portRecordWriteClose(f, sPath, 1)) { /* (a full disk: the album stays as it was, written again later) */
         sDirty = 0;
+    } else {
+        portRecordOwed(save);
     }
 }
 
 /* the lines of the record at path added to what's known: 0 when it can't be opened */
 static int readAdd(const char* path) {
     char line[64];
-    FILE* f = portFopen(path, "r");
+    int read;
+    FILE* f = portKeptOpen(path, "r", &read);
     if (f == NULL) {
         return 0;
     }
@@ -178,7 +182,7 @@ static int readAdd(const char* path) {
 }
 
 static int counting(void) {
-    return portFileInPlay() && !portReplayActive() && !portStateSyncCopyHeld() &&
+    return portFileInPlay() && !portReplayActive() && !portReplayApart() && !portStateSyncCopyHeld() &&
            (seqGetSeq() == SEQ_GAME || seqGetSeq() == SEQ_BATTLE);
 }
 

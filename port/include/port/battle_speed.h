@@ -31,6 +31,11 @@ void portBattleSpeedAttackAll(void* attacker);
 void portBattleSpeedGuardJudged(void);
 /* The speed this frame, percent: 100 outside battles, when off, or while the player acts. */
 int portBattleSpeedPct(void);
+/* The weapon of the action running (BattleWork*), or NULL: BattleWork.weaponTargets.weapon only while the acting unit
+ * runs its script, since the one looked at before an Appeal, a Defend or a Run Away stays there. */
+struct BattleWork;
+struct BattleWeapon;
+const struct BattleWeapon* portBattleWeaponUsed(const struct BattleWork* wp);
 /* In a battle with the setting on (and not online): vsync stays off for it. */
 int portBattleSpeedOn(void);
 /* A guard window of frames at 1x, as many frames at this speed (at most 30, the pad history's). */

@@ -15,6 +15,7 @@
  * fingerprint, and nothing happens without a recording or a race. */
 #include "port/playmodes.h"
 #include "port/house_light.h"
+#include "port/pose_mine.h"
 #include "port/replay.h"
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
@@ -61,7 +62,8 @@ static u32 sFrame;       /* frames since the recording or the race began */
 static int sRacing;
 static char sRaceName[64];
 static int sPose[3] = {-1, -1, -1};
-static char sPoseFile[3][64]; /* each one's model as it was made (poseOurs) */
+static char sPoseFile[3][64]; /* each one's model as it was asked for (poseOurs) */
+#define GHOST_POSE_MAGIC 0x45434152u /* "RACE" */
 static char sPoseMap[16];
 static s16 sPoseAnim[3] = {-1, -1, -1};
 static Sample sDraw;     /* the ghost this frame */
@@ -403,13 +405,7 @@ size_t portGhostCourseBlob(unsigned char* out, size_t room) {
  * pose pool back as it was (this file's handles aren't in the state), so the
  * slot may since have been let go or be someone else's */
 static int poseOurs(int group) {
-    const int pose = sPose[group];
-    const AnimationPose* p;
-    if (pose < 0) {
-        return 0;
-    }
-    p = animPoseGetAnimPosePtr(pose);
-    return (p->flags & ANIM_POSE_FLAG_USED) && strcmp(animPoseGetAnimBaseDataPtr(pose)->fileName, sPoseFile[group]) == 0;
+    return portPoseMine(sPose[group], GHOST_POSE_MAGIC + (unsigned)group, sPoseFile[group]);
 }
 
 static void ghostDisp(CameraId cam, void* param) {
@@ -496,8 +492,8 @@ static void raceFrame(void) {
     if (sPose[sDraw.group] < 0) {
         sPose[sDraw.group] = animPoseEntry(marioAnimeGroupData[0][sDraw.group], 0);
         if (sPose[sDraw.group] >= 0) {
-            snprintf(sPoseFile[sDraw.group], sizeof(sPoseFile[0]), "%s",
-                     animPoseGetAnimBaseDataPtr(sPose[sDraw.group])->fileName);
+            snprintf(sPoseFile[sDraw.group], sizeof(sPoseFile[0]), "%s", marioAnimeGroupData[0][sDraw.group]);
+            portPoseTake(sPose[sDraw.group], GHOST_POSE_MAGIC + (unsigned)sDraw.group, sPoseFile[sDraw.group]);
         }
     }
     if (sPose[sDraw.group] < 0) {

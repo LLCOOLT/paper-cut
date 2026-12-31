@@ -78,9 +78,9 @@ const bool sAdded = [] {
   sShow = portSettingsDeclare("daynight_clock", 1, 0, 1);
   sForm = portSettingsDeclare("daynight_clock_form", 0, 0, 1);
   portSettingsAddChoice("Graphics", "Day and night",
-                        "Outdoor places get morning, sunset and starry night. Real time follows your clock; "
-                        "Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own "
-                        "lighting stay as they are.",
+                        "Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. "
+                        "Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with "
+                        "their own time of day keep it.",
                         0, "daynight", kModes, 3,
                         "day night cycle time of day sunset dusk dawn evening stars clock lighting");
   portSettingsAddChoice("Graphics", "Day length",
@@ -104,7 +104,6 @@ const bool sAdded = [] {
   portSettingsAddChoice("Graphics", "Clock",
                         "How the time reads: 7:30 PM or 19:30.", 0, "daynight_clock_form", kForms, 2,
                         "day night clock 12 24 hour am pm time format military");
-  portSettingsSetShown("daynight", shownMode);
   portSettingsSetShown("daynight_length", shownLength);
   portSettingsSetShown("daynight_set_hour", shownLength);
   portSettingsSetShown("daynight_freeze", shownLength);
@@ -662,8 +661,20 @@ void markTiles(Uniforms& u, const float* proj, const float (*corners)[3], int bi
 
 extern "C" int portDayNightAvailable(void) { return !sUnsupported; }
 
+// gameplus.cpp's portSettingWhyLocked: the row stays, greyed, and says why it can't be on (its page was empty before:
+// a player's report, 12-29)
+extern "C" const char* portDayNightWhyLocked(const int* value) {
+  if (value == nullptr || value != sMode || shownMode()) {
+    return nullptr;
+  }
+  return portSafeGraphicsAtStart()
+             ? "Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again."
+             : "This device's graphics driver can't draw it, so it stays off.";
+}
+
 extern "C" void portDayNightDraw(const PortDayNightParams* params) {
-  if (sPipelineCache.refused()) {
+  static const bool sRefuse = std::getenv("TTYD_DAYNIGHT_REFUSE") != nullptr; // (tests: a device that can't)
+  if (sPipelineCache.refused() || sRefuse) {
     unsupported("the device refused its shader");
   }
   if (sUnsupported || params == nullptr) {

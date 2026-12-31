@@ -37,21 +37,33 @@ std::string userPath() {
 
 std::string choicesFile() { return folder() + "/yaml_choices.json"; }
 
+void write();
+
+// (choices there that can't be read now are asked for again, and what was chosen meanwhile stays)
 void read() {
+  static std::string sSlotName;
+  static bool sAsked = false;
   if (sRead) return;
-  sRead = true;
-  sName = portApSlot()[0] != '\0' ? portApSlot() : "";
-  const std::vector<uint8_t> bytes = portfile::readAll(choicesFile());
+  if (!sAsked) {
+    sAsked = true;
+    sName = sSlotName = portApSlot()[0] != '\0' ? portApSlot() : "";
+  }
+  const bool late = !sValues.empty() || sName != sSlotName;
+  const std::string text = portfile::readKept(choicesFile(), sRead);
+  if (!sRead) return;
+  const std::vector<uint8_t> bytes(text.begin(), text.end());
   port_json::Json j;
   std::string why;
   if (bytes.empty() || !port_json::parseJson(bytes, j, why)) return;
-  if (const port_json::Json* n = j.get("name"); n != nullptr && n->type == port_json::Json::String) sName = n->s;
+  if (const port_json::Json* n = j.get("name"); n != nullptr && n->type == port_json::Json::String && sName == sSlotName)
+    sName = n->s;
   if (const port_json::Json* v = j.get("values"); v != nullptr && v->type == port_json::Json::Object) {
     for (const auto& [key, val] : v->fields) {
       const TtydApOption* o = option(key.c_str());
-      if (o != nullptr && val.type == port_json::Json::Number) sValues[key] = int(val.n);
+      if (o != nullptr && val.type == port_json::Json::Number) sValues.emplace(key, int(val.n));
     }
   }
+  if (late) write();
 }
 
 void write() {

@@ -24,10 +24,13 @@
 #include "data/item_data.h"
 #include "driver/msgdrv.h"
 #include "mario/mariost.h"
+#include "unit/party/unit_party_sanders.h"
 #include <stdio.h>
 #include <string.h>
 
 int gPortBattleLogReader = 0;
+
+extern BattleWeapon badgeWeapon_TatsumakiJumpInvolved; /* src/battle/battle_mario.c */
 
 static int logOn(void) {
     static int* sOn;
@@ -39,6 +42,7 @@ static int logOn(void) {
 
 enum { E_COMMAND, E_ATTACK, E_HIT, E_STATUS, E_RECOVER, E_END };
 enum { T_MOVE, T_DEFEND, T_APPEAL, T_RUN, T_PARTNER, T_WAIT, T_AUDIENCE };
+enum { A_FOE, A_STAGE, A_THROWN, A_BOO }; /* an attack's (E_ATTACK) how: whose it is */
 #define NAME 48
 #define KEEP 160 /* events kept: the last turns of a long battle */
 
@@ -84,7 +88,9 @@ static Event* last(void) {
 /* a unit's name as the game says it, with a letter when its kind is there more than once ("Goomba B") */
 static void nameOf(const BattleUnit* u, char* out) {
     BattleWork* wp = _battleWorkPointer;
-    const char* name = u != NULL && u->kindParams != NULL && u->kindParams->name != NULL
+    /* (Admiral Bobbery's bombs have no name of their own, "BOMBZO GLOBAL 1701" in the game's text: their move's) */
+    const char* name = u != NULL && u->currentKind == UNIT_BOMB_SQUAD_BOMB ? msgSearch(partyWeapon_SandersTimeBombSet.name)
+                       : u != NULL && u->kindParams != NULL && u->kindParams->name != NULL
                            ? portUnitShownNameQuiet(u->kindParams->name, u->kindParams->name, u->currentKind == UNIT_YOSHI)
                            : NULL;
     int i, same = 0, before = 0;
@@ -197,6 +203,9 @@ void portBattleLogAttack(BattleUnit* attacker, BattleWeapon* weapon) {
     if (attacker == NULL || weapon == NULL || !keeping()) {
         return;
     }
+    if (weapon == &badgeWeapon_TatsumakiJumpInvolved) {
+        return; /* (Tornado Jump's winds, the stage's in the game: Mario's action still) */
+    }
     if (attacker == sActor && (attacker->alliance == 0 || weapon == sActorWeapon)) {
         return; /* (the action under way: Mario's side's moves hit with weapons of their own along the way) */
     }
@@ -204,8 +213,15 @@ void portBattleLogAttack(BattleUnit* attacker, BattleWeapon* weapon) {
     sActor = attacker;
     sActorWeapon = weapon;
     e = add(E_ATTACK);
-    nameOf(attacker, e->who);
-    weaponName(weapon, e->what);
+    if (attacker->currentKind == UNIT_SYSTEM) {
+        /* (the stage's sprays and the crowd: "System" in the game's text, what is thrown "Invalid Item") */
+        e->how = weapon->itemId >= ITEM_AUDIENCE_CAN && weapon->itemId <= ITEM_AUDIENCE_HAMMER ? A_THROWN
+                 : weapon->invisibleChance > 0                                                 ? A_BOO
+                                                                                               : A_STAGE;
+    } else {
+        nameOf(attacker, e->who);
+        weaponName(weapon, e->what);
+    }
     said(e);
 }
 
@@ -306,7 +322,12 @@ static int words(const Event* e, char* out, size_t size) {
             }
             return 1;
         case E_ATTACK:
-            if (e->what[0] != '\0') {
+            if (e->how != A_FOE) {
+                snprintf(out, size, "%s",
+                         portTrGame(e->how == A_STAGE    ? "The stage attacks."
+                                    : e->how == A_THROWN ? "The crowd throws something."
+                                                         : "A Boo flies out of the crowd."));
+            } else if (e->what[0] != '\0') {
                 snprintf(out, size, portTrGame("%s: %s"), e->who, e->what);
             } else {
                 snprintf(out, size, portTrGame("%s attacks."), e->who);

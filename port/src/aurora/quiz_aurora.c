@@ -19,6 +19,7 @@
  * the game gets no input; it ends with Z on the first controller, or B after
  * the last question. */
 #include "port/achievements.h"
+#include "port/field_windows.h"
 #include "port/luigi_challenge.h"
 #include "port/menu_tap.h"
 #include "port/party.h"
@@ -87,6 +88,10 @@ static const char kLetters[4] = {'A', 'B', 'X', 'Y'};
  * and a controller its face buttons, as the line under the question does (the GameCube's letters A/B/X/Y beside
  * "Answer with SPC, E, R or F" on a keyboard) */
 static const char* const kTokens[4] = {"{A}", "{B}", "{X}", "{Y}"};
+
+int portQuizHolds(void) { /* (port/field_windows.h) */
+    return sOwnLevel;
+}
 
 int portQuizActive(void) {
     return sState != S_OFF || portQuizShowActive();
@@ -337,6 +342,7 @@ static void guestFrame(void) {
         }
         portStateSyncPartyPress(PORT_PARTY_QUIZ, b);
         dispEntry(CAMERA_2D, 904.0f, 1, disp, NULL);
+        portUiTopNoticesOver();
     }
 }
 
@@ -966,6 +972,7 @@ void portQuizFrame(void) {
     }
     if (sState != S_OFF) {
         dispEntry(CAMERA_2D, 904.0f, 1, disp, NULL);
+        portUiTopNoticesOver();
     }
     netSend(); /* (online: the guests' games show it) */
 }

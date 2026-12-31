@@ -63,6 +63,7 @@
 #include "eff/n64/eff_coin_n64.h"
 #include "battle/battle_stage.h"
 #include "battle/battle_stage_object.h"
+#include "port/pose_mine.h"
 #include "port/statesync.h"
 #include "port/master_quest.h"
 #include "port/versus.h"
@@ -829,8 +830,9 @@ static void badgePrices(void) {
 
 /* the data tables the rules change, kept as the game had them */
 static void sleepySheep(int want) {
-    static int sApplied, sSaid = -1;
-    static s8 sTime;
+    static int sApplied PORT_STATE_DATA; /* (with the table, over a state) */
+    static s8 sTime PORT_STATE_DATA;
+    static int sSaid = -1;
     if (want != sSaid) { /* (tests: the first frame's, and each change) */
         sSaid = want;
         portRuleTrace("rules_sleepy_sheep", want, "Sleepy Sheep puts foes to sleep for %d turns",
@@ -981,8 +983,9 @@ static PitShop pitNow(void) {
 }
 
 static void pitShop(int want) {
-    static int sApplied, sSaid = -1;
-    static s32 sOwn[PIT_GOODS + 1];
+    static int sApplied PORT_STATE_DATA; /* (with the table, over a state) */
+    static s32 sOwn[PIT_GOODS + 1] PORT_STATE_DATA;
+    static int sSaid = -1;
     int n = 0;
     PitShop shop = {0};
     if (want != sSaid) {
@@ -2233,16 +2236,17 @@ enum { HAND_IDLE, HAND_OFF_IN, HAND_OFF_OUT, HAND_AWAY, HAND_BACK_IN, HAND_BACK_
 #define HAND_EDGE (-460.0f)   /* where the stagehand comes on and goes off */
 #define HAND_AWAY_X (-900.0f) /* the partner's place off-stage */
 #define HAND_SPEED 10.0f      /* a run's step a frame */
+#define HAND_MODEL "c_kinopio"
+#define HAND_MAGIC 0x444E4148u /* "HAND": the pose's mark (port/pose_mine.h) */
 #define HAND_LIFT 34.0f       /* the partner held over the Toad's head */
 
 static struct {
     int state;
     BattleUnit* partner;
     int pose;
-    char poseFile[64];
     float x, y, z;
     int facingRight;
-} sHand = {HAND_IDLE, NULL, -1, "", 0.0f, 0.0f, 0.0f, 0};
+} sHand = {HAND_IDLE, NULL, -1, 0.0f, 0.0f, 0.0f, 0};
 
 /* the stagehand's running sound (the audience's run, a loop: nothing stops it by itself, so it is his to stop) */
 static s32 sHandSfx = -1;
@@ -2255,12 +2259,7 @@ static void handSfxOff(void) {
 }
 
 static int handPoseOurs(void) {
-    const AnimationPose* p;
-    if (sHand.pose < 0) {
-        return 0;
-    }
-    p = animPoseGetAnimPosePtr(sHand.pose);
-    return (p->flags & ANIM_POSE_FLAG_USED) && strcmp(animPoseGetAnimBaseDataPtr(sHand.pose)->fileName, sHand.poseFile) == 0;
+    return portPoseMine(sHand.pose, HAND_MAGIC, HAND_MODEL);
 }
 
 static void handReset(void) {
@@ -2326,10 +2325,8 @@ static void stagehandTargets(BattleWorkWeaponTargets* d) {
         sHand.x = HAND_EDGE;
         sHand.y = partner->homePosition.y;
         sHand.z = partner->homePosition.z + 8.0f; /* in front of the partner */
-        sHand.pose = animPoseEntry("c_kinopio", 1);
-        if (sHand.pose >= 0) {
-            snprintf(sHand.poseFile, sizeof(sHand.poseFile), "%s", animPoseGetAnimBaseDataPtr(sHand.pose)->fileName);
-        }
+        sHand.pose = animPoseEntry(HAND_MODEL, 1);
+        portPoseTake(sHand.pose, HAND_MAGIC, HAND_MODEL);
         sHand.state = HAND_OFF_IN;
         handRun(1);
         printf("[rules] stagehand: the partner carried off before the quake\n");

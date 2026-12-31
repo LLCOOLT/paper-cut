@@ -1,4 +1,5 @@
 /* The Paper Cut guide in Rogueport's plaza (port/include/port/pc_guide.h): Things to try, told in the world. */
+#include "port/open_world.h"
 #include "port/pc_guide.h"
 #include "port/discover.h"
 #include "port/file_pc.h"
@@ -8,6 +9,7 @@
 #include "port/pause_settings.h"
 #include "port/postgame_extra.h"
 #include "port/practice.h"
+#include "port/record_file.h"
 #include "port/settings.h"
 #include "port/world_entrances.h"
 #include "port/world_people.h"
@@ -37,24 +39,50 @@ static void triedPath(char* out, size_t size) {
     snprintf(out, size, "%s/guide.txt", portPracticeUserDir());
 }
 
+static void triedWrite(void) {
+    char path[1024];
+    FILE* f;
+    int i, ok = 0;
+    triedPath(path, sizeof(path));
+    if ((f = portFileWriteOpen(path, "w")) != NULL) { /* (to .tmp, renamed over it once whole) */
+        fprintf(f, "# Paper Cut's guide in Rogueport: the modes run on this device\n");
+        for (i = 0; i < sTriedCount; i++) {
+            fprintf(f, "tried %s\n", sTried[i]);
+        }
+        ok = portFileWriteClose(f, path);
+    }
+    if (!ok) {
+        portRecordOwedDevice(triedWrite);
+    }
+}
+
+/* (one that is there and can't be read now, another program holds it, is asked for again, and nothing goes over it) */
 static void triedRead(void) {
     char path[1024], line[96];
     FILE* f;
+    int again, i;
     if (sTriedRead) {
         return;
     }
-    sTriedRead = 1;
     triedPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) == NULL) {
+    again = portKeptHeld(path);
+    if ((f = portKeptOpen(path, "r", &sTriedRead)) == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL && sTriedCount < TRIED) {
         if (strncmp(line, "tried ", 6) == 0) {
             line[strcspn(line, "\r\n")] = '\0';
-            snprintf(sTried[sTriedCount++], sizeof(sTried[0]), "%s", line + 6);
+            for (i = 0; i < sTriedCount && strcmp(sTried[i], line + 6) != 0; i++) {
+            }
+            if (i == sTriedCount) {
+                snprintf(sTried[sTriedCount++], sizeof(sTried[0]), "%s", line + 6);
+            }
         }
     }
     fclose(f);
+    if (again) {
+        triedWrite();
+    }
 }
 
 static int tried(const char* name) {
@@ -69,21 +97,11 @@ static int tried(const char* name) {
 }
 
 static void triedAdd(const char* name) {
-    char path[1024];
-    FILE* f;
-    int i;
     if (name == NULL || tried(name) || sTriedCount >= TRIED) {
         return;
     }
     snprintf(sTried[sTriedCount++], sizeof(sTried[0]), "%s", name);
-    triedPath(path, sizeof(path));
-    if ((f = portFileWriteOpen(path, "w")) != NULL) { /* (to .tmp, renamed over it once whole) */
-        fprintf(f, "# Paper Cut's guide in Rogueport: the modes run on this device\n");
-        for (i = 0; i < sTriedCount; i++) {
-            fprintf(f, "tried %s\n", sTried[i]);
-        }
-        portFileWriteClose(f, path);
-    }
+    triedWrite();
     printf("[guide] mode run: %s\n", name);
     fflush(stdout);
 }
@@ -297,7 +315,7 @@ static int guideStep(int id, int step, int answer, char* line, int lineSize, cha
 
 static int guideWanted(int id) {
     (void)id;
-    return portGuideOn() && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS;
+    return portGuideOn() && portStoryReached(STORY_STG1_00_PETAL_MEADOWS);
 }
 
 void portGuideInit(void) {

@@ -22,6 +22,7 @@
 #include "port/port_text.h"
 #include "port/overlay_place.h"
 #include "port/practice_tools.h"
+#include "port/record_file.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
@@ -97,17 +98,6 @@ std::string stripped(const char* typed) {
     }
   }
   return s;
-}
-
-std::string readText(const std::string& path) {
-  size_t size = 0;
-  char* text = static_cast<char*>(SDL_LoadFile(path.c_str(), &size));
-  if (text == nullptr) {
-    return {};
-  }
-  std::string all(text, size);
-  SDL_free(text);
-  return all;
 }
 
 std::vector<std::string> lines(const std::string& all) {
@@ -209,19 +199,30 @@ bool parseBadge(const char* typed, MadeBadge& out) {
 
 bool sNamesRead;
 
+bool writeNames();
+constexpr const char* kNotWritten = "The file couldn't be written.";
+
 // <user>/badges.txt: "<slot> <code>" a line (the names; the effects are settings)
 void readNames() {
   if (sNamesRead) {
     return;
   }
-  sNamesRead = true;
-  for (const std::string& line : lines(readText(badgesPath()))) {
+  const bool late = portKeptHeld(badgesPath().c_str()) != 0; // (it couldn't be read before: a name given meanwhile stays)
+  const std::string text = portfile::readKept(badgesPath(), sNamesRead);
+  if (!sNamesRead) {
+    return;
+  }
+  for (const std::string& line : lines(text)) {
     const int slot = std::atoi(line.c_str());
     MadeBadge b;
     const size_t sp = line.find(' ');
-    if (sp != std::string::npos && slot >= 1 && slot <= PORT_BADGE_CUSTOM_COUNT && parseBadge(line.c_str() + sp, b)) {
+    if (sp != std::string::npos && slot >= 1 && slot <= PORT_BADGE_CUSTOM_COUNT && parseBadge(line.c_str() + sp, b) &&
+        (!late || portBadgeMakerName(slot - 1)[0] == '\0')) {
       portBadgeMakerSetName(slot - 1, b.name.c_str());
     }
+  }
+  if (late) {
+    writeNames();
   }
 }
 
@@ -232,7 +233,10 @@ MadeBadge slotBadge(int slot) {
   return b;
 }
 
-void writeNames() {
+void namesAgain() { writeNames(); }
+
+// false: it couldn't be written (a full disk, a file held). The page says so, and it is tried again as the game runs
+bool writeNames() {
   std::string text = "# Paper Cut badge maker: Extras > Badge maker (a slot and its code a line)\n";
   for (int i = 0; i < PORT_BADGE_CUSTOM_COUNT; i++) {
     const MadeBadge b = slotBadge(i);
@@ -240,14 +244,19 @@ void writeNames() {
       text += std::to_string(i + 1) + " " + badgeCode(b) + "\n";
     }
   }
-  portfile::writeAll(badgesPath(), text.data(), text.size());
+  const bool written = portfile::writeAll(badgesPath(), text.data(), text.size());
+  if (!written) {
+    portRecordOwedDevice(namesAgain);
+  }
+  return written;
 }
 
-void putSlot(int slot, const MadeBadge& b) {
+// (the slot is in the settings too; its name is in that file alone)
+bool putSlot(int slot, const MadeBadge& b) {
   portBadgeMakerSet(slot, b.grants, b.icon);
   portBadgeMakerSetName(slot, b.name.c_str());
   portSettingsSave();
-  writeNames();
+  return writeNames();
 }
 
 int sEditSlot = -1;
@@ -323,9 +332,8 @@ void badgeMakerSection(int) {
     ImGui::BeginDisabled(sEdit.grants[0] == 0);
     if (ImGui::Button(portTrLabel("Save##badgemaker"))) {
       sEdit.name = sBadgeName;
-      putSlot(sEditSlot, sEdit);
+      sBadgeMessage = portTr(putSlot(sEditSlot, sEdit) ? "Saved: the merchant has it now." : kNotWritten);
       sEditSlot = -1;
-      sBadgeMessage = portTr("Saved: the merchant has it now.");
     }
     ImGui::EndDisabled();
     portui::sameLineOrButton(portTrLabel("Cancel##badgemaker"));
@@ -364,7 +372,9 @@ void badgeMakerSection(int) {
       }
       portui::sameLineOrSmallButton(portTrLabel("Clear##badgemaker"));
       if (ImGui::SmallButton(portTrLabel("Clear##badgemaker"))) {
-        putSlot(i, MadeBadge{});
+        if (!putSlot(i, MadeBadge{})) {
+          sBadgeMessage = portTr(kNotWritten);
+        }
       }
     }
     ImGui::PopID();
@@ -393,9 +403,8 @@ void badgeMakerSection(int) {
     } else if (slot < 0) {
       sBadgeMessage = portTr("Every slot is full: clear one first.");
     } else {
-      putSlot(slot, b);
+      sBadgeMessage = portTr(putSlot(slot, b) ? "Added: the merchant has it now." : kNotWritten);
       sBadgeCode[0] = 0;
-      sBadgeMessage = portTr("Added: the merchant has it now.");
     }
   }
   if (!sBadgeMessage.empty()) {
@@ -692,42 +701,64 @@ const PortPauseForm kPuzzleForm = {"Modes", "Battle puzzles", puzzleRows, puzzle
 // --- the Enemy maker ---
 
 std::vector<PortEnemyVariant> sFoes;
+std::string sFoesUnread; // the file's lines this version can't use, and those past the eighth: written back as they are
 bool sFoesRead;
 int sFoeEdit = -1; // -2: a new one
 PortEnemyVariant sFoe;
-char sFoeCode[1024];
+char sFoeCode[2048]; // (the longest code fits: a paste is never cut)
 std::string sFoeMessage;
 
 std::string foesPath() { return std::string(portSettingsUserPath()) + "/enemies.txt"; }
 
 void armUserFoes() { portBattlexSetUserVariants(sFoes.data(), int(sFoes.size())); }
 
+bool writeFoes();
+
+// (one that is there and can't be read now is asked for again, and what was made meanwhile stays beside what it has)
 void readFoes() {
   if (sFoesRead) {
     return;
   }
-  sFoesRead = true;
-  for (const std::string& line : lines(readText(foesPath()))) {
+  const std::string text = portfile::readKept(foesPath(), sFoesRead);
+  if (!sFoesRead) {
+    return;
+  }
+  const bool late = !sFoes.empty();
+  for (const std::string& line : lines(text)) {
     PortEnemyVariant v;
-    if (portEnemyVariantParse(line.c_str(), &v) && sFoes.size() < PORT_VARIANT_ARMED_MAX) {
+    if (sFoes.size() < PORT_VARIANT_ARMED_MAX && portEnemyVariantParse(line.c_str(), &v)) {
       sFoes.push_back(v);
+    } else {
+      sFoesUnread += line + "\n";
     }
   }
-  armUserFoes();
+  if (late) {
+    writeFoes();
+  } else {
+    armUserFoes();
+  }
 }
 
-std::string foeCode(const PortEnemyVariant& v) {
+// share: with its check (port/include/port/code_seal.h), not in the list's own file
+std::string foeCode(const PortEnemyVariant& v, bool share = false) {
   char buf[2048];
-  return portEnemyVariantCode(&v, buf, sizeof(buf)) > 0 ? buf : "";
+  return (share ? portEnemyVariantShareCode : portEnemyVariantCode)(&v, buf, sizeof(buf)) > 0 ? buf : "";
 }
 
-void writeFoes() {
+void foesAgain() { writeFoes(); }
+
+bool writeFoes() { // (false: as writeNames)
   std::string text = "# Paper Cut enemy variants: Tools > Enemy maker (a code a line)\n";
   for (const PortEnemyVariant& v : sFoes) {
     text += foeCode(v) + "\n";
   }
-  portfile::writeAll(foesPath(), text.data(), text.size());
+  text += sFoesUnread;
+  const bool written = portfile::writeAll(foesPath(), text.data(), text.size());
+  if (!written) {
+    portRecordOwedDevice(foesAgain);
+  }
   armUserFoes();
+  return written;
 }
 
 std::string enemyName(int kind) {
@@ -812,9 +843,8 @@ void foeEditor() {
     } else {
       sFoes.push_back(sFoe);
     }
-    writeFoes();
+    sFoeMessage = portTr(writeFoes() ? "Saved." : kNotWritten);
     sFoeEdit = -1;
-    sFoeMessage = portTr("Saved.");
   }
   portui::sameLineOrButton(portTrLabel("Cancel##foe"));
   if (ImGui::Button(portTrLabel("Cancel##foe"))) {
@@ -871,7 +901,7 @@ void enemyMakerSection(int) {
     }
     portui::sameLineOrSmallButton(portTrLabel("Copy the code##foe"));
     if (ImGui::SmallButton(portTrLabel("Copy the code##foe"))) {
-      SDL_SetClipboardText(foeCode(v).c_str());
+      SDL_SetClipboardText(foeCode(v, true).c_str());
       sFoeMessage = portTr("The code is copied: paste it anywhere to share it.");
     }
     portui::sameLineOrSmallButton(portTrLabel("Remove##foe"));
@@ -882,7 +912,9 @@ void enemyMakerSection(int) {
   }
   if (remove >= 0) {
     sFoes.erase(sFoes.begin() + remove);
-    writeFoes();
+    if (!writeFoes()) {
+      sFoeMessage = portTr(kNotWritten);
+    }
   }
   ImGui::Spacing();
   ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, ImGui::GetFontSize() * 18.f));
@@ -903,9 +935,8 @@ void enemyMakerSection(int) {
       sFoeMessage = portTr("Eight is the most: remove one first.");
     } else {
       sFoes.push_back(v);
-      writeFoes();
+      sFoeMessage = portTr(writeFoes() ? "Added." : kNotWritten);
       sFoeCode[0] = 0;
-      sFoeMessage = portTr("Added.");
     }
   }
   if (!sFoeMessage.empty()) {
@@ -1013,5 +1044,6 @@ void portEnemyMakerReload();
 void portEnemyMakerReload() {
   sFoesRead = false;
   sFoes.clear();
+  sFoesUnread.clear();
   readFoes();
 }

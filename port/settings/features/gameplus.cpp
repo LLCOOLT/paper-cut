@@ -391,6 +391,7 @@ extern "C" const char* portRemakeTextLangWhyLocked(const int* value); // (remake
 extern "C" const char* portEuTextWhyLocked(const int* value);         // (eu_text.cpp)
 extern "C" const char* portRemakeLookWhyLocked(const int* value);   // (remake_look.cpp)
 extern "C" const char* portPixlsWhyLocked(const int* value);        // (pixls.cpp)
+extern "C" const char* portDayNightWhyLocked(const int* value);     // (daynight.cpp)
 
 // Play as while Brothers mode is on: the pick is kept but not used (luigi_pc.c's portPlayAs)
 extern "C" const char* portSettingWhyLocked(const int* value) {
@@ -430,6 +431,10 @@ extern "C" const char* portSettingWhyLocked(const int* value) {
   }
   // the Pixls' one switch: greyed until Super Paper Mario is linked (pixls.cpp)
   if (const char* why = portPixlsWhyLocked(value)) {
+    return why;
+  }
+  // Day and night: greyed with Safe graphics on or where the device can't draw it (daynight.cpp)
+  if (const char* why = portDayNightWhyLocked(value)) {
     return why;
   }
   // the stylish turn replay keeps whole game states in memory (turn_replay_aurora.c): not on a device short of it

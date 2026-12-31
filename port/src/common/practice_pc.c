@@ -10,6 +10,7 @@
 #include "port/bg_write.h"
 #include "port/gameplus.h"
 #include "port/file_in_play.h"
+#include "port/record_file.h"
 #include "port/file_pc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,7 @@ int portPracticeCanEdit(void); /* port/include/port/practice_tools.h (whose stat
 #include "port/tlog_ledger.h"
 #include "port/costume.h"
 #include "port/area_maps.h"
+#include "port/record_file.h"
 #include "port/sound_guide.h"
 #include "port/explore_aids.h"
 #include "port/pm64_media.h"
@@ -122,6 +124,7 @@ static Split sSplits[SPLIT_MAX];
 static int sSplitCount, sNext;
 static int sLoadedCategory = -1;
 static int sLastStory = -1; /* "Every story step": the value split at last */
+static int sState;          /* the timer's (PORT_TIMER_*) */
 
 /* Any%: each chapter ends when the next one's title card comes */
 static const struct {
@@ -214,6 +217,9 @@ static void readCustom(void) {
 
 void portSplitsReload(void) {
     size_t i;
+    if (sState == PORT_TIMER_RUNNING) {
+        return; /* a run keeps the splits it began with: read again, each one passed was split once more, at no time */
+    }
     portPracticeDeclare();
     sSplitCount = 0;
     sNext = 0;
@@ -259,7 +265,6 @@ int portSplitNext(void) {
 
 /* --- the timer ------------------------------------------------------------ */
 
-static int sState;
 static unsigned long long sFrames; /* game frames counted */
 static double sRealStart, sRealEnd;
 static int sLoading;
@@ -325,10 +330,10 @@ void portTimerReset(void) {
 
 void portTimerStart(void) {
     portPracticeDeclare();
+    portTimerReset(); /* (first: a run going on is counted, with its best segments, in its own category's file) */
     if (sLoadedCategory != *sCategory || *sCategory == CATEGORY_CUSTOM) {
         portSplitsReload(); /* splits.txt read at each start: edits apply to the next run */
     }
-    portTimerReset();
     sState = PORT_TIMER_RUNNING;
     sRealStart = portHostSeconds();
     sLastStory = gp != NULL ? swByteGet(GSW_STORY_PROGRESS) : -1;
@@ -489,7 +494,8 @@ int portPracticeFileLoads(void) {
     return sFileLoads;
 }
 
-void portFileRecordsFlush(void) {
+void portFileRecordsSave(void) {
+    portRecordOwedNow(); /* (those that couldn't be written, before the others forget whose they are) */
     portStatsSave();
     portTlogCountsFlush();
 #ifdef TTYD_BACKEND_AURORA
@@ -497,6 +503,13 @@ void portFileRecordsFlush(void) {
     portScrapbookFlush();
     portSealsFlush();
 #endif
+}
+
+void portFileRecordsFlush(void) {
+    portFileRecordsSave();
+    portRecordOwedLast();
+    portStatsFileDone(); /* (what still couldn't be written is never written into the next file's, at the same path) */
+    portTlogCountsFileDone();
     portBgFlush(); /* (the writer thread's, port/bg_write.h) */
 }
 
@@ -535,6 +548,7 @@ void portPracticeFrame(void) {
     int loading;
     portPracticeDeclare();
     portFileInPlayFrame(); /* (before a file select's load just below) */
+    portRecordOwedFrame(portFileInPlay());
     if (seq == SEQ_TITLE || seq == SEQ_LOGO) {
         portStateSyncHostWorldGone("the title");
     }
@@ -583,6 +597,7 @@ void portPracticeFrame(void) {
     }
     sLoading = loading;
     sPrevSeq = seq;
+    portRecordFrame(); /* the records that couldn't be read or written, tried again (port/record_file.h) */
     portAchievementsFrame();
     portAreaMapsFrame();
     portSoundGuideFrame(); /* Find your way by sound (port/include/port/sound_guide.h) */

@@ -7,6 +7,7 @@
  * game draws the same letters: the game's font takes random numbers per
  * letter). The badge maker's names stay on this computer: online they're
  * "Custom Badge 1" and so on. */
+#include "port/open_world.h"
 #include "port/badge_builder.h"
 #include "port/battlex.h"
 #include "port/hook_list.h"
@@ -897,7 +898,7 @@ static void merchantFrame(void) {
         return;
     }
     /* (with the Lab badge_stall he's there for the folding too, nothing to sell or not) */
-    if (swByteGet(0) < STORY_STG1_00_PETAL_MEADOWS || (portMerchantStock(stock, 64) == 0 && !portBadgeStallOn())) {
+    if (!portStoryReached(STORY_STG1_00_PETAL_MEADOWS) || (portMerchantStock(stock, 64) == 0 && !portBadgeStallOn())) {
         return;
     }
     if (npcNameToPtr_NoAssert(MERCHANT) == NULL) {

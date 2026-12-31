@@ -26,7 +26,9 @@
 #include "port/item_wheel.h"
 #include "port/statesync.h" /* a co-op guest: the host's world, never written */
 #include "port/members.h"
+#include "port/mode_lending.h"
 #include "port/rando_pool.h"
+#include "port/spm.h"
 #include "port/superluigi.h" /* Luigi's partners found on a Paper Cut slot (portPcApLuigiFrame) */
 #include "driver/msgdrv.h"   /* a partner's name (portApItemShown) */
 #include "icon_ids.h"        /* a partner's picture (portApItemShown) */
@@ -37,37 +39,37 @@
 #include <string.h>
 
 static int sOn;
+static int sOffline; /* a slot's file played before the server's first word (PORT_AP_OFFLINE_*) */
 static int sInside; /* in our own pouchGetItem call: the game's path, no second look */
-static void (*sPickup)(int item, long long location);
+static int (*sPickup)(int item, long long location, int how);
 
 void portApNativeSet(int on) {
-    /* the remote item (the game's unused 0x71) drawn as an AP item while on: a field item, a shop
-       shelf (its own icon put back after; the open world names it a partner's in its own files) */
-    static u16 sRemoteIcon;
-    static int sSwapped;
-    ItemData* remote = &itemDataTable[PORT_AP_ROM_REMOTE];
     /* the apworld's own things (10 Coins, its partners, its Briefcase) named and drawn as its, not as the
-       game's unused items ("Invalid Item" on a shop's shelf): open_world_pc.c, first (it keeps the game's
-       own entries the first time) */
+       game's unused items ("Invalid Item" on a shop's shelf), and another world's item (0x71) with the AP item's
+       picture: open_world_pc.c */
     sOn = on != 0;
     if (!sOn) {
         portApNativeCostsOff(); /* (the game's own badge and partner costs again) */
     }
     portOpenPrepareItems();
-    if (on && !sSwapped) {
-        sRemoteIcon = remote->icon_id;
-        remote->icon_id = PORT_ICON_AP;
-        sSwapped = 1;
-    } else if (!on && sSwapped) {
-        if (remote->icon_id == PORT_ICON_AP) {
-            remote->icon_id = sRemoteIcon;
-        }
-        sSwapped = 0;
-    }
 }
 
 int portApNativeOn(void) {
     return sOn;
+}
+
+void portApNativeOffline(int how) {
+    sOffline = how;
+}
+
+/* the places' items are followed to their places */
+static int following(void) {
+    return sOn || sOffline != PORT_AP_OFFLINE_NO;
+}
+
+/* the seed's items lie in the places, the apworld's own ids among them */
+static int seedPlaced(void) {
+    return sOn || sOffline == PORT_AP_OFFLINE_SEED;
 }
 
 int portApConnected(void);   /* port/archipelago/ttyd_ap.h */
@@ -80,7 +82,7 @@ int portApSessionOn(void) {
     return sOn || portApConnected() || portApSessionLive();
 }
 
-void portApNativeSetPickup(void (*pickup)(int item, long long location)) {
+void portApNativeSetPickup(int (*pickup)(int item, long long location, int how)) {
     sPickup = pickup;
 }
 
@@ -179,7 +181,7 @@ void portApEvtEnd(void) {
 
 void portApEvtCommand(struct EventEntry* entry, const void* args, int count) {
     long long place;
-    if (!sOn || sWatchCount == 0 || entry == NULL || args == NULL || count <= 0) {
+    if (!following() || sWatchCount == 0 || entry == NULL || args == NULL || count <= 0) {
         return;
     }
     place = placeIn((uintptr_t)args, (uintptr_t)((const EvtWord*)args + count));
@@ -190,7 +192,7 @@ void portApEvtCommand(struct EventEntry* entry, const void* args, int count) {
 
 void portApEvtTaint(struct EventEntry* entry, const void* word) {
     const long long place = portApWordPlace(word);
-    if (sOn && entry != NULL && place >= 0) {
+    if (following() && entry != NULL && place >= 0) {
         taint(entry, place, NULL);
     }
 }
@@ -222,6 +224,7 @@ typedef struct Made {
 static Made sMade[MADE];
 static int sMadeNext;
 static const ItemEntry* sPickingUp;
+static long long sPickingUpPlace; /* (known before the item turns into the tier it gives: itemdrv.c) */
 
 static Made* madeOf(const ItemEntry* entry) {
     int i;
@@ -237,7 +240,7 @@ void portApItemMade(struct ItemEntry* entry) {
     long long place = -1;
     Made* m = NULL;
     int i;
-    if (!sOn || entry == NULL) {
+    if (!following() || entry == NULL) {
         return;
     }
     /* its saved flag first (a place's own), then the script word of the command making it, then the
@@ -266,7 +269,7 @@ void portApItemMade(struct ItemEntry* entry) {
 }
 
 void portApItemMadeBy(struct ItemEntry* entry, int gswf) {
-    const long long place = sOn && entry != NULL && gswf >= 0 && sByFlag != NULL ? sByFlag(gswf) : -1;
+    const long long place = following() && entry != NULL && gswf >= 0 && sByFlag != NULL ? sByFlag(gswf) : -1;
     int i;
     if (place < 0) {
         return;
@@ -279,21 +282,36 @@ void portApItemMadeBy(struct ItemEntry* entry, int gswf) {
     }
 }
 
-void portApItemPickup(struct ItemEntry* entry) {
-    sPickingUp = entry;
-}
-
 long long portApItemPlace(const struct ItemEntry* entry) {
     const Made* m = madeOf(entry);
     return m != NULL ? m->place : -1;
 }
 
+void portApItemPickup(struct ItemEntry* entry) {
+    sPickingUp = entry;
+    sPickingUpPlace = portApItemPlace(entry);
+    /* (one that lay there before the session was on: its saved flag says which place it is) */
+    if (following() && entry != NULL && sPickingUpPlace < 0 && madeOf(entry) == NULL &&
+        (entry->flags & ITEM_FLAG_COLLECT_GSWF) && entry->collectFlag >= 0 && sByFlag != NULL) {
+        sPickingUpPlace = sByFlag(entry->collectFlag);
+    }
+}
+
 /* the place of the item being given now: the field item picked up, or the running event's */
 static long long placeNow(void) {
     if (sPickingUp != NULL) {
-        return portApItemPlace(sPickingUp);
+        return sPickingUpPlace;
     }
     return runningPlace(0);
+}
+
+void portApItemLeft(struct ItemEntry* entry, int gone) {
+    if (!following() || sPickup == NULL || entry == NULL) {
+        return;
+    }
+    portApItemPickup(entry);
+    (void)sPickup(entry->itemId, placeNow(), gone ? PORT_AP_GOES_IN : PORT_AP_LEFT);
+    portApItemPickup(NULL);
 }
 
 /* --- places the game gives anew (GitHub #106; port/include/port/ap_native.h) --- */
@@ -585,7 +603,7 @@ static int progressive(int item) {
 }
 
 int portApProgressiveItem(int item) {
-    return (sOn && !sInside && inFile()) ? progressive(item) : item;
+    return (seedPlaced() && !sInside && inFile()) ? progressive(item) : item;
 }
 
 int portApItemShown(int rom, char* name, int size) {
@@ -640,6 +658,7 @@ static int special(int item, int* ok) {
     const PartyId partner = partnerOf(item);
     *ok = 1;
     if (partner != PARTNER_NONE) {
+        portSpmPixlPlaceGiven(partner);
         partyJoin(partner);
         return 1;
     }
@@ -678,24 +697,50 @@ static int special(int item, int* ok) {
     return 0;
 }
 
+/* whether pouchGetItem has room for it now: with none, the game asks what to leave and gives it again */
+static int fits(int item) {
+    if (partnerOf(item) != PARTNER_NONE || item == PORT_AP_ROM_REMOTE || item == PORT_AP_ROM_BRIEFCASE) {
+        return 1; /* (the apworld's own ids: special) */
+    }
+    if ((item >= ITEM_MIN && item < ITEM_MAX) || portItemIsHeld(item)) {
+        return pouchGetEmptyHaveItemCnt() > 0;
+    }
+    if ((item >= BADGE_MIN && item < BADGE_MAX) || portItemIsBadge(item)) {
+        return pouchGetHaveBadgeCnt() < MAX_BADGES;
+    }
+    return 1;
+}
+
 int portApGetItem(int item) {
     int ok;
-    if (!sOn || sInside || !inFile()) {
+    if (sInside || !inFile()) {
         return 0;
     }
-    everHad(item);
-    if (sPickup != NULL) {
-        sPickup(item, placeNow());
+    if (!following()) {
+        /* (an AP item met before the first connection is nothing in the pouch either) */
+        return item == PORT_AP_ROM_REMOTE && sPickup != NULL && sPickup(item, -1, PORT_AP_GOES_IN);
     }
+    /* (a place is found as its item goes in, not before: found with a full bag, a place only the client's own flag
+       marks never gave it again) */
+    if (sPickup != NULL && sPickup(item, placeNow(), fits(item) ? PORT_AP_GOES_IN : PORT_AP_NO_ROOM)) {
+        return 1; /* (in the pouch already: the server gave it) */
+    }
+    if (!seedPlaced()) {
+        return 0; /* (the disc's own items, on a slot's file played with no connection) */
+    }
+    everHad(item);
     return special(item, &ok);
 }
 
+static int sNoRoom; /* the client's last give found no room */
+
 int portApNativeGive(int item) {
     int ok;
-    if (special(item, &ok)) {
-        return ok;
+    if (!special(item, &ok)) {
+        ok = give(item);
     }
-    return give(item);
+    sNoRoom = !ok;
+    return ok;
 }
 
 /* --- places the game gives in its own scenes (port/include/port/ap_native.h) --- */
@@ -717,8 +762,15 @@ int portApNativePlaceItem(long long place) {
     return sOn && place >= 0 && sPlaces.item != NULL ? sPlaces.item(place) : 0;
 }
 
+int portApNativePlaceHolds(long long place) {
+    return sOn && place >= 0 && sPlaces.holds != NULL ? sPlaces.holds(place) : 0;
+}
+
 int portApNativePlaceGive(long long place) {
-    return sOn && place >= 0 && sPlaces.give != NULL ? sPlaces.give(place) : 0;
+    int given;
+    sNoRoom = 0;
+    given = sOn && place >= 0 && sPlaces.give != NULL ? sPlaces.give(place) : 0;
+    return given && sNoRoom ? 2 : given;
 }
 
 int portApNativePlaceFlag(long long place) {
@@ -734,7 +786,7 @@ int portApNativePlaceFound(long long place) {
 }
 
 void portApEvtTaintPlace(struct EventEntry* entry, long long place) {
-    if (sOn && entry != NULL && place >= 0) {
+    if (following() && entry != NULL && place >= 0) {
         taint(entry, place, NULL);
     }
 }
@@ -743,6 +795,14 @@ void portApEvtTaintPlace(struct EventEntry* entry, long long place) {
  * places' rules "Star Piece" x that many); the next reward costs the step to its count */
 static const int kDazzleCounts[15] = {1, 3, 6, 10, 14, 18, 23, 29, 35, 42, 50, 60, 70, 85, 100};
 #define DAZZLE_GIVEN_GSW (PORT_GSW_AP_LOCATIONS_FIRST + 26) /* 1726: the rewards given (the places' "GSW 1726 >= n") */
+
+static long long dazzlePlace(int n) {
+    return seedPlaced() && sPlaces.placeOf != NULL ? sPlaces.placeOf(PORT_AP_PLACE_DAZZLE, n) : -1;
+}
+
+int portApDazzleSeeds(void) {
+    return sOffline == PORT_AP_OFFLINE_FOUND || dazzlePlace(0) >= 0;
+}
 
 int portApDazzleNext(int* item, int* price, long long* place) {
     int n, it;
@@ -754,9 +814,10 @@ int portApDazzleNext(int* item, int* price, long long* place) {
     if (n < 0 || n >= 15) {
         return 0;
     }
-    p = portApNativePlaceOf(PORT_AP_PLACE_DAZZLE, n);
-    it = sOn ? portApNativePlaceItem(p) : portRandoPoolDazzle(n); /* (the built-in randomizer's Pit and Dazzle) */
-    if ((sOn && p < 0) || it <= 0) {
+    p = dazzlePlace(n);
+    /* (the built-in randomizer's Pit and Dazzle offers all of them at once: rando_pool.h's portRandoDazzleRow) */
+    it = p >= 0 && sPlaces.item != NULL ? sPlaces.item(p) : 0;
+    if (it <= 0) {
         return 0;
     }
     if (item != NULL) {
@@ -846,7 +907,7 @@ int portApSceneItem(const char* name, int item, int* collectFlag) {
 int portApCoinsGive(struct EventEntry* entry, const void* word) {
     long long place;
     (void)entry;
-    if (!sOn || sPlaces.coins == NULL) {
+    if (!following() || sPlaces.coins == NULL) {
         return 0;
     }
     /* the count's own word (a trouble's reward), else the word the event read before (the Excess Express
@@ -854,6 +915,10 @@ int portApCoinsGive(struct EventEntry* entry, const void* word) {
     place = portApWordPlace(word);
     if (place < 0) {
         place = runningPlace(0);
+    }
+    if (sOffline != PORT_AP_OFFLINE_NO && place >= 0 && sPlaces.coins(place) && sPickup != NULL) {
+        (void)sPickup(PORT_AP_ROM_TEN_COINS, place, PORT_AP_GOES_IN); /* (no connection yet: the coins are paid, the
+                                                                         place's own item comes from the server) */
     }
     if (place < 0 || !sPlaces.coins(place) || portApNativePlaceDone(place) || portApNativePlaceItem(place) <= 0) {
         return 0;
@@ -908,6 +973,10 @@ int portApNativeCanGive(void) {
     return marioFree();
 }
 
+int portApPouchLent(void) {
+    return (portModeLending() & PORT_LEND_POUCH) != 0;
+}
+
 int portApNativeStars(void) {
     int n = 0, i;
     for (i = ITEM_DIAMOND_STAR; i <= ITEM_CRYSTAL_STAR; i++) {
@@ -942,6 +1011,12 @@ int portApNativeOpenArm(char* seed, int seedMax, int* doorStars) {
 
 int portApNativeGameOver(void) {
     return seqGetSeq() == SEQ_GAME_OVER;
+}
+
+int portApNativeNoFile(void) {
+    const int seq = (int)seqGetSeq();
+    return seq == SEQ_LOGO || seq == SEQ_TITLE || seq == SEQ_LOAD ||
+           (seq == SEQ_GAME && gp != NULL && strncmp(gp->currentMapName, "dmo_", 4) == 0);
 }
 
 /* A DeathLink in goes through the game's own Game Over in the field: Mario's HP to 0, and
@@ -1394,9 +1469,14 @@ unsigned portApFileSlot(int* no) {
 }
 
 void portApFileSlotSet(unsigned key, int no) {
+    const unsigned was = portApFileSlot(NULL);
     int i;
     if (gp == NULL) {
         return;
+    }
+    if (key != was && was != 0) {
+        memset(gp->gsw + PORT_GSW_AP_GIVEN_FIRST, 0, PORT_GSW_AP_GIVEN_LAST - PORT_GSW_AP_GIVEN_FIRST + 1);
+        memset(gp->gsw + PORT_GSW_AP_COPIED_FIRST, 0, PORT_GSW_AP_COPIED_LAST - PORT_GSW_AP_COPIED_FIRST + 1);
     }
     for (i = 0; i <= 32; i++) {
         if (i < 32 ? (key >> i) & 1u : key != 0 && no) {
@@ -1487,10 +1567,13 @@ static BattleWeapon* const kPartnerMoves[] = {
 };
 enum { PARTNER_MOVES = sizeof(kPartnerMoves) / sizeof(kPartnerMoves[0]) };
 
-static s8 sBadgeBp[BADGE_COUNT], sBadgeFp[BADGE_COUNT]; /* the game's own */
-static s8 sNewBadgeBp[BADGE_COUNT], sNewBadgeFp[BADGE_COUNT];
-static s8 sPartnerFp[PARTNER_MOVES], sNewPartnerFp[PARTNER_MOVES];
-static int sCostsSaved, sCostsKey = -1, sPartnerMode, sBadgeFpMode;
+/* (all with the tables, over a state) */
+static s8 sBadgeBp[BADGE_COUNT] PORT_STATE_DATA, sBadgeFp[BADGE_COUNT] PORT_STATE_DATA; /* the game's own */
+static s8 sNewBadgeBp[BADGE_COUNT] PORT_STATE_DATA, sNewBadgeFp[BADGE_COUNT] PORT_STATE_DATA;
+static s8 sPartnerFp[PARTNER_MOVES] PORT_STATE_DATA, sNewPartnerFp[PARTNER_MOVES] PORT_STATE_DATA;
+static int sCostsSaved PORT_STATE_DATA;
+static int sCostsKey PORT_STATE_DATA = -1;
+static int sPartnerMode PORT_STATE_DATA, sBadgeFpMode PORT_STATE_DATA;
 
 static unsigned costRand(unsigned* state) {
     *state = *state * 1103515245u + 12345u;
@@ -1583,6 +1666,16 @@ void portApNativeCostsOff(void) {
     }
     sCostsKey = -1;
     sPartnerMode = sBadgeFpMode = 0;
+}
+
+/* (nothing else takes them off: the session's side is switched as it changes, and it was off before the load too. The
+   other way round there is none: no state goes into a session) */
+void portApNativeStateLoaded(void) {
+    if (!sOn && (itemDataTable[PORT_AP_ROM_REMOTE].icon_id == PORT_ICON_AP || sCostsKey >= 0)) {
+        printf("[ap] a state made in a session, loaded out of it: the game's own items and costs again\n");
+        fflush(stdout);
+        portApNativeSet(0);
+    }
 }
 
 int portApWeaponFp(const struct BattleWeapon* weapon, int cost) {

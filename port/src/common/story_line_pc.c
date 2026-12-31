@@ -99,7 +99,7 @@ void portStoryLineMapChange(const char** map, const char** bero, int byGame) {
 int portStoryLineKeeps(int value) {
 #ifdef TTYD_BACKEND_AURORA
     /* (only in the field: a new game or another file loaded sets its own story) */
-    if (value >= gp->gsw0 || portChapterActive() == 0 || portReplayActive() || seqGetSeq() != SEQ_GAME ||
+    if (value >= gp->gsw0 || portChapterActive() == 0 || seqGetSeq() != SEQ_GAME ||
         !portStoryRuleReplayKeeps(gp->gsw0, value, gp->currentMapName)) {
         return 0;
     }

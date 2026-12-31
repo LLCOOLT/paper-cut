@@ -29,6 +29,7 @@ void portGoldBumpFill(void);
 /* the linked remake's words for it are read, the messages of these tags (gold_bump_aurora.c): it can be given and
  * shown; NULLs: not linked */
 void portGoldBumpSetLinked(const char* nameTag, const char* descTag);
+void portGoldBumpKeep(void); /* each frame: a save state from before the link takes them out of its row */
 int portGoldBumpLinked(void);
 /* this file has it to show: Whacka beaten in the Pit, the remake linked */
 int portGoldBumpOwned(void);

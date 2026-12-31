@@ -8,6 +8,7 @@
 #include "../../archipelago/ttyd_rando.h"
 #include "port/open_world.h"
 #include "../../archipelago/rando_gen.h"
+#include "../../archipelago/rando_defaults.h"
 #include "port/rando_tracker.h"
 #include "port/pm64.h"
 #include "port/sound_shuffle.h"
@@ -34,6 +35,14 @@ void warn(const char* text) {
   ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.75f, 0.3f, 1.0f));
   ImGui::TextWrapped("%s", portTr(text));
   ImGui::PopStyleColor();
+}
+
+// the file was damaged, or a hand edit in it went wrong: where what it had is now
+void keptBadRow(int edits) {
+  if (portRandoKeptBad(edits)[0] != '\0') {
+    warn(portTrf("%s was damaged. What it had is kept in %s.", edits ? "sound_editor.json" : "randomizer.json",
+                 portRandoKeptBad(edits)));
+  }
 }
 
 std::string sCheck; // the last "Check this seed"
@@ -291,6 +300,7 @@ std::string sEditPick, sEditFrom, sEditTo;
 
 void soundEditorRows() {
   if (!ImGui::CollapsingHeader(portTrLabel("Sound editor"))) return;
+  keptBadRow(1);
   hint("Replace a piece of music, or a sound effect, with another of the game's: pick one in the list, press "
        "\"Replace this\", pick its replacement, press \"With this\", then \"Add\". It applies at once and every start, "
        "over the shuffle; it changes only what is heard.");
@@ -343,6 +353,7 @@ void section(int inGame) {
        "the seed and what moves, then start the game and begin a new file. The same seed and choices always give "
        "the same game, so a seed can be shared.");
 
+  keptBadRow(0);
   const char* active = portRandoActive();
   if (active[0] != '\0') {
     ImGui::TextWrapped(portTr("This run: %s"), active);
@@ -377,7 +388,7 @@ void section(int inGame) {
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
   if (ImGui::InputText(portTrLabel("Seed"), s->seed, sizeof(s->seed))) {
     s->designs = 0; // (another seed: the badges designed now, not the last one's)
-    s->logic = ttyd_rando::Options::kPcLogicVersion; // (typed by hand: the newest)
+    ttyd_rando::seedIsNew(*s); // (typed by hand: the newest)
     changed = true;
   }
   portui::sameLineOrButton(portTrLabel("New seed"));

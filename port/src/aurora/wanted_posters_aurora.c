@@ -14,6 +14,7 @@
  * bits are untouched). */
 #include "port/b2_adventure.h"
 #include "port/open_world.h"
+#include "port/room_visit.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -605,6 +606,7 @@ int portWantedPostedCount(void) {
 
 void portWantedFrame(void) {
     static char sMap[16];
+    static unsigned int sVisit;
     static int sAsked, sWas;
     const int isOn = on();
     if (gp == NULL) {
@@ -643,10 +645,16 @@ void portWantedFrame(void) {
     if (gp->inBattle || seqCheckSeq() || marioStGetSystemLevel() != 0) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
-        sAsked = 0;
-        sPlaced = -1;
+    {
+        const int other = strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0;
+        if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
+            sAsked = 0;
+            /* (sVisit goes with a save state here, as all of this file's own: one loaded in the room it was made in
+               counts as a visit, its bounty standing there) */
+            if (other || npcNameToPtr_NoAssert(BOUNTY) == NULL) {
+                sPlaced = -1;
+            }
+        }
     }
     look();
     if (sAsked && isOn != sWas) {

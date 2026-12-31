@@ -77,9 +77,9 @@ static void writeOut(void) {
     if (!sDirty || sPath[0] == '\0') {
         return;
     }
-    sDirty = 0;
     portPracticeGameDir("TattleCounts");
-    if ((f = portFileWriteOpen(sPath, "w")) == NULL) {
+    if ((f = portRecordWriteOpen(sPath)) == NULL) {
+        portRecordOwed(writeOut);
         return;
     }
     fprintf(f, "name=%s\n", sName);
@@ -88,11 +88,19 @@ static void writeOut(void) {
             fprintf(f, "%s %d\n", sCounts[i].key, sCounts[i].count);
         }
     }
-    portRecordWriteClose(f, sPath, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+    if (portRecordWriteClose(f, sPath, 1)) { /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+        sDirty = 0;
+    } else {
+        portRecordOwed(writeOut);
+    }
 }
 
 void portTlogCountsFlush(void) {
     writeOut();
+}
+
+void portTlogCountsFileDone(void) {
+    sDirty = 0;
 }
 
 static void readIn(FILE* f) {
@@ -111,7 +119,7 @@ static void readIn(FILE* f) {
         }
         *sp = '\0';
         if ((c = find(line, 1)) != NULL) {
-            c->count = n;
+            c->count += n; /* (0 before, but for a record read late: fileAgain) */
         }
     }
 }
@@ -121,13 +129,21 @@ static void pathFor(int slot) {
     snprintf(sPath, sizeof(sPath), "%s/TattleCounts/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID, slot + 1);
 }
 
+/* this file's record couldn't be read as it was loaded, and can be now */
+static void fileAgain(FILE* f, const char* path) {
+    if (strcmp(path, sPath) == 0) {
+        readIn(f);
+        sDirty = 1;
+        portRecordOwed(writeOut);
+    }
+}
+
 void portTlogCountsFileLoaded(void) {
     FILE* f;
-    writeOut(); /* the file before's */
     sCountN = 0;
     sPath[0] = '\0';
     sDirty = 0;
-    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3 || portReplayPlaying()) {
+    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3 || portReplayApart()) {
         return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
     }
     pathFor((int)gp->lastSlot);
@@ -136,7 +152,7 @@ void portTlogCountsFileLoaded(void) {
         return;
     }
     /* (whatever the name in it: a file's record is never started over, port/record_file.h) */
-    if ((f = portRecordOpen(sPath, sName, "tattle counts", NULL, 0)) != NULL) {
+    if ((f = portRecordOpen(sPath, sName, "tattle counts", NULL, 0, fileAgain)) != NULL) {
         readIn(f);
         fclose(f);
     }
@@ -235,7 +251,7 @@ int portTlogUnitKey(const struct BattleUnit* unit, char* key, int size) {
 }
 
 static int counting(void) {
-    if (!portFileInPlay() || portReplayActive() || portTurnReplayPlaying() || portStateSyncCopyHeld() ||
+    if (!portFileInPlay() || portReplayActive() || portReplayApart() || portTurnReplayPlaying() || portStateSyncCopyHeld() ||
         (gPortStatsSkip != NULL && gPortStatsSkip())) {
         return 0; /* (a replay, a turn played back, a puzzle, a co-op guest in the host's world: not this file's) */
     }

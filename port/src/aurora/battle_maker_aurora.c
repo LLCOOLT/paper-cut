@@ -7,12 +7,14 @@
 
 #include "port/battlex.h"
 #include "port/code64.h"
+#include "port/code_seal.h"
 #include "port/enemy_variant.h"
 #include "port/practice_tools.h"
 #include "port/replay.h"
 #include "port/statesync.h"
 #include "battle/battle_unit.h"
 #include "data/mapdata.h"
+#include "driver/msgdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
 #include "mario/mario_pouch.h"
@@ -166,6 +168,14 @@ static int goalOffered(int goal) {
     return 0;
 }
 
+/* Whether the game has an item is told by its text (portPracticeItemListed), which is loaded as the game starts: in the
+ * launcher every badge and item looked like none of the game's, a battle with one was left out of the list, and the
+ * list's next write left it out of the file. Not asked there: portMadeStart checks again before a battle is played */
+extern MessageWork* msgw;
+static int itemOk(int id) {
+    return msgw->entries[1].lookup == NULL || portPracticeItemListed(id);
+}
+
 const char* portMadeCheck(const PortMadeBattle* b) {
     int i, j, items = 0, attacks;
     if (b->area < 0 || b->area >= portMadeAreaCount() || kCatalog[b->area].stageCount == 0) {
@@ -205,13 +215,13 @@ const char* portMadeCheck(const PortMadeBattle* b) {
     }
     for (i = 0; i < PORT_MADE_BADGES; i++) {
         if (b->badges[i] != 0 &&
-            (b->badges[i] < BADGE_MIN || b->badges[i] >= BADGE_MAX || !portPracticeItemListed(b->badges[i]))) {
+            (b->badges[i] < BADGE_MIN || b->badges[i] >= BADGE_MAX || !itemOk(b->badges[i]))) {
             return "A badge isn't one of the game's.";
         }
     }
     for (i = 0; i < PORT_MADE_ITEMS; i++) {
         if (b->items[i] != 0 &&
-            (b->items[i] < ITEM_THUNDER_BOLT || b->items[i] >= ITEM_MAX || !portPracticeItemListed(b->items[i]))) {
+            (b->items[i] < ITEM_THUNDER_BOLT || b->items[i] >= ITEM_MAX || !itemOk(b->items[i]))) {
             return "An item isn't one of the game's.";
         }
         items += b->items[i] != 0;
@@ -264,7 +274,7 @@ static int putList(char* out, int at, int size, const char* key, const int* v, i
     return at;
 }
 
-int portMadeEncode(const PortMadeBattle* b, char* out, int size) {
+static int encode(const PortMadeBattle* b, char* out, int size, int share) {
     static char body[PORT_MADE_CODE_MAX];
     const int pre = (int)sizeof(kPrefix) - 1;
     const char* t;
@@ -310,9 +320,27 @@ int portMadeEncode(const PortMadeBattle* b, char* out, int size) {
     if (at < 0) {
         return 0;
     }
+    if (share) {
+        char seal[PORT_CODE_SEAL_MAX];
+        n = portCodeSeal("zz", body, seal);
+        if (at + n < (int)sizeof(body)) {
+            memmove(body + n, body, (size_t)at + 1);
+            memcpy(body, seal, (size_t)n);
+            at += n;
+        }
+    }
     memcpy(out, kPrefix, (size_t)pre);
     n = portCode64Encode((const unsigned char*)body, at, out + pre, size - pre);
     return n < 0 ? 0 : pre + n;
+}
+
+int portMadeEncode(const PortMadeBattle* b, char* out, int size) {
+    return encode(b, out, size, 0);
+}
+
+int portMadeShareCode(const PortMadeBattle* b, char* out, int size) {
+    const int n = encode(b, out, size, 1);
+    return n > 0 ? n : encode(b, out, size, 0);
 }
 
 static int readList(const char* v, int vlen, int* out, int max) {
@@ -340,7 +368,10 @@ int portMadeDecode(const char* code, PortMadeBattle* out, const char** why) {
     memset(out, 0, sizeof(*out));
     out->area = out->stage = -1;
     out->maxTurns = 5;
-    p = (const char*)body;
+    p = portCodeUnseal("zz", (const char*)body);
+    if (p == NULL) {
+        return 0; /* (cut short: what is left would be another battle, without its goal, rules or items) */
+    }
     while (*p) {
         const char* end = strchr(p, ';');
         const char* eq = strchr(p, '=');

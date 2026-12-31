@@ -48,7 +48,12 @@ typedef struct PortRandoSettings {
                          as they are when the seed is made (a permalink and a file keep theirs) */
     int logic;        /* the version of the open world's logic that places this seed (ttyd_rando::Options::pcLogic): the
                          newest for a seed made or typed here, the link's for one from a permalink */
+    /* 0.7.2 */
+    int commonBlocks; /* the game's own story: the places with coins and common items take part (rando_gen.h's
+                         Options::common): 1, or 0, the player's choice; PORT_RANDO_COMMON_OLD: the seed is from before
+                         them, so they stay out until the next new seed */
 } PortRandoSettings;
+#define PORT_RANDO_COMMON_OLD 2
 /* the Shine Sprites a shineGoal asks for (0: none) */
 #define PORT_RANDO_SHINES_PER_STEP 5
 #define PORT_RANDO_SHINE_STEPS 7
@@ -95,7 +100,11 @@ int portRandoSupported(void);
 int portRandoApWorldSupported(void);
 /* The settings, read from <userPath>/randomizer.json the first time. */
 PortRandoSettings* portRandoSettings(const char* userPath);
-void portRandoSaveSettings(void);
+/* randomizer.json is there and can't be read now (another program holds it): the ones above aren't the player's yet */
+int portRandoSettingsUnread(void);
+/* the settings' file (edits: the sound editor's, sound_editor.json) was damaged: the name it is kept under now, "" it wasn't */
+const char* portRandoKeptBad(int edits);
+int portRandoSaveSettings(void); /* 0: couldn't be written (a full disk, the file held by another program) */
 /* A new random seed in the settings (saved). */
 void portRandoNewSeed(void);
 /* Generates the settings' seed now, without applying it: what it would do

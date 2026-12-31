@@ -25,9 +25,13 @@
  * frame, from the host's seed or day). Best floor and time: <user>/paper_tower.txt
  * (each player's own). The gates are drawn
  * on the 2D layer without the game's font (no random numbers drawn). */
+#include "port/cardsave_pc.h"
+#include "port/file_in_play.h"
+#include "port/file_pay.h"
 #include "port/file_pc.h"
 #include "port/practice_more.h"
 #include "port/file_write.h"
+#include "port/record_file.h"
 #include "port/postgame.h"
 #include "port/date_seed.h"
 #include "port/modes.h"
@@ -186,7 +190,7 @@ static int sActAsked;                /* __atomic: a start from this act asked */
 static int sRetryAsked;              /* __atomic: the scene again */
 static Uint64 sFloorStartedAt;       /* this floor's start (towerMs) */
 /* The climb's clock (ms): the game's own (portLockstepClock: the real clock for a player; under $TTYD_FAST and
- * online lockstep the virtual one, so a test's timers read the same on a busy machine as on an idle one: on
+ * in a replay the virtual one, so a test's timers read the same on a busy machine as on an idle one: on
  * SDL_GetTicks a loaded run's HUD read 3-4 times the golden's at the same frame, tower2_set_boat) */
 static Uint64 towerMs(void) {
     return (Uint64)OSTicksToMilliseconds((OSTime)portLockstepClock());
@@ -474,24 +478,34 @@ static void bestPath(char* out, size_t size) {
     snprintf(out, size, "%s/paper_tower.txt", portSettingsUserPath());
 }
 
+static void writeBest(void);
+
+/* (again: it couldn't be read before, and what was reached meanwhile stands beside it: the better of the two) */
 static void readBest(void) {
     char p[1024];
+    unsigned long long ms;
+    int floor, again;
     FILE* f;
     if (sBestRead) {
         return;
     }
     sBestRead = 1;
     bestPath(p, sizeof(p));
-    f = portFopen(p, "r");
+    again = portKeptHeld(p);
+    f = portKeptOpen(p, "r", &sBestRead);
     if (f != NULL) {
-        if (fscanf(f, "floor %d ms %llu", &sBestFloor, &sBestMs) != 2) {
-            sBestFloor = 0;
-            sBestMs = 0;
+        if (fscanf(f, "floor %d ms %llu", &floor, &ms) == 2) {
+            sBestFloor = floor > sBestFloor ? floor : sBestFloor;
+            sBestMs = sBestMs == 0 || (ms != 0 && ms < sBestMs) ? ms : sBestMs;
         }
         fclose(f);
+        if (again) {
+            writeBest();
+        }
     }
 }
 
+/* (a replay's or a race's climb changes none of them, but one owed from before is written during it all the same) */
 static void writeBest(void) {
     char p[1024];
     FILE* f;
@@ -499,7 +513,9 @@ static void writeBest(void) {
     f = portFileWriteOpen(p, "w");
     if (f != NULL) {
         fprintf(f, "floor %d ms %llu\n", sBestFloor, sBestMs);
-        portFileWriteClose(f, p);
+    }
+    if (f == NULL || !portFileWriteClose(f, p)) {
+        portRecordOwedDevice(writeBest);
     }
 }
 
@@ -518,6 +534,12 @@ static int sSeedCount, sSeedsRead;
 /* the rewards given once (bits 0-5 each act's Star Piece, 8-13 each act's cue's, 16 the Shine Sprite), whatever
    the seed: a new seed is a new climb to time, not a new store of power */
 static unsigned sGiven;
+/* those of them no save has yet, and their mark in the file's words (port/file_pay.h); 0, 0 none */
+static unsigned sOwed;
+static int sOwedMark;
+static unsigned sGivenNow; /* (those given since the last given()) */
+static unsigned sWaiting;  /* (those won while what was given before couldn't be read: looked at once it can) */
+static char sWaitingFor[80]; /* (... by the file with this id) */
 
 static void seedsPath(char* out, size_t size) {
     snprintf(out, size, "%s/paper_tower2.txt", portSettingsUserPath());
@@ -542,15 +564,20 @@ static SeedBest* seedBest(unsigned seed, int make) {
     return &sSeeds[sSeedCount++];
 }
 
+static void writeSeeds(void);
+
+/* (again: as readBest) */
 static void readSeeds(void) {
     char p[1024], line[256];
+    int again;
     FILE* f;
     if (sSeedsRead) {
         return;
     }
     sSeedsRead = 1;
     seedsPath(p, sizeof(p));
-    f = portFopen(p, "r");
+    again = portKeptHeld(p);
+    f = portKeptOpen(p, "r", &sSeedsRead);
     if (f == NULL) {
         return;
     }
@@ -559,21 +586,30 @@ static void readSeeds(void) {
         int act, falls, floor;
         unsigned long long ms;
         if (sscanf(line, "given %u", &seed) == 1) {
-            sGiven = seed;
+            sGiven |= seed;
+        } else if (sscanf(line, "owed %u mark %d", &seed, &act) == 2) {
+            sOwed |= seed; /* (read late, with a reward of this run open: its mark stands for those before it) */
+            sOwedMark = sOwedMark != 0 ? sOwedMark : act;
         } else if (sscanf(line, "seed %u act %d total %llu falls %d", &seed, &act, &ms, &falls) == 4) {
             SeedBest* b = seedBest(seed, 1);
-            b->act = act < 1 ? 1 : act > PORT_TOWER_ACTS ? PORT_TOWER_ACTS : act;
-            b->total = ms;
-            b->falls = falls;
+            act = act < 1 ? 1 : act > PORT_TOWER_ACTS ? PORT_TOWER_ACTS : act;
+            b->act = act > b->act ? act : b->act;
+            if (b->total == 0 || (ms != 0 && ms < b->total)) {
+                b->total = ms;
+                b->falls = falls;
+            }
         } else if (sscanf(line, "seg %u %d %llu", &seed, &floor, &ms) == 3 && floor >= 1 &&
                    floor <= PORT_TOWER_FLOORS) {
             SeedBest* b = seedBest(seed, 0);
-            if (b != NULL) {
+            if (b != NULL && (b->seg[floor] == 0 || (ms != 0 && ms < b->seg[floor]))) {
                 b->seg[floor] = ms;
             }
         }
     }
     fclose(f);
+    if (again) {
+        writeSeeds();
+    }
 }
 
 static void writeSeeds(void) {
@@ -583,9 +619,13 @@ static void writeSeeds(void) {
     seedsPath(p, sizeof(p));
     f = portFileWriteOpen(p, "w");
     if (f == NULL) {
+        portRecordOwedDevice(writeSeeds);
         return;
     }
     fprintf(f, "given %u\n", sGiven);
+    if (sOwedMark != 0) {
+        fprintf(f, "owed %u mark %d\n", sOwed, sOwedMark);
+    }
     for (i = 0; i < sSeedCount; i++) {
         const SeedBest* b = &sSeeds[i];
         fprintf(f, "seed %u act %d total %llu falls %d\n", b->seed, b->act, b->total, b->falls);
@@ -595,7 +635,86 @@ static void writeSeeds(void) {
             }
         }
     }
-    portFileWriteClose(f, p);
+    if (!portFileWriteClose(f, p)) {
+        portRecordOwedDevice(writeSeeds);
+    }
+}
+
+/* the rewards bit gives, once: 1 now (it goes into the pouch, and given() after it) */
+static int giveOnce(int bit) {
+    readSeeds();
+    if (!sSeedsRead) {
+        if (portFilePayable()) { /* (another program has the file: given before, or not?) */
+            sWaiting |= 1u << bit;
+            portCardSlotId(portFileSlot(), sWaitingFor, sizeof(sWaitingFor));
+        }
+        return 0;
+    }
+    if ((sGiven & (1u << bit)) || !portFilePayable()) {
+        return 0;
+    }
+    sGiven |= 1u << bit;
+    sGivenNow |= 1u << bit;
+    return 1;
+}
+
+/* what giveOnce said is in the pouch: theirs once a save has it */
+static void given(void) {
+    const int mark = portFilePayMark(PORT_PAY_TOWER);
+    if (mark != 0) {
+        sOwed |= sGivenNow;
+        sOwedMark = mark;
+    } /* (else given for good, into a room's adventure: what the player's own file waits for stays as it is) */
+    sGivenNow = 0;
+    writeSeeds();
+}
+
+/* the rewards won while the file couldn't be read, now that it can: into the pouch of the file that won them */
+static void waitingFrame(void) {
+    char now[80];
+    int bit, same, pieces = 0, sprite = 0;
+    if (sWaiting == 0 || !sSeedsRead || !portFilePayable() || portGameLent()) {
+        return;
+    }
+    portCardSlotId(portFileSlot(), now, sizeof(now));
+    same = strcmp(now, sWaitingFor) == 0; /* (else they are there to be won again) */
+    for (bit = 0; bit <= 16 && same; bit++) {
+        if ((sWaiting & (1u << bit)) && giveOnce(bit)) {
+            pieces += bit < 16;
+            sprite += bit == 16;
+        }
+    }
+    sWaiting = 0;
+    if (pieces > 0) {
+        pouchAddStarPiece((s16)pieces);
+    }
+    if (sprite > 0) {
+        pouchGetItem(ITEM_SHINE_SPRITE);
+    }
+    if (pieces + sprite > 0) {
+        printf("[tower] what was given before can be read again: %d Star Piece(s), %d Shine Sprite(s)\n", pieces, sprite);
+        fflush(stdout);
+        given();
+    }
+}
+
+/* each frame: a save has the rewards, or the file played never got them (a Game Over after them, a quit): the tower
+   gives them again */
+static void owedFrame(void) {
+    int look;
+    readSeeds();
+    waitingFrame();
+    if (sOwedMark == 0 || (look = portFilePayLook(PORT_PAY_TOWER, sOwedMark)) == PORT_PAY_OPEN) {
+        return;
+    }
+    if (look == PORT_PAY_LOST) {
+        sGiven &= ~sOwed;
+        printf("[tower] rewards %x weren't saved with the file: to be won again\n", sOwed);
+        fflush(stdout);
+    }
+    sOwed = 0;
+    sOwedMark = 0;
+    writeSeeds();
 }
 
 /* a floor's par (ms): a walk across and a few seconds an obstacle */
@@ -1319,7 +1438,8 @@ static void enterFloor(int floor) {
     }
     sFloorStartedAt = towerMs();
     sFloorFrames = 0;
-    if (sV2 && floor >= 1 && floor <= PORT_TOWER_FLOORS && sPlan[floor].scene == 1 && sFromAct == 1 && !sHelped) {
+    if (sV2 && floor >= 1 && floor <= PORT_TOWER_FLOORS && sPlan[floor].scene == 1 && sFromAct == 1 && !sHelped &&
+        !portReplayApart()) {
         SeedBest* b;
         readSeeds();
         b = seedBest(sSeed, 1);
@@ -1361,19 +1481,12 @@ USER_FUNC(evt_tower_battle_end) {
             int pieces = 0;
             pouchAddCoin((s16)(10 * act));
             sCoinsWon += 10 * act + 5 + sFloor;
-            readSeeds();
-            if (!(sGiven & (1u << (act - 1)))) {
-                sGiven |= 1u << (act - 1);
-                pieces++;
-            }
-            if (sCueOk && !(sGiven & (1u << (act + 7)))) {
-                sGiven |= 1u << (act + 7);
-                pieces++;
-            }
+            pieces += giveOnce(act - 1);
+            pieces += sCueOk && giveOnce(act + 7);
             if (pieces > 0) {
                 pouchAddStarPiece((s16)pieces);
                 sStars += pieces;
-                writeSeeds();
+                given();
             }
             printf("[tower] act %d cleared: %d coins, %d Star Piece(s)%s\n", act, 10 * act + 5 + sFloor, 1 + sCueOk,
                    sCueOk ? " (cue met)" : "");
@@ -1458,7 +1571,7 @@ int portTowerStart(const char** why) {
         *why = "Start it in the field, with a file loaded.";
         return 0;
     }
-    if (portReplayActive()) { /* (online: from the Start menu's form, every game in the same frame) */
+    if (portReplayActive() || portReplayApart()) { /* (online: from the Start menu's form, every game in the same frame) */
         *why = "Not during a replay.";
         return 0;
     }
@@ -1735,15 +1848,15 @@ static void endClimb(int cleared, int goHome) {
         sCoinsPicked = coins;
         portMapEditsLevelOn(0);
         portMapEditsLevelClear();
-        if (!sHelped && sFromAct == 1) {
+        if (!sHelped && sFromAct == 1 && !portReplayApart()) { /* (a replay's or a race's game isn't the player's) */
             SeedBest* b;
             int f;
             readSeeds();
             b = seedBest(sSeed, 1);
             if (cleared) {
-                if (!(sGiven & (1u << 16))) {
+                if (giveOnce(16)) {
                     pouchGetItem(ITEM_SHINE_SPRITE); /* the first full climb, once */
-                    sGiven |= 1u << 16;
+                    given();
                     sShines++;
                 }
                 if (b->total == 0 || towerMs() - sStartedAt < b->total) {
@@ -1788,7 +1901,7 @@ static void endClimb(int cleared, int goHome) {
     sResultCleared = cleared;
     sResultCount++;
     readBest();
-    if (!sHelped && sFromAct == 1) {
+    if (!sHelped && sFromAct == 1 && !portReplayApart()) {
         if (sResultFloor > sBestFloor) {
             sBestFloor = sResultFloor;
         }
@@ -1833,7 +1946,7 @@ static int towerMap(const char* map) {
 int portTowerAutosave(void) {
     /* autosave (port/src/common/autosave_pc.c): the climb's floor kept as the best as soon as Mario is on it, as
        endClimb would keep it, so a crash or a closed window mid-climb loses none of it */
-    if (!__atomic_load_n(&sActive, __ATOMIC_SEQ_CST) || sHelped || gp == NULL || seqGetSeq() != SEQ_GAME ||
+    if (!__atomic_load_n(&sActive, __ATOMIC_SEQ_CST) || sHelped || portReplayApart() || gp == NULL || seqGetSeq() != SEQ_GAME ||
         !towerMap(gp->currentMapName) || sFloor < 1) {
         return 0;
     }
@@ -2651,6 +2764,7 @@ static void startNow(void) {
 }
 
 void portTowerFileGone(void) {
+    sWaiting = 0;
     if (sActive) {
         endClimb(0, 0);
     }
@@ -2664,6 +2778,9 @@ void portTowerFrame(void) {
     /* its flats, wind, panels and docks ask for all four paper moves, and its tall flats' hint names the
        Spring Jump: lent to a file without them (the title's temporary file, an open-world one) */
     portMovesLend(PORT_LENDER_TOWER, sActive ? PORT_MOVE_ALL | PORT_MOVE_SPRING : 0);
+    if (seq == SEQ_GAME && !portReplayActive() && !portReplayApart()) {
+        owedFrame();
+    }
     if (!sTestAsked && seq == SEQ_GAME && getenv("TTYD_TOWER_TEST") != NULL) {
         /* tests: start a climb once a game runs ($TTYD_TOWER_TEST, with TTYD_MAP and TTYD_STORY=405) */
         const char* why = "";

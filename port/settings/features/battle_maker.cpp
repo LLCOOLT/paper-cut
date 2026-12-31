@@ -7,6 +7,7 @@
 #include "port/enemy_variant.h"
 #include "port/labs.h"
 #include "port/practice_tools.h"
+#include "port/record_file.h"
 #include "port/settings.h"
 #include "port/tr.h"
 
@@ -52,7 +53,15 @@ const struct {
               {PORT_PUZZLE_NO_JUMP, "No Jump"},     {PORT_PUZZLE_NO_HAMMER, "No Hammer"},
               {PORT_PUZZLE_NO_SPECIAL, "No Star Power"}};
 
-std::vector<PortMadeBattle> sList;
+// a battle of the list, with its line of the file as it was read: one this version can't make a code of again (another
+// disc version's badge, found out once the game's text is loaded) is written back as it stood
+struct Listed : PortMadeBattle {
+  Listed(const PortMadeBattle& b, const std::string& was = {}) : PortMadeBattle(b), line(was) {}
+  std::string line;
+};
+
+std::vector<Listed> sList;
+std::string sUnread; // the file's lines this version can't use, and those past the list's most: written back as they are
 bool sRead;
 int sEdit = -1; // the battle edited (its place in the list), -2 a new one
 PortMadeBattle sDraft;
@@ -69,20 +78,21 @@ std::string codeOf(const PortMadeBattle& b) {
   return portMadeEncode(&b, buf, sizeof(buf)) > 0 ? std::string(buf) : std::string();
 }
 
+bool writeList();
+constexpr const char* kNotWritten = "The file couldn't be written.";
+
+// (one that is there and can't be read now is asked for again, and what was made meanwhile stays beside what it has)
 void readList() {
   if (sRead) {
     return;
   }
-  sRead = true;
-  size_t size = 0;
-  char* text = static_cast<char*>(SDL_LoadFile(listPath().c_str(), &size));
-  if (text == nullptr) {
+  const std::string all = portfile::readKept(listPath(), sRead);
+  if (!sRead) {
     return;
   }
-  std::string all(text, size);
-  SDL_free(text);
+  const bool late = !sList.empty();
   size_t at = 0;
-  while (at < all.size() && int(sList.size()) < kListMax) {
+  while (at < all.size()) {
     size_t end = all.find('\n', at);
     if (end == std::string::npos) {
       end = all.size();
@@ -90,19 +100,35 @@ void readList() {
     const std::string line = all.substr(at, end - at);
     PortMadeBattle b;
     const char* why = "";
-    if (!line.empty() && line[0] != '#' && portMadeDecode(line.c_str(), &b, &why)) {
-      sList.push_back(b);
+    if (line.find_first_not_of(" \t\r") != std::string::npos && line[0] != '#') {
+      if (int(sList.size()) < kListMax && portMadeDecode(line.c_str(), &b, &why)) {
+        sList.emplace_back(b, line);
+      } else {
+        sUnread += line + "\n";
+      }
     }
     at = end + 1;
   }
+  if (late) {
+    writeList();
+  }
 }
 
-void writeList() {
+void writeAgain() { writeList(); }
+
+// false: it couldn't be written (a full disk, a file held). The page says so, and it is tried again as the game runs
+bool writeList() {
   std::string text = "# Paper Cut: your battles (Start menu > Modes > Battles > Battle maker), a code a line\n";
-  for (const PortMadeBattle& b : sList) {
-    text += codeOf(b) + "\n";
+  for (const Listed& b : sList) {
+    const std::string code = codeOf(b);
+    text += (code.empty() ? b.line : code) + "\n";
   }
-  portfile::writeAll(listPath(), text.data(), text.size());
+  text += sUnread;
+  const bool written = portfile::writeAll(listPath(), text.data(), text.size());
+  if (!written) {
+    portRecordOwedDevice(writeAgain);
+  }
+  return written;
 }
 
 // the Enemy maker's versions (<user>/enemies.txt): offered for a foe of their kind
@@ -406,9 +432,8 @@ void editorButtons() {
       sMessage = portTr("Sixty-four is the most: remove one first.");
       return;
     }
-    writeList();
+    sMessage = portTr(writeList() ? "Saved." : kNotWritten);
     sEdit = -1;
-    sMessage = portTr("Saved.");
     if (go) {
       play(sList[size_t(at)], at);
     }
@@ -454,7 +479,8 @@ void section(int inGame) {
       portui::sameLineOrSmallButton(portTrLabel("Copy the code##bm"));
       ImGui::BeginDisabled(!b.won);
       if (ImGui::SmallButton(portTrLabel("Copy the code##bm"))) {
-        SDL_SetClipboardText(codeOf(b).c_str());
+        static char code[PORT_MADE_CODE_MAX];
+        SDL_SetClipboardText(portMadeShareCode(&b, code, sizeof(code)) > 0 ? code : "");
         sMessage = portTr("The code is copied: paste it anywhere to share it.");
       }
       ImGui::EndDisabled();
@@ -469,7 +495,9 @@ void section(int inGame) {
     }
     if (remove >= 0) {
       sList.erase(sList.begin() + remove);
-      writeList();
+      if (!writeList()) {
+        sMessage = portTr(kNotWritten);
+      }
     }
     ImGui::Spacing();
     ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, ImGui::GetFontSize() * 18.f));
@@ -491,9 +519,8 @@ void section(int inGame) {
         sMessage = portTr("Sixty-four is the most: remove one first.");
       } else {
         sList.push_back(b);
-        writeList();
+        sMessage = portTr(writeList() ? "Added." : kNotWritten);
         sCode[0] = 0;
-        sMessage = portTr("Added.");
       }
     }
   }
@@ -522,4 +549,5 @@ void portBattleMakerReload();
 void portBattleMakerReload() {
   sRead = false;
   sList.clear();
+  sUnread.clear();
 }

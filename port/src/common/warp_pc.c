@@ -32,6 +32,7 @@
 #include "port/practice.h"
 #include "port/tr.h"
 #include "port/save_files.h"
+#include "port/title_menu.h"
 
 BOOL portCardLoadSlotImage(s32 slot, const void* image); /* cardmgr.c */
 void portContinueGame(s32 slot);                         /* seq_load.c */
@@ -55,6 +56,10 @@ static int sOwn;              /* it is the player's own file in that slot, not a
 static const char* sLoading;  /* its path, while it is loaded */
 static int sCopy;             /* PORT_FILE_COPY, PORT_FILE_BORROWS (port/file_in_play.h): of the copy loaded last */
 static u32 sCopySum;          /* and that copy as it was put into the slot in memory (its checksum; 0 none) */
+static char sFrom[1024];      /* portWarpFrom: the save the game played now was loaded from, "" none */
+static int sFromSlot;         /* as which card file (0-3; -1 a copy) */
+static int sFromLoads;        /* and which load it was (portPracticeFileLoads) */
+static int sEnvRead;          /* $TTYD_LOAD_SAVE looked at */
 
 static void pendingLock(void) {
     while (__atomic_test_and_set(&sPendingLock, __ATOMIC_ACQUIRE)) {
@@ -107,7 +112,8 @@ void portWarpRequestResume(const char* path, int slot) {
 static char sAskPath[1024]; /* quick resume's save, asked about first (portWarpAsking); "" nothing */
 static int sAskSlot;
 
-/* path is this build's quick resume save, and the card's file it would go over is another save than it was made after */
+/* path is this build's quick resume save, and the card's file it would go over is another save than it was made after; or
+ * a crash-safe snapshot, and another device saved that file since */
 static int cardChanged(const char* path) {
 #ifdef TTYD_BACKEND_AURORA
     char mine[1024];
@@ -115,6 +121,9 @@ static int cardChanged(const char* path) {
     int of;
     portResumePath(mine, sizeof(mine), PORT_GAME_ID, 0);
     own = strrchr(mine, '/');
+    if (name != NULL && strncmp(name, "/crashsafe_", 11) == 0) {
+        return !portReplayActive() && portSnapshotCardChanged(PORT_GAME_ID, path, &of);
+    }
     return name != NULL && own != NULL && strcmp(name, own) == 0 && !portReplayActive() &&
            portResumeCardChanged(PORT_GAME_ID, &of);
 #else
@@ -129,7 +138,9 @@ static int askFirst(const char* path, int slot) {
     }
     snprintf(sAskPath, sizeof(sAskPath), "%s", path);
     sAskSlot = slot;
-    printf("[warp] quick resume's save not loaded by itself: file %d on the card is another save now, asked first\n", slot + 1);
+    printf("[warp] quick resume's save (or a snapshot) not loaded by itself: file %d on the card is another save now, "
+           "asked first\n",
+           slot + 1);
     fflush(stdout);
     return 1;
 }
@@ -172,6 +183,38 @@ int portWarpPending(char* path, size_t size) {
     return path[0] != '\0';
 }
 
+int portWarpFrom(char* path, size_t size, int* slot) {
+    pendingLock();
+    snprintf(path, size, "%s", sPending);
+    *slot = sPendingOwn ? (int)sPendingSlot : -1;
+    pendingUnlock();
+    if (path[0] != '\0') {
+        return 1; /* (asked for, not loaded yet) */
+    }
+    if (sAskPath[0] != '\0') { /* (the question about it still waits: asked again) */
+        snprintf(path, size, "%s", sAskPath);
+        *slot = sAskSlot;
+        return 1;
+    }
+    if (!sEnvRead) { /* (this program was started for it: the game hasn't come to it) */
+        const char* v = getenv("TTYD_LOAD_SAVE");
+        const char* s = getenv("TTYD_LOAD_SAVE_SLOT");
+        snprintf(path, size, "%s", v != NULL ? v : "");
+        *slot = s != NULL && s[0] >= '0' && s[0] <= '3' ? s[0] - '0' : -1;
+        return path[0] != '\0';
+    }
+    if (sFrom[0] == '\0' || portPracticeFileLoads() != sFromLoads || portFilePlayNumber() == PORT_PLAY_FILE_NONE) {
+        return 0; /* (another file loaded since, or the title came up) */
+    }
+    snprintf(path, size, "%s", sFrom);
+    *slot = sFromSlot;
+    return 1;
+}
+
+void portWarpFromSaved(void) {
+    sFrom[0] = '\0';
+}
+
 const char* portWarpStatus(void) {
     return sStatus;
 }
@@ -188,7 +231,7 @@ static int sidecarRead(const char* path) {
     }
     memcpy(sidecar, path, n - 4);
     memcpy(sidecar + n - 4, ".txt", 5);
-    if ((f = portFopen(sidecar, "r")) == NULL) {
+    if ((f = portFopenSoon(sidecar, "r")) == NULL) {
         return 0;
     }
     n = fread(sSide, 1, sizeof(sSide) - 1, f);
@@ -280,11 +323,58 @@ static int otherId(s32 slot, const u8* image, int none) {
    autosaves gave a file another id each time (0.7.0), so for its snapshots (no "copy=" line) the id alone says
    nothing: the same player's file, played on since, is this one. Never for file 4: there it may as well be a save
    warp's play, of any save with that name, and the file's own autosave would go over the real one. */
-static int playedOn(const u8* image) {
+static int samePlayerSince(const u8* image) {
     PortSaveInfo then, now;
-    return sSlot != WARP_SLOT && strstr(sSide, "\ncopy=") == NULL && portSaveImageInfo(image, &then) &&
-           portSaveImageInfo(sCard, &now) && strcmp(then.name, now.name) == 0 && now.seconds >= then.seconds &&
-           now.saveCount >= then.saveCount;
+    return portSaveImageInfo(image, &then) && portSaveImageInfo(sCard, &now) && strcmp(then.name, now.name) == 0 &&
+           now.seconds >= then.seconds && now.saveCount >= then.saveCount;
+}
+
+static int playedOn(const u8* image) {
+    return sSlot != WARP_SLOT && strstr(sSide, "\ncopy=") == NULL && samePlayerSince(image);
+}
+
+/* key's line of text (its name of a file: port/play_mark.h) */
+static void nameLine(const char* text, const char* key, char out[PORT_PLAY_FILE_NAME]) {
+    const char* at = strstr(text, key);
+    out[0] = '\0';
+    if (at != NULL) {
+        at += strlen(key);
+        snprintf(out, PORT_PLAY_FILE_NAME, "%.*s", (int)strcspn(at, "\r\n"), at);
+    }
+}
+
+/* image is a snapshot of today's from before its file had an id, and the card's file there (in sCard) has one: 1 it is that
+ * file, 0 another. A file's first save here keeps the name the snapshot has beside it ("was=", save_files.cpp). Known by the
+ * player's name alone, it went over the file another device had put there, with nothing asked. -1: no such snapshot */
+static int sameNamed(const u8* image) {
+    char id[32], name[PORT_PLAY_FILE_NAME], was[PORT_PLAY_FILE_NAME];
+    if (strstr(sSide, "\ncopy=") == NULL || portCardBlockId(portCardImageExtra(image), id, sizeof(id)) != 0 ||
+        cardSave(sSlot, sCard) != 1 || portCardBlockId(portCardImageExtra(sCard), id, sizeof(id)) == 0) {
+        return -1;
+    }
+    nameLine(sSide, "\nfile=", name);
+    nameLine(portCardImageExtra(sCard), "\nwas=", was);
+    return name[0] == '\0' ? -1 : strcmp(name, was) == 0;
+}
+
+/* is image (of quick resume's save or a snapshot, at path) the card's file with its Paper Cut block left out, as releases
+   before 0.7.0 wrote them? Its block is the card's then (in sCard): without it the file went on under a new id, and its
+   own settings were gone. Not file 4's (playedOn) unless its name says so, nor a play that isn't that file's. A snapshot of
+   today's has no id when it is from before the file's first save here, which gave it one: played under another it was
+   another file from there on */
+static int blockLeftOut(const u8* image, const char* path, int snapshot) {
+    char id[32];
+    if ((sSlot == WARP_SLOT && !(snapshot && sameNamed(image) == 1)) ||
+        portCardBlockId(portCardImageExtra(image), id, sizeof(id)) != 0 ||
+        cardSave(sSlot, sCard) != 1 || portCardBlockId(portCardImageExtra(sCard), id, sizeof(id)) == 0) {
+        return 0;
+    }
+#ifdef TTYD_BACKEND_AURORA
+    return snapshot ? samePlayerSince(image) : portSaveCardBefore(PORT_GAME_ID, (int)sSlot, path);
+#else
+    (void)path;
+    return snapshot ? samePlayerSince(image) : 0;
+#endif
 }
 
 /* The name of the file a save is of (port/play_mark.h), as what made it put it beside it: a practice state's lines, the
@@ -322,10 +412,11 @@ static void nameOf(const u8* data, long size, int own, char* out, int cap) {
 static void loadSave(const char* path) {
     const char* name = strrchr(path, '/');
     const char* bs = strrchr(path, '\\');
-    FILE* f = portFopen(path, "rb");
+    FILE* f = portFopenSoon(path, "rb");
     u8* data;
     long size;
     int i, copy, latest, resume, snapshot, unknown, renamed = 0, turned = 0;
+    const int asked = sOwn ? (int)sSlot : -1;
     char known[PORT_PLAY_FILE_NAME];
     name = bs != NULL && (name == NULL || bs > name) ? bs + 1 : name != NULL ? name + 1 : path;
     if (f == NULL) {
@@ -367,13 +458,25 @@ static void loadSave(const char* path) {
         /* (quick resume's save with its sidecar gone is asked for as file 4 without a word of whose it is) */
         sOwn = resume = 0;
     }
+    if (resume) {
+        int of;
+        if (sscanf(sSide, "%d", &of) == 1 && of >= 0 && of <= 3 && of != sSlot) {
+            /* (asked for as another file than it is of: a start that took over an older one's words. As that one, its
+               next save went over it) */
+            printf("[warp] %s is file %d's, not file %d's: played as file %d\n", name, of + 1, (int)sSlot + 1, of + 1);
+            fflush(stdout);
+            sSlot = of;
+        }
+    }
     /* (a save warp's play: resume_aurora.c. A recording's start too: once it is stopped, the play goes on as that) */
     copy = sOwn && (strncmp(name, "resume_", 7) == 0 || strncmp(name, "crashsafe_", 10) == 0) &&
            strstr(sSide, "\ncopy=1") != NULL;
     /* (file 4's play without a word on whose it is: an older release's or playtest's may be a save warp's. Quick resume's
        of the player's own file 4 has the id the card's has) */
     unknown = (resume || snapshot) && sSlot == WARP_SLOT && strstr(sSide, "\ncopy=") == NULL;
-    if ((snapshot || unknown) && !copy && otherId(sSlot, data + GCI_HEADER + PORT_CARD_META_SIZE, unknown)) {
+    if ((snapshot || unknown) && !copy &&
+        (otherId(sSlot, data + GCI_HEADER + PORT_CARD_META_SIZE, unknown) ||
+         (snapshot && sameNamed(data + GCI_HEADER + PORT_CARD_META_SIZE) == 0))) {
         renamed = playedOn(data + GCI_HEADER + PORT_CARD_META_SIZE);
         if (!renamed) {
             /* (nothing asked, where Continue asks (portResumeCardChanged): never over the save there now) */
@@ -385,6 +488,9 @@ static void loadSave(const char* path) {
         }
     }
     latest = resume || snapshot;
+    if (latest && !copy && !renamed) {
+        renamed = blockLeftOut(data + GCI_HEADER + PORT_CARD_META_SIZE, path, snapshot);
+    }
     if (copy || !sOwn) {
         copy = cardSave(sSlot, sCard) != 0 ? PORT_FILE_BORROWS : PORT_FILE_COPY;
     } else if (portReplayActive() && otherId(sSlot, data + GCI_HEADER + PORT_CARD_META_SIZE, 0)) {
@@ -404,7 +510,16 @@ static void loadSave(const char* path) {
         return;
     }
     if (renamed) {
-        portCardSlotExtraSet(sSlot, portCardImageExtra(sCard)); /* (the file goes on under the id it has now) */
+        /* (the file goes on under the id it has now; a snapshot of today's has the settings of its own) */
+        char id[32], block[PORT_CARD_EXTRA_SIZE];
+        const char* mine = portCardSlotExtra(sSlot);
+        if (strstr(sSide, "\ncopy=") != NULL && strncmp(mine, "pcx1\n", 5) == 0 && portCardBlockId(mine, id, sizeof(id)) == 0 &&
+            portCardBlockId(portCardImageExtra(sCard), id, sizeof(id)) != 0) {
+            snprintf(block, sizeof(block), "pcx1\nid=%s\n%s", id, mine + 5);
+            portCardSlotExtraSet(sSlot, block);
+        } else {
+            portCardSlotExtraSet(sSlot, portCardImageExtra(sCard));
+        }
     }
     if (latest) {
         portCardExtraContinueNext(sSlot); /* (the settings may be another file's, played since) */
@@ -430,6 +545,9 @@ static void loadSave(const char* path) {
         portAreaMapsLatestNext(); /* (the snapshot is newer than the card's save: area_maps.h) */
     }
     portPracticeFileLoaded();
+    snprintf(sFrom, sizeof(sFrom), "%s", path);
+    sFromSlot = asked;
+    sFromLoads = portPracticeFileLoads();
     sLoading = NULL;
     if (turned && copy == PORT_FILE_BORROWS) {
         /* (he asked for no warp. It may be his own file 4 all the same: an older release's autosave changed its id) */
@@ -438,9 +556,95 @@ static void loadSave(const char* path) {
     snprintf(sStatus, sizeof(sStatus), portTr("Loaded %s"), name);
 }
 
+/* path is there, and another program has it open (soon: looked at for a fifth of a second) */
+static int heldFile(const char* path, int soon) {
+    FILE* f = soon ? portFopenSoon(path, "rb") : portFopen(path, "rb");
+    if (f != NULL) {
+        fclose(f);
+        return 0;
+    }
+    return portPathKind(path) == 1;
+}
+
+/* the title's pages are up, or its curtain closes for a mode (title_menu_aurora.c) */
+static int titleAway(void) {
+#ifdef TTYD_BACKEND_AURORA
+    return seqGetSeq() == SEQ_TITLE && portTitleMenuAway();
+#else
+    return 0;
+#endif
+}
+
+static char sFor[sizeof(sPending)]; /* waitsFor's save, "" nothing waited for */
+
+/* another program holds the card's file: whether it is another save by now can't be told (portResumeCardChanged), nor whose
+ * file the save is (not in a recording, whose playback has no such wait, nor in a playback or a race: a card of its own) */
+static int cardHeld(int soon) {
+#ifdef TTYD_BACKEND_AURORA
+    return !portReplayActive() && !portReplayApart() && heldFile(portSaveCardPath(), soon);
+#else
+    (void)soon;
+    return 0;
+#endif
+}
+
+static int cardUnread(void) {
+#ifdef TTYD_BACKEND_AURORA
+    return portResumeCardUnread();
+#else
+    return 0;
+#endif
+}
+
+/* He went on from the title without it: into a mode or a friend's room over the title's own file (no file is loaded for
+ * those), or a replay. Loaded then, it went over what he plays, or took a guest out of the host's world. The title's demo is
+ * SEQ_GAME too, and is waited through */
+static int wentOn(void) {
+    return portTitleTempFile() || portStateSyncHostWorld() || portReplayActive();
+}
+
+/* Continue's save at path, the words beside it, or the card's file, is held by another program (a backup, a cloud folder): it is waited
+ * for at the title, and said once. Taken for none, the title stood there, and a file started from the card's older save went over it with its
+ * next quick resume. 1 wait; 0 it can be loaded; -1 something else was loaded meanwhile */
+static int waitsFor(const char* path, int own) {
+    static int sLoads, sNext, sWords;
+    char words[sizeof(sPending)];
+    const size_t n = strlen(path);
+    const int first = strcmp(sFor, path) != 0;
+    int save;
+    if (!own || n < 4 || strcmp(path + n - 4, ".gci") != 0 || (first && seqGetSeq() != SEQ_TITLE)) {
+        sFor[0] = '\0';
+        return 0;
+    }
+    if (!first && portPracticeFileLoads() != sLoads) {
+        sFor[0] = '\0';
+        return -1;
+    }
+    if (!first && (--sNext > 0 || titleAway())) {
+        return 1; /* (nor over the title's pages: once they are closed) */
+    }
+    sNext = 30;
+    snprintf(words, sizeof(words), "%.*s.txt", (int)n - 4, path);
+    save = heldFile(path, first);
+    if (heldFile(words, first) || cardHeld(first)) {
+        sWords = 1;
+    } else if (!save) {
+        const int again = (first ? cardUnread() : sWords) && askFirst(path, (int)sPendingSlot); /* (nobody could tell before) */
+        sFor[0] = '\0';
+        sWords = 0;
+        return again ? -1 : 0;
+    }
+    if (first) {
+        snprintf(sFor, sizeof(sFor), "%s", path);
+        sLoads = portPracticeFileLoads();
+        snprintf(sStatus, sizeof(sStatus), "%s", portTr("Another program is using this save: it loads once it's free."));
+        failed();
+    }
+    return 1;
+}
+
 /* Once per retrace: a requested warp, when the game can take it. */
 void portWarpFrame(void) {
-    static int sEnvRead;
     s32 seq;
     if (!sEnvRead) {
         /* $TTYD_LOAD_SAVE=<file.gci>: a warp requested at start (tests) */
@@ -493,6 +697,21 @@ void portWarpFrame(void) {
     if (__atomic_load_n(&sPending[0], __ATOMIC_ACQUIRE) == '\0' || gp == NULL) {
         return; /* (a first look without the lock: taken under it below) */
     }
+    if (sFor[0] != '\0' && !titleAway() && wentOn()) {
+        int over;
+        pendingLock();
+        over = strcmp(sPending, sFor) == 0; /* (else something else was asked for since) */
+        if (over) {
+            sPending[0] = '\0';
+        }
+        pendingUnlock();
+        sFor[0] = '\0';
+        if (over) {
+            printf("[warp] no longer waited for: he went on from the title\n");
+            fflush(stdout);
+            return;
+        }
+    }
     seq = seqGetSeq();
     if (gp->inBattle) {
         if (strcmp(sStatus, portTr("Waiting for the battle to end...")) != 0) {
@@ -506,13 +725,21 @@ void portWarpFrame(void) {
     }
     {
         char path[sizeof(sPending)];
+        int wait;
         pendingLock();
         memcpy(path, sPending, sizeof(path));
         sSlot = sPendingSlot;
         sOwn = sPendingOwn;
-        sPending[0] = '\0';
         pendingUnlock();
-        if (path[0] != '\0') {
+        if ((wait = waitsFor(path, sOwn)) > 0) {
+            return;
+        }
+        pendingLock();
+        if (strcmp(sPending, path) == 0) {
+            sPending[0] = '\0';
+        }
+        pendingUnlock();
+        if (path[0] != '\0' && wait == 0) {
             loadSave(path);
         }
     }

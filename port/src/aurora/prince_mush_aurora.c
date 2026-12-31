@@ -32,9 +32,11 @@
  * Won: his prize the first time (a badge for beside the Champ's Belt, and achievement 282); rematches any time. */
 #include "port/b2_adventure.h"
 #include "port/gameplus.h"
+#include "port/room_visit.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
+#include "port/anim_pc.h"
 #include "port/discover.h"
 #include "port/replay.h"
 #include "port/statesync.h"
@@ -161,11 +163,38 @@ static StatusVulnerability sRegist = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
 #define STANCE_ATTRS                                                                                                   \
     (PART_ATTR_JUMPLIKE_CANNOT_TARGET | PART_ATTR_HAMMERLIKE_CANNOT_TARGET | PART_ATTR_SHELL_TOSSLIKE_CANNOT_TARGET)
 
-/* (his model's own animations: Z_1 S_1 W_1 R_1 T_1, tools/port/anim_parity_set_npc.py) */
-static PoseTableEntry sPoses[] = {
-    {1, "S_1"},  {2, "S_1"},  {9, "S_1"},  {5, "S_1"},  {4, "S_1"},  {3, "S_1"},  {28, "S_1"},
-    {29, "S_1"}, {30, "S_1"}, {31, "S_1"}, {39, "S_1"}, {50, "S_1"}, {51, "S_1"}, {42, "R_1"},
-    {41, "W_1"}, {40, "W_1"}, {56, "S_1"}, {57, "S_1"}, {BTL_POSE_TALK, "T_1"}, {BTL_POSE_STAY_DEFAULT, "S_1"},
+/* His poses, a table for each stance (applyStance), told apart by their stand. The disc's model has five animations
+   (Z_1 S_1 W_1 R_1 T_1, tools/port/anim_parity_set_npc.py). With the remake look on, each table is answered by the
+   remake's own for that stance (his dodges, his guard, his exhaustion, a hit taken: remake_battle_pose_pc.c, read
+   from the player's files), and these are what the disc's model plays meanwhile. */
+#define MUSH_POSES(stand)                                                                                              \
+    {                                                                                                                  \
+        {1, "S_1"},  {2, "S_1"},  {9, "S_1"},  {5, "S_1"},  {4, "S_1"},  {3, "S_1"},  {28, "S_1"},                     \
+        {29, "S_1"}, {30, "S_1"}, {31, "S_1"}, {39, "S_1"}, {50, "S_1"}, {51, "S_1"}, {42, "R_1"},                     \
+        {41, "W_1"}, {40, "W_1"}, {56, "S_1"}, {57, "S_1"}, {BTL_POSE_TALK, "T_1"}, {BTL_POSE_STAY_DEFAULT, stand},    \
+    }
+static PoseTableEntry sPoses[] = MUSH_POSES("R_1"); /* hopping: he starts so */
+static PoseTableEntry sPosesSide[] = MUSH_POSES("W_1");
+static PoseTableEntry sPosesGuard[] = MUSH_POSES("S_1");
+static PoseTableEntry sPosesOpen[] = MUSH_POSES("Z_1");
+
+/* His moves' animations: the remake model's own clips (a clip's name as its key, port/remake_names.h), and the disc
+   model's animation that plays where the remake look is off (animdrv.c, portAnimRemakeOnlyAdd) */
+enum {
+    CLIP_KICK,    /* flying in, a leg out, until the next move */
+    CLIP_PUNCH,   /* the fist drawn back... */
+    CLIP_PUNCHED, /* ...and out as it lands */
+    CLIP_LEAP,
+    CLIP_CHARGE,
+    CLIP_HURT,
+    CLIP_COUNT
+};
+static const struct {
+    const char* clip;
+    const char* disc;
+} sClips[CLIP_COUNT] = {
+    {"#hc8b71f4802f5007c", "W_1"}, {"#hc8ad2f4802ecc727", "W_1"}, {"#hc8ad304802ecc8da", "W_1"},
+    {"#hdab0e2b2c1d054c3", "S_1"}, {"#h50bca9b16d9f8000", "T_1"}, {"#h4beebfd0860d9b79", "Z_1"},
 };
 
 static BattleDataEntry sData[] = {
@@ -245,20 +274,24 @@ static void applyStance(BattleUnit* u) {
     p->attributes &= ~STANCE_ATTRS;
     switch (stanceOf(u)) {
     case STANCE_HOP:
+        p->poseTable = sPoses;
         p->attributes |= PART_ATTR_HAMMERLIKE_CANNOT_TARGET | PART_ATTR_SHELL_TOSSLIKE_CANNOT_TARGET;
         p->defense = &sDefence;
         p->defenseAttr = &sAttr;
         break;
     case STANCE_SIDE:
+        p->poseTable = sPosesSide;
         p->attributes |= PART_ATTR_JUMPLIKE_CANNOT_TARGET;
         p->defense = &sDefence;
         p->defenseAttr = &sAttr;
         break;
     case STANCE_GUARD:
+        p->poseTable = sPosesGuard;
         p->defense = &sDefence;
         p->defenseAttr = &sAttrGuard;
         break;
     default:
+        p->poseTable = sPosesOpen;
         p->defense = &sDefenceOpen;
         p->defenseAttr = &sAttrOpen;
         break;
@@ -266,10 +299,15 @@ static void applyStance(BattleUnit* u) {
 }
 
 /* out: his stance (STANCE_*) */
-USER_FUNC(evt_mu_stance) {
+/* in: a move's animation (CLIP_*), from its first frame */
+USER_FUNC(evt_mu_clip) {
     BattleUnit* u = self(event);
+    const int clip = evtGetValue(event, event->args[0]);
     (void)isFirstCall;
-    evtSetValue(event, event->args[0], u == NULL ? STANCE_HOP : stanceOf(u));
+    if (u != NULL && u->parts != NULL && clip >= 0 && clip < CLIP_COUNT) {
+        portAnimRemakeOnlyAdd(sClips[clip].clip, sClips[clip].disc);
+        BtlUnit_SetAnim(u->parts, sClips[clip].clip);
+    }
     return EVT_RETURN_DONE;
 }
 
@@ -399,22 +437,9 @@ static EVT_BEGIN(mush_damage)
     RETURN
 EVT_END()
 
-/* his stance as a pose: bouncing on his toes, side-stepping, his guard up, or reeling */
+/* his stance as a pose: dodging, his guard up, or reeling (the stance's own table's stand: applyStance) */
 static EVT_BEGIN(mush_wait)
-    CALL(evt_mu_stance, LW(0))
-    IF_INT_EQUAL(LW(0), STANCE_HOP)
-        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("R_1"))
-        RETURN
-    END_IF
-    IF_INT_EQUAL(LW(0), STANCE_SIDE)
-        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("W_1"))
-        RETURN
-    END_IF
-    IF_INT_EQUAL(LW(0), STANCE_GUARD)
-        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("S_1"))
-        RETURN
-    END_IF
-    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("Z_1"))
+    CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_STAY_DEFAULT)
     RETURN
 EVT_END()
 
@@ -432,7 +457,7 @@ static EVT_BEGIN(mush_charge)
     CALL(evt_btl_camera_set_mode, 0, 8)
     CALL(evt_btl_camera_set_homing_unit, 0, BTL_UNIT_SELF, BTL_UNIT_SELF)
     CALL(evt_btl_camera_set_zoom, 0, 200)
-    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("T_1"))
+    CALL(evt_mu_clip, CLIP_CHARGE)
     CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_CHARGE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
     WAIT_FRAMES(30)
     CALL_CHILD(mush_hop)
@@ -450,14 +475,14 @@ EVT_END()
 /* a combo's kick: he hops back off LW(3), crouches, then flies in and lands on it as the kick is judged (the guard
    cue and the haptics read it as any enemy's jump). LW(8) used */
 static EVT_BEGIN(mush_kick_in)
-    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("S_1"))
+    CALL(evt_mu_clip, CLIP_LEAP)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(8), LW(2))
     CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
     CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 70)
     CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 10, FLOAT(0.0f), FLOAT(0.7f))
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(8), LW(2), 12, -1)
     WAIT_FRAMES(8)
-    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("W_1"))
+    CALL(evt_mu_clip, CLIP_KICK)
     CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
     CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 20)
     CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 10, FLOAT(0.0f), FLOAT(0.7f))
@@ -489,7 +514,11 @@ static EVT_BEGIN(mush_strike)
     IF_INT_GREATER(LW(10), 1)
         CALL_CHILD(mush_kick_in)
     ELSE
-        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("W_1"))
+        IF_INT_EQUAL(LW(7), ACT_KICK)
+            CALL(evt_mu_clip, CLIP_KICK)
+        ELSE
+            CALL(evt_mu_clip, CLIP_PUNCH)
+        END_IF
         CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 10, FLOAT(0.0f), FLOAT(0.7f))
         CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
         CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 8, -1)
@@ -510,6 +539,12 @@ static EVT_BEGIN(mush_strike)
     IF_INT_NOT_EQUAL(LW(5), 1)
         GOTO(90)
     END_IF
+    IF_INT_EQUAL(LW(7), ACT_PUNCH)
+        CALL(evt_mu_clip, CLIP_PUNCHED)
+    END_IF
+    IF_INT_EQUAL(LW(7), ACT_STRONG)
+        CALL(evt_mu_clip, CLIP_PUNCHED)
+    END_IF
     CALL(evt_btl_camera_shake_h, 0, 2, 1, 10, 0)
     CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_KURI_ATTACK1"), EVT_NULLPTR, 0, EVT_NULLPTR)
     CALL(evt_mu_hit, LW(6), LW(10))
@@ -519,7 +554,7 @@ static EVT_BEGIN(mush_strike)
     CALL(evt_mu_after, LW(5), LW(6), LW(0))
     IF_INT_EQUAL(LW(0), 1)
         /* (Superguarded: off balance where he stands, the rest of the move gone) */
-        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("Z_1"))
+        CALL(evt_mu_clip, CLIP_HURT)
         CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_BTL_DAMAGED_PLIABLE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
         CALL(evt_btl_camera_shake_h, 0, 3, 0, 20, 0)
         WAIT_FRAMES(40)
@@ -851,6 +886,7 @@ int portLobbyHosts(float* xz, int max) {
 
 void portPrinceMushFrame(void) {
     static char sMap[16];
+    static unsigned int sVisit;
     static int sAsked, sWas;
     int isOn;
     NpcEntry* npc;
@@ -876,8 +912,7 @@ void portPrinceMushFrame(void) {
     }
     letters();
     isOn = on();
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         sAsked = 0;
     }
     if (strcmp(sMap, HALL) != 0) {

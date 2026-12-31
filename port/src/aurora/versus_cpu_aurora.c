@@ -1218,7 +1218,7 @@ static int sArtPlan, sArtIdx, sArtLast, sArtPause, sArtLoops;
 static void artPlan(float hx, float hy) {
     f32 box[4][4];
     const int n = portArtAttackTargets(box, 4);
-    float x0 = 100000.0f, y0 = 100000.0f, x1 = -100000.0f, y1 = -100000.0f, cx, cy, rx, ry, a0, f;
+    float x0 = 100000.0f, y0 = 100000.0f, x1 = -100000.0f, y1 = -100000.0f, cx, cy, rx, ry, a0, f, edge;
     int i;
     if (n <= 0) {
         return;
@@ -1238,11 +1238,12 @@ static void artPlan(float hx, float hy) {
     rx = rx < 30.0f ? 30.0f : rx;
     ry = ry < 30.0f ? 30.0f : ry;
     a0 = (float)atan2(hy - cy, hx - cx);
+    edge = portArtAttackLimit() - 5.0f;
     for (i = 0; i <= ART_POINTS; i++) {
         /* once round and a quarter more */
         const float a = a0 + (float)i * (2.5f * 3.14159265f) / (float)ART_POINTS;
         float px = cx + rx * (float)cos(a), py = cy + ry * (float)sin(a);
-        sArtX[i] = px < -295.0f ? -295.0f : px > 295.0f ? 295.0f : px;
+        sArtX[i] = px < -edge ? -edge : px > edge ? edge : px;
         sArtY[i] = py < -195.0f ? -195.0f : py > 195.0f ? 195.0f : py;
     }
     sArtPlan = 1;

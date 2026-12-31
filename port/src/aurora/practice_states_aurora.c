@@ -30,7 +30,7 @@
 #include "driver/swdrv.h"
 #include "mario/mario.h"
 #include "mario/mariost.h"
-#include "pmario_sound.h"
+#include "port/special_places.h"
 
 BOOL portCardSnapshot(void* image); /* cardmgr.c: a save of the game as it is, as quick resume makes one */
 
@@ -190,7 +190,7 @@ int portPracticeStateHeld(const char* id) {
    resume's own snapshots are taken: resume_aurora.c's safe()) */
 static int portableNow(void) {
     return gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkKey() &&
-           marioChkCtrl() && !(psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) && !portStateSyncCopyHeld() &&
+           marioChkCtrl() && !portTripIndoors() && !portStateSyncCopyHeld() &&
            !portModeLending() && !portModeHeld() && !portTitleTempFile() && !portExhibitionRoom();
 }
 

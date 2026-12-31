@@ -422,6 +422,9 @@ const char* portCardImageExtra(const uint8_t* image) {
     return text;
 }
 
+void (*gPortCardPlanSave)(char* block, int cap, const char* old, int copy, int from);
+void (*gPortCardPlanLoaded)(const char* block);
+
 void portCardExtraSave(int slot) {
     char out[PORT_CARD_EXTRA_SIZE];
     if (slot < 0 || slot >= 4 || gPortCardExtraForSave == NULL) {
@@ -429,6 +432,9 @@ void portCardExtraSave(int slot) {
     }
     out[0] = '\0';
     gPortCardExtraForSave(slot, sExtra[slot], 0, out, (int)sizeof(out));
+    if (gPortCardPlanSave != NULL) {
+        gPortCardPlanSave(out, (int)sizeof(out), sExtra[slot], 0, -1);
+    }
     portCardSlotExtraSet(slot, out);
 }
 
@@ -451,6 +457,9 @@ void portCardExtraCopy(int from, int to) {
     }
     out[0] = '\0';
     gPortCardExtraForSave(to, sExtra[from], 1, out, (int)sizeof(out));
+    if (gPortCardPlanSave != NULL) {
+        gPortCardPlanSave(out, (int)sizeof(out), sExtra[from], 1, from != to ? from : -1); /* (the same: an image put in) */
+    }
     portCardSlotExtraSet(to, out);
 }
 
@@ -474,6 +483,9 @@ void portCardExtraLoaded(int slot) {
     portApFileChanged(1); /* (the Archipelago client: another file from here; port/include/port/ap_native.h) */
     if (slot < 0 || slot >= 4) {
         return;
+    }
+    if (gPortCardPlanLoaded != NULL) {
+        gPortCardPlanLoaded(sExtra[slot]); /* (before its world is made, or a start for its run) */
     }
     if (sExtraKeep[slot]) {
         const int keep = sExtraKeep[slot];

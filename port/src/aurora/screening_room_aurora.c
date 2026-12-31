@@ -12,6 +12,7 @@
 #include "port/hook_list.h"
 #include "port/labs.h"
 #include "port/menu_tap.h"
+#include "port/mode_lending.h"
 #include "port/mod_host.h"
 #include "port/mods.h"
 #include "port/modes.h"
@@ -20,6 +21,7 @@
 #include "port/playmodes.h"
 #include "port/postgame.h"
 #include "port/postgame_extra.h"
+#include "port/remake_icons.h" /* portChoicePageRows */
 #include "port/replay.h"
 #include "port/special_places.h"
 #include "port/statesync.h"
@@ -63,7 +65,7 @@ PORT_HOOK_LIST
 #define TOAD "\x83\x4C\x83\x6D\x83\x73\x83\x49" /* キノピオ */
 #define PROJ "pc_sc_proj"   /* the projectionist (tik_t1) */
 #define USHER "pc_sc_usher" /* the trophy room's usher (tik_t0) */
-#define PAGE 5 /* the programme's cards on a page (with More..., Never mind: seven rows, as the hosts' longest) */
+#define PAGE 5 /* the programme's rows on a page (with More..., Never mind: seven, as the hosts' longest), at most */
 
 /* --- texts: UTF-8 for portModsSetMessage; the JP release's own Japanese (as world_entrances_aurora.c's) --- */
 
@@ -100,6 +102,11 @@ static void setSelect(const char* tag, char rows[][96], int n) {
     portModsSetMessage(tag, text);
 }
 
+/* the rows on a page now: 4 in the remake's choice window (six rows with More... and Never mind) */
+static int perPage(void) {
+    return portChoicePageRows(PAGE + 2) - 2;
+}
+
 /* --- the programme ------------------------------------------------------------------------------------------- */
 
 static const char* const kChapterName[PORT_SCREENING_CHAPTERS] = {
@@ -127,13 +134,18 @@ static void cardsFind(void) {
     }
 }
 
-/* the cards' choice: a page of them (more than seven: two pages), each "Chapter 2 (1/3)": watched of seen */
+/* the cards' choice: a page of them (more than fit: two pages, three in the remake's window), each "Chapter 2 (1/3)": watched of seen */
 static void setCards(void) {
     char rows[PAGE + 2][96];
-    const int paged = sCardCount > PAGE + 1;
-    const int from = paged ? sCardPage * PAGE : 0;
-    const int to = paged ? (from + PAGE < sCardCount ? from + PAGE : sCardCount) : sCardCount;
-    int i, n = 0;
+    const int page = perPage();
+    const int paged = sCardCount > page + 1;
+    const int pages = paged ? (sCardCount + page - 1) / page : 1;
+    int i, n = 0, from, to;
+    if (sCardPage >= pages) {
+        sCardPage = 0;
+    }
+    from = paged ? sCardPage * page : 0;
+    to = paged && from + page < sCardCount ? from + page : sCardCount;
     for (i = from; i < to; i++) {
         int watched = 0;
         const int seen = portScreeningChapterCount(sCards[i], &watched);
@@ -141,7 +153,7 @@ static void setCards(void) {
         sCardRow[n++] = sCards[i];
     }
     if (paged) {
-        snprintf(rows[n], sizeof(rows[n]), "%s", tx(sCardPage == 0 ? "Later chapters..." : "Earlier chapters..."));
+        snprintf(rows[n], sizeof(rows[n]), "%s", tx(sCardPage < pages - 1 ? "Later chapters..." : "Earlier chapters..."));
         sCardRow[n++] = ROW_MORE;
     }
     snprintf(rows[n], sizeof(rows[n]), "%s", tx("Never mind"));
@@ -150,21 +162,22 @@ static void setCards(void) {
     setSelect("pc_sc_cards", rows, n);
 }
 
-/* the card's scenes, in story order (only the ones this file has seen): more than six, pages of five with "More
+/* the card's scenes, in story order (only the ones this file has seen): more than fit, pages of them with "More
  * scenes..." going round them */
 static void setScenes(int chapter) {
     char rows[PAGE + 2][96];
     char line[256];
     int i, k = 0, n = 0, watched = 0, pages;
     const int seen = portScreeningChapterCount(chapter, &watched);
-    const int paged = seen > PAGE + 1;
-    pages = paged ? (seen + PAGE - 1) / PAGE : 1;
+    const int page = perPage();
+    const int paged = seen > page + 1;
+    pages = paged ? (seen + page - 1) / page : 1;
     if (sScenePage >= pages) {
         sScenePage = 0;
     }
-    for (i = 0; i < portScreeningCount() && n < PAGE + 1; i++) {
+    for (i = 0; i < portScreeningCount() && n < page + 1; i++) {
         if (portScreeningChapter(i) == chapter && portScreeningSeen(i)) {
-            if (!paged || (k >= sScenePage * PAGE && n < PAGE)) {
+            if (!paged || (k >= sScenePage * page && n < page)) {
                 snprintf(rows[n], sizeof(rows[n]), "%s", tx(portScreeningName(i)));
                 sSceneRow[n++] = i;
             }
@@ -214,7 +227,7 @@ USER_FUNC(evt_sc_card) {
         return EVT_RETURN_DONE;
     }
     if (sCardRow[row] == ROW_MORE) {
-        sCardPage ^= 1;
+        sCardPage++; /* (past the last page: the first again) */
         setCards();
         evtSetValue(event, event->args[1], 3);
         return EVT_RETURN_DONE;
@@ -722,7 +735,8 @@ static void frameHook(void) {
             }
         }
     }
-    if (!sReady && seqGetSeq() == SEQ_GAME && !portConsoleAccurate()) { /* (ready with a scene seen: on or off) */
+    if (!sReady && seqGetSeq() == SEQ_GAME && !portConsoleAccurate() &&
+        !portGameLends(PORT_LEND_WORDS)) { /* (ready with a scene seen, by the file's own story: on or off) */
         int i;
         for (i = 0; i < portScreeningCount(); i++) {
             if (portScreeningSeen(i)) {
@@ -748,13 +762,18 @@ static void frameHook(void) {
         seqSetSeq(SEQ_MAP_CHANGE, ROOM, "e_bero");
         return;
     }
+    if (seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_MAP_CHANGE) {
+        return;
+    }
+    if (portScreeningCurtain() > 0.0f) {
+        /* (over the HUD and the windows: the house goes dark. Through the room change too, under its fade: gone as it
+           began, the room they had shut on stood bare again until it was dark) */
+        dispEntry(CAMERA_2D, 950.0f, 2, curtainsDisp, NULL);
+    }
     if (seqGetSeq() != SEQ_GAME) {
         return;
     }
     keyInput();
-    if (portScreeningCurtain() > 0.0f) {
-        dispEntry(CAMERA_2D, 950.0f, 2, curtainsDisp, NULL); /* (over the HUD and the windows: the house goes dark) */
-    }
     if (portScreeningLeaveHold() > 0.0f) {
         dispEntry(CAMERA_2D, 955.0f, 2, keyDisp, NULL);
     }

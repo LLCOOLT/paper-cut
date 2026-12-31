@@ -72,6 +72,8 @@ int portMadeGoals(int* out, int max);
 const char* portMadeCheck(const PortMadeBattle* b);
 /* As a code into out (size with its NUL): its length, 0 if it didn't fit */
 int portMadeEncode(const PortMadeBattle* b, char* out, int size);
+/* the same to share, with its check (port/code_seal.h: one cut short is refused); the list's own file has it without */
+int portMadeShareCode(const PortMadeBattle* b, char* out, int size);
 /* A code (text around "PCBATTLE1:" ignored) read and checked: 0 and why when it isn't one or can't be played */
 int portMadeDecode(const char* code, PortMadeBattle* out, const char** why);
 

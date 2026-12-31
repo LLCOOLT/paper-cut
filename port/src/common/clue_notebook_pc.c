@@ -4,6 +4,8 @@
 #include "port/qol.h"
 #include "port/save_words.h"
 #include "port/settings.h"
+#include "port/text_language.h"
+#include "port/translations.h"
 #include "driver/swdrv.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
@@ -96,7 +98,7 @@ void portClueText(int i, char* out, int size) {
     static char sText[CLUES][640];
     static signed char sLanguage[CLUES];
     static unsigned char sHave[CLUES];
-    int english;
+    int english, language;
     if (size <= 0) {
         return;
     }
@@ -104,12 +106,14 @@ void portClueText(int i, char* out, int size) {
     if (i < 0 || i >= CLUES || !game()) {
         return;
     }
-    if (!sHave[i] || sLanguage[i] != (signed char)gp->language) {
-        /* (the clue's own pages in English; another language's pages may break elsewhere: the whole message) */
-        english = PORT_GAME_ID[3] != 'J' && gp->language == 0;
+    /* (the clue's own pages in the disc's English, language 1; another language's pages may break elsewhere, the
+     * European disc's text or a player's translation in the American game too: the whole message) */
+    english = gp->language == 1 && portTextLanguageDir() == NULL && portTranslationActive() == NULL;
+    language = english ? -1 : (int)gp->language;
+    if (!sHave[i] || sLanguage[i] != (signed char)language) {
         portMapMessagePages(kClues[i].file, kClues[i].tag, english ? kClues[i].first : 0, english ? kClues[i].last : -1,
                             sText[i], (int)sizeof(sText[i]));
-        sLanguage[i] = (signed char)gp->language;
+        sLanguage[i] = (signed char)language;
         sHave[i] = sText[i][0] != 0;
     }
     snprintf(out, (size_t)size, "%s", sText[i]);

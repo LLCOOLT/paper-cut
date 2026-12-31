@@ -140,14 +140,17 @@ static void ghostPath(int c, int last, char* out, size_t size) {
     snprintf(out, size, "%s/course_%s_%s.ghost", portSettingsUserPath(), kCourses[c].key, last ? "last" : "best");
 }
 
+static void writeRecords(void);
+
+/* (again: it couldn't be read before, and what was run meanwhile stands beside it: the better time of each course) */
 static void readRecords(void) {
     char p[1024], line[512];
     FILE* f;
+    int again;
     sRead = 1;
-    memset(sBest, 0, sizeof(sBest));
-    memset(sLast, 0, sizeof(sLast));
     filePath(p, sizeof(p));
-    f = portFopen(p, "r");
+    again = portKeptHeld(p);
+    f = portKeptOpen(p, "r", &sRead);
     if (f == NULL) {
         return;
     }
@@ -159,11 +162,12 @@ static void readRecords(void) {
             continue;
         }
         if (strcmp(key, "_beaten") == 0) {
-            sBeaten = atoi(line + used);
+            sBeaten += atoi(line + used);
             continue;
         }
         for (c = 0; c < COURSES; c++) {
             const size_t n = strlen(kCourses[c].key);
+            Record got;
             Record* rec = NULL;
             if (strcmp(key, kCourses[c].key) == 0) {
                 rec = &sBest[c];
@@ -174,19 +178,25 @@ static void readRecords(void) {
                 unsigned v;
                 int more = 0;
                 at = line + used;
-                memset(rec, 0, sizeof(*rec));
-                if (sscanf(at, "%u%n", &rec->best, &more) == 1) {
+                memset(&got, 0, sizeof(got));
+                if (sscanf(at, "%u%n", &got.best, &more) == 1) {
                     at += more;
-                    while (rec->count < PORT_COURSE_ROOMS && sscanf(at, "%u%n", &v, &more) == 1) {
-                        rec->at[rec->count++] = v;
+                    while (got.count < PORT_COURSE_ROOMS && sscanf(at, "%u%n", &v, &more) == 1) {
+                        got.at[got.count++] = v;
                         at += more;
                     }
+                }
+                if (rec->best == 0 || (rec == &sBest[c] && got.best != 0 && got.best < rec->best)) {
+                    *rec = got;
                 }
                 break;
             }
         }
     }
     fclose(f);
+    if (again) {
+        writeRecords();
+    }
 }
 
 static void writeRecords(void) {
@@ -749,6 +759,8 @@ static void testFrame(void) {
 
 /* a race room's race on a course: every runner's game starts it */
 static void raceRoomFrame(void) {
+    static unsigned sWaits; /* the race whose course waits for a mode's end */
+    const char* why = NULL;
     const int c = portRaceCourse();
     if (!portRaceRunning() || c < 0 || c >= COURSES || portRaceId() == S.raceId) {
         return;
@@ -756,14 +768,33 @@ static void raceRoomFrame(void) {
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle || seqCheckSeq()) {
         return; /* (in the field first) */
     }
-    {
-        const char* why = NULL;
-        S.raceId = portRaceId();
-        if (!portCourseStart(c, S.ghost >= 0 ? S.ghost : PORT_COURSE_GHOST_BEST, &why)) {
-            printf("[course] the race room's course can't start here: %s\n", why != NULL ? why : "?");
-            fflush(stdout);
-        }
+    if (S.state != PORT_COURSE_OFF && S.state != PORT_COURSE_READY && S.state != PORT_COURSE_RUNNING &&
+        S.state != PORT_COURSE_FINISHED) {
+        return; /* (an earlier course sets up or ends: a moment) */
     }
+    if (portCourseStart(c, S.ghost >= 0 ? S.ghost : PORT_COURSE_GHOST_BEST, &why)) {
+        S.raceId = portRaceId();
+        portRaceCourseRefused(0);
+        if (sWaits == S.raceId) {
+            portCoopNotice("The race's course starts now.");
+        }
+        return;
+    }
+    /* the player told, and the board: the race's clock ran on over a game that never started it */
+    portRaceCourseRefused(1);
+    if (!portHardcoreActive() && !portApSessionOn() &&
+        (portReplayActive() || portPracticeModeRefusal() != NULL || portChapterActive() || portGhostRacing())) {
+        if (sWaits == portRaceId()) {
+            return; /* (a mode or a replay: asked again each frame, while this race runs) */
+        }
+        sWaits = portRaceId();
+        portCoopNotice("The race is on: its course starts once you leave this mode.");
+    } else {
+        S.raceId = portRaceId(); /* (the story, the file's kind: not in this race) */
+        portCoopNotice(why);
+    }
+    printf("[course] the race room's course can't start here: %s\n", why);
+    fflush(stdout);
 }
 
 static char sWarpFrom[8]; /* the room the course's warp left (step 1): the map change seen by its name too */

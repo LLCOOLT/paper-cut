@@ -1,7 +1,7 @@
 // The randomizer's more finds (port/archipelago/rando_pool.h, port/include/port/rando_pool.h) on the Randomizer tab:
 // two pages, More finds (Crystal Stars, badges, the shops', the Pit's and Dazzle's places) and More partners (Paper
 // Mario 64's, the Pixls, Luigi's, Kersti), each choice its own switch, on the launcher's page and in the Start menu.
-// All off: the seeds are the ones they always were. The choices are the seed's (the permalink carries them), so they
+// All off: the seeds are the ones they always were. Common blocks (0.7.2) is the one that starts on, for new seeds. The choices are the seed's (the permalink carries them), so they
 // live in <user>/randomizer.json with the others (ttyd_rando.h's finds).
 #include "port/pause_forms.h"
 #include "port/pm64.h"
@@ -22,6 +22,7 @@
 namespace {
 
 constexpr const char* kTab = "Randomizer";
+constexpr unsigned kCommon = 1u << 31; // (not a Find bit: ttyd_rando.h's commonBlocks)
 
 int linked64() { return portPm64Linked() != PM64_NONE; }
 
@@ -34,6 +35,9 @@ struct Find {
   const char* unlinked; // what A says while it isn't
 };
 const Find kFinds[] = {
+    {0, kCommon, "Common blocks",
+     "Blocks and other places with coins or common items take part too. Turning it on or off moves this seed's items.",
+     nullptr, nullptr},
     {0, ttyd_rando::kFindStars, "Crystal Stars",
      "A Crystal Star can be anywhere, and a chapter's end gives something else. Only in Paper Cut's open world.",
      nullptr, nullptr},
@@ -62,11 +66,13 @@ constexpr int kCount = int(sizeof(kFinds) / sizeof(kFinds[0]));
 PortRandoSettings* settings() { return portRandoSettings(portSettingsUserPath()); }
 
 bool isOn(const PortRandoSettings& s, const Find& f) {
+  if (f.bit == kCommon) return s.openWorld || s.commonBlocks == 1; // (the open world has them always)
   // (the classic seeds' eight Paper Mario 64 partners, 0.7.0's own switch, are the same choice)
   return (unsigned(s.finds) & f.bit) != 0 || (f.bit == ttyd_rando::kFindPm64 && s.pm64 != 0);
 }
 
 bool offered(const PortRandoSettings& s, const Find& f) {
+  if (f.bit == kCommon) return !s.openWorld;
   if (isOn(s, f)) return true; // (can always be turned off)
   if (f.bit == ttyd_rando::kFindStars && !s.openWorld) return false;
   return f.linked == nullptr || f.linked() != 0;
@@ -76,10 +82,13 @@ bool offered(const PortRandoSettings& s, const Find& f) {
 const char* toggle(const Find& f) {
   PortRandoSettings* s = settings();
   if (portRandoShared()) return "The session's settings can't be changed here.";
+  if (f.bit == kCommon && s->openWorld) return "The open world always has these.";
   if (!offered(*s, f)) {
     return f.linked != nullptr ? f.unlinked : "Turn on Paper Cut's open world first.";
   }
-  if (isOn(*s, f)) {
+  if (f.bit == kCommon) {
+    s->commonBlocks = isOn(*s, f) ? 0 : 1;
+  } else if (isOn(*s, f)) {
     s->finds &= ~int(f.bit);
     if (f.bit == ttyd_rando::kFindPm64) s->pm64 = 0;
   } else {
@@ -132,7 +141,10 @@ void section(int page) {
     if (ImGui::Checkbox(portTrLabel(f.label), &on)) sSaid = toggle(f);
     ImGui::EndDisabled();
     portui::hint(f.note);
-    if (!offered(s, f)) portui::hint(f.linked != nullptr ? f.unlinked : "Turn on Paper Cut's open world first.");
+    if (!offered(s, f)) {
+      portui::hint(f.bit == kCommon ? "The open world always has these."
+                   : f.linked != nullptr ? f.unlinked : "Turn on Paper Cut's open world first.");
+    }
   }
   ImGui::EndDisabled();
   if (const char* missing = portRandoMissing()) {

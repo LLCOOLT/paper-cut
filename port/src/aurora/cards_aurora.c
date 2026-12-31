@@ -25,6 +25,7 @@
  * item scenes use) and the game gets no input; the duel's random numbers are
  * our own. */
 #include "port/labs.h"
+#include "port/field_windows.h"
 #include "port/file_pc.h"
 #include "port/title_menu.h"
 #include "port/file_write.h"
@@ -332,21 +333,25 @@ static void save(void) {
     portFileWriteClose(f, p);
 }
 
+/* (again: it couldn't be read before; the duels won meanwhile are added, a deck chosen meanwhile stays) */
 static void readSaved(void) {
     char p[1024], line[256];
+    int again, own;
     FILE* f;
     if (sRead) {
         return;
     }
     sRead = 1;
-    sDeckCount = 0;
+    own = sDeckCount > 0;
+    sDeckCount = own ? sDeckCount : 0;
     path(p, sizeof(p));
-    f = portFopen(p, "r");
+    again = portKeptHeld(p);
+    f = portKeptOpen(p, "r", &sRead);
     if (f == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
-        if (strncmp(line, "deck", 4) == 0) {
+        if (strncmp(line, "deck", 4) == 0 && !own) {
             const char* q = line + 4;
             int n, at;
             while (sDeckCount < MAX_CARDS && sscanf(q, "%d%n", &n, &at) == 1) {
@@ -354,10 +359,17 @@ static void readSaved(void) {
                 q += at;
             }
         } else if (strncmp(line, "wins", 4) == 0) {
-            sscanf(line + 4, "%d %d %d", &sWins[0], &sWins[1], &sWins[2]);
+            int won[3] = {0, 0, 0}, i;
+            sscanf(line + 4, "%d %d %d", &won[0], &won[1], &won[2]);
+            for (i = 0; i < 3; i++) {
+                sWins[i] += won[i];
+            }
         }
     }
     fclose(f);
+    if (again) {
+        save();
+    }
 }
 
 int portCardsBuilt(int* units) {
@@ -837,8 +849,13 @@ shown:
             portStateSyncPartyPress(PORT_PARTY_CARDS, b);
         }
         dispEntry(CAMERA_2D, 904.0f, 1, disp, NULL);
+        portUiTopNoticesOver();
     }
     return 1;
+}
+
+int portCardsHolds(void) { /* (port/field_windows.h) */
+    return sOwnLevel;
 }
 
 int portCardsAtTable(void) {
@@ -1642,6 +1659,7 @@ void portCardsFrame(void) {
     }
     if (sState != D_OFF) {
         dispEntry(CAMERA_2D, 904.0f, 1, disp, NULL);
+        portUiTopNoticesOver();
     }
     netSend(); /* (online, each in their own game: the other player's game shows it) */
 }

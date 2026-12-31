@@ -135,10 +135,31 @@ static const BattleUnit* cardUnit(int kind) {
     return NULL;
 }
 
+/* the word over a card's count: the Tattle Log page's "Defeated: %d" up to its number, a count of foes in every language
+   (the results card's "Defeated" is a lost fight) */
+static const char* countWord(char* out, size_t size) {
+    char* end;
+    snprintf(out, size, "%s", portTrGame("Defeated: %d"));
+    if ((end = strstr(out, "%d")) == NULL) {
+        end = out + strlen(out);
+    }
+    for (;;) {
+        if (end > out + 1 && (u8)end[-2] == 0x81 && ((u8)end[-1] == 0x40 || (u8)end[-1] == 0x46)) {
+            end -= 2; /* (the game's wide space and colon) */
+        } else if (end > out && (end[-1] == ' ' || end[-1] == ':')) {
+            end--;
+        } else {
+            break;
+        }
+    }
+    *end = '\0';
+    return out;
+}
+
 void portTlogCardDisp(int kind, float x, float y, int alpha, void* tpl) {
     const u32 seed = portRandState();
     const BattleUnit* u;
-    char key[80], num[16];
+    char key[80], num[16], word[64];
     const char* label;
     f32 l, t, r, b, w, sx;
     int n;
@@ -158,7 +179,7 @@ void portTlogCardDisp(int kind, float x, float y, int alpha, void* tpl) {
                    (u8)(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha));
     }
     /* right of the picture, on the card's margin (x + 252 .. x + 322): "Defeated" over the count */
-    label = portTrGame("Defeated");
+    label = countWord(word, sizeof(word));
     w = 0.5f * (f32)FontGetMessageWidth(label);
     sx = w > 64.0f ? 0.5f * 64.0f / w : 0.5f;
     winFontInit();

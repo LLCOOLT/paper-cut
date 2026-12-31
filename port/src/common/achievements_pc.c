@@ -648,6 +648,9 @@ static const Achievement kList[] = {
     {285, 50, T_BONUS, "legend_story", "Living Legend",
      "Finish the story on the Legend difficulty, from a new file to the end.", K_COUNTER, 1, "legend_story", 0,
      C_BATTLE, 0, ITEM_CRYSTAL_STAR},
+    /* --- 0.7.2: the Goomba King (pm64_bosses/goomba_king.c); not one of "all ten" --- */
+    {286, 10, T_BONUS, "pm64_boss_goomba_king", "Crowned No More", "Beat the Goomba King.", K_BIT, 0, "pm64_bosses", 11,
+     C_PM64, F_PM64, ITEM_COCONUT},
 };
 #define COUNT ((int)(sizeof(kList) / sizeof(kList[0])))
 
@@ -684,16 +687,19 @@ static char sPath[1024];        /* the file's record, "" with no save file */
 static char sFile[128];          /* for the page: "File 1 (Mario)" */
 static char sName[32];          /* the player's name the record is for */
 static int sFirstCheck;         /* the first check after a load: quiet */
+static int sLentListed;         /* ... in a mode that lends its kinds are listed in the log once, not at every look */
 static int* sOn;
 static int sGuest; /* the record is a co-op guest's (guestRecord) */
 
 /* the modes' counters (port/include/port/achievements.h), kept in the record as "c <key> <value>" */
 #define COUNTERS 192 /* (0.6.0: about 100 used) */
-static struct {
+typedef struct Counter {
     char key[24];
     int value;
-    int raised; /* raised since the record was loaded (portAchievementCounterAdd, _Max, _Bit) */
-} sCounters[COUNTERS];
+    int raised;      /* raised since the record was loaded (portAchievementCounterAdd, _Max, _Bit) */
+    int added, bits; /* ... by how much, or which bits: for a record that is read late (recordAgain) */
+} Counter;
+static Counter sCounters[COUNTERS];
 static int sCounterCount;
 static int sCountersChanged;
 
@@ -710,6 +716,8 @@ static int counterIndex(const char* key, int make) {
     snprintf(sCounters[sCounterCount].key, sizeof(sCounters[0].key), "%s", key);
     sCounters[sCounterCount].value = 0;
     sCounters[sCounterCount].raised = 0;
+    sCounters[sCounterCount].added = 0;
+    sCounters[sCounterCount].bits = 0;
     return sCounterCount++;
 }
 
@@ -783,6 +791,7 @@ void portAchievementCounterAdd(const char* key, int n) {
         return;
     }
     *v += n;
+    sCounters[counterIndex(key, 0)].added += n;
     counterChanged(key);
 }
 
@@ -802,6 +811,7 @@ void portAchievementCounterBit(const char* key, int bit) {
         return;
     }
     *v |= 1 << bit;
+    sCounters[counterIndex(key, 0)].bits |= 1 << bit;
     counterChanged(key);
 }
 
@@ -1371,7 +1381,9 @@ static void watchFrame(void) {
     mario = marioGetPtr();
     party = mario != NULL && mario->currPartySlotId[0] >= 0 ? partyGetPtr(mario->currPartySlotId[0]) : NULL;
     if ((party != NULL && party->runMode == 3) /* (its field move: partyDoWork) */ ||
-        (out == PM64_PARTNER_SUSHIE && portPm64Swimming()) || (out == PM64_PARTNER_BOW && portPm64BowVeil() > 0)) {
+        (out == PM64_PARTNER_SUSHIE && portPm64Swimming()) || (out == PM64_PARTNER_BOW && portPm64BowVeil() > 0) ||
+        /* (these two uses end in the frame of the press, so the run mode never shows them) */
+        (out == PM64_PARTNER_LAKILESTER && portPm64Carried()) || (out == PM64_PARTNER_WATT && portPm64WattHeld())) {
         portAchievementCounterBit("pm64_field", out);
     }
 }
@@ -1390,7 +1402,7 @@ static void backupPath(const char* path, char* out, size_t cap) {
 static int writeRecordTo(const char* path) {
     FILE* f;
     int i;
-    f = portFileWriteOpen(path, "w");
+    f = portRecordWriteOpen(path);
     if (f == NULL) {
         return 0;
     }
@@ -1551,6 +1563,13 @@ void portAchievementsCoopCopyKept(int slot) {
     fflush(stdout);
 }
 
+/* sFile for file n, for Paper Cut's own pages: UTF-8, the name in it too (the save has it in the game's letters) */
+static void fileLine(int n) {
+    char name[64];
+    portTextFromGame(sName, name, sizeof(name));
+    snprintf(sFile, sizeof(sFile), portTr("File %d (%s)"), n, name);
+}
+
 void portAchievementsFileLoaded(void) {
     sChapterFresh = 1;
     sBossHere = 0;
@@ -1560,7 +1579,7 @@ void portAchievementsFileLoaded(void) {
         sPath[0] = '\0';
         return;
     }
-    if (portReplayPlaying()) {
+    if (portReplayApart()) {
         /* a replay's start loaded into its recorded slot (replay.cpp), maybe another player's: not this file's
            play, so nothing of it read or written into the file's record */
         sPath[0] = '\0';
@@ -1571,7 +1590,7 @@ void portAchievementsFileLoaded(void) {
     snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
     snprintf(sPath, sizeof(sPath), "%s/Achievements/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
              (int)gp->lastSlot + 1);
-    snprintf(sFile, sizeof(sFile), portTr("File %d (%s)"), (int)gp->lastSlot + 1, sName);
+    fileLine((int)gp->lastSlot + 1);
     loadRecord();
 }
 
@@ -1661,6 +1680,44 @@ static int earnedCount(void) {
     return n;
 }
 
+/* sPath's record couldn't be read as it was asked for, and can be now */
+static void recordAgain(FILE* f, const char* path) {
+    static char earned[COUNT][sizeof(sEarned[0])];
+    static Counter counters[COUNTERS];
+    const int n = sCounterCount;
+    int i, whole, migrated = 0;
+    (void)f;
+    if (strcmp(path, sPath) != 0) {
+        return;
+    }
+    /* the record as it is, then what was earned and counted meanwhile on top of it */
+    memcpy(earned, sEarned, sizeof(earned));
+    memcpy(counters, sCounters, sizeof(counters));
+    memset(sEarned, 0, sizeof(sEarned));
+    sCounterCount = 0;
+    if (!readRecord(path, &whole, &migrated, NULL, 0)) {
+        memcpy(sEarned, earned, sizeof(earned)); /* (damaged: its backup is what there is, read already) */
+        memcpy(sCounters, counters, sizeof(counters));
+        sCounterCount = n;
+        return;
+    }
+    for (i = 0; i < COUNT; i++) {
+        if (sEarned[i][0] == '\0') {
+            memcpy(sEarned[i], earned[i], sizeof(sEarned[i]));
+        }
+    }
+    for (i = 0; i < n; i++) {
+        const Counter* c = &counters[i];
+        int* v = counterSlot(c->key, 1);
+        if (v != NULL) {
+            *v = c->bits != 0 ? *v | c->bits : c->added != 0 ? *v + c->added : c->value > *v ? c->value : *v;
+            sCounters[counterIndex(c->key, 0)].raised = c->raised;
+        }
+    }
+    sCountersChanged = 1;
+    portRecompAchRecordLoaded();
+}
+
 /* sPath's record, for sName */
 static void loadRecord(void) {
     char prev[1040], other[40];
@@ -1669,6 +1726,7 @@ static void loadRecord(void) {
     sCounterCount = 0;
     sCountersChanged = 0;
     sAdopted = 0;
+    portRecordBusy(sPath, "achievements", recordAgain); /* (there but not to be read now: its backup meanwhile) */
     found = readRecord(sPath, &whole, &migrated, other, sizeof(other));
     if (found && other[0] != '\0') {
         /* another name in it (a new game begun in the slot, a save put there, a renamed file): kept as this
@@ -1688,7 +1746,7 @@ static void loadRecord(void) {
             printf("[achievement] %s recovered from its backup (%d earned)\n", sPath, earnedCount());
             fflush(stdout);
         }
-        if (found) {
+        if (found && !portRecordHeld(sPath)) {
             /* (the damaged one kept aside as it was, for a look; written again whole below) */
             char aside[1040];
             snprintf(aside, sizeof(aside), "%s.damaged", sPath);
@@ -1704,6 +1762,10 @@ static void loadRecord(void) {
     /* (a kept co-op copy's: written again under the file's name; an older record's: under the numbers) */
     sCountersChanged = sAdopted || migrated > 0 || renamed || recovered || (found && !whole);
     sFirstCheck = 1;
+    sLentListed = 0;
+    printf("[achievement] record loaded: %d earned, %d counters%s\n", earnedCount(), sCounterCount,
+           found ? "" : recovered ? " (its backup)" : " (there was none)"); /* (for a player's report) */
+    fflush(stdout);
     portRecompAchRecordLoaded(); /* (Recomp Achievements: a save loaded, then what this file has earned) */
     {
         /* $TTYD_ACHIEVEMENT_TOAST=<n> or <id> (tests): achievement n's (or the one with that id's) toast shown as
@@ -1736,7 +1798,7 @@ void portAchievementsFrame(void) {
                 snprintf(sPath, sizeof(sPath), "%s/Achievements/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
                          atoi(test));
                 if (sName[0] != '\0') {
-                    snprintf(sFile, sizeof(sFile), portTr("File %d (%s)"), atoi(test), sName);
+                    fileLine(atoi(test));
                 } else {
                     snprintf(sFile, sizeof(sFile), portTr("File %d"), atoi(test)); /* (a booted map's: no name) */
                 }
@@ -1827,7 +1889,7 @@ void portAchievementsFrame(void) {
                     portAchievementBoard(5, s->v[PORT_STAT_PLAY_FRAMES]);
                 }
             }
-        } else if (sFirstCheck && !done && !portAchievementHidden(i)) {
+        } else if (sFirstCheck && !(lend && sLentListed) && !done && !portAchievementHidden(i)) {
             /* (one the page doesn't list, a Lab's that is off, isn't counted here either) */
             printf("[achievement] %s: %d of %d\n", kList[i].name, progress(&kList[i], &goal), goal);
             fflush(stdout);
@@ -1836,6 +1898,7 @@ void portAchievementsFrame(void) {
     if (!lend) {
         sFirstCheck = 0; /* (the first full look, with every kind) */
     }
+    sLentListed = lend;
     if (changed || sCountersChanged) {
         sCountersChanged = 0;
         save();

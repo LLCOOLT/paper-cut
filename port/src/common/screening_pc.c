@@ -17,19 +17,21 @@
 #include "port/replay.h"
 #include "port/screening.h"
 #include "port/settings.h"
+#include "port/shops_kept.h"
 #include "port/special_places.h"
+#include "port/speech.h"
 #include "port/statesync.h"
 #include "port/toggles.h"
+#include "port/walkers.h"
 #include "driver/camdrv.h"
 #include "driver/casedrv.h"
+#include "driver/fadedrv.h"
 #include "driver/hitdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
-#include "evt/evt_badgeshop.h"
-#include "evt/evt_johoya.h"
+#include "manager/evtmgr.h"
 #include "evt/evt_story.h"
-#include "evt/evt_yuugijou.h"
 #include "event.h"
 #include "party.h"
 #include "mario/mario.h"
@@ -96,9 +98,11 @@ static const Scene kScenes[] = {
     /* the prologue */
     {"pro_arrival", "The ship comes in", 0, 0, "STG0_03", 1, {"gor_00"}, .story = 2}, /* gor_00.c:6806 */
     {"pro_goombella", "Goombella in a corner", 0, 0, "STG0_04", 0, {"gor_00"},
-     .trig = {POS(0.0f, KEEP, -110.0f)}}, /* gor_00.c:6810, its walk check 2584 (z <= -100) */
+     .trig = {POS(-200.0f, KEEP, -110.0f)}}, /* gor_00.c:6810, its walk check 2584 (z <= -100): on the west quay, his
+                                                way from the pier (at x 0 it is the harbour's water) */
     {"pro_crump", "Lord Crump's X-Naut army", 0, 0, "STG0_05", 0, {"gor_00"},
-     .trig = {POS(0.0f, KEEP, -110.0f)}}, /* gor_00.c:6814, 2715 (z <= -100, x >= -25); the fight: home */
+     .trig = {POS(-20.0f, KEEP, -230.0f)}}, /* gor_00.c:6814, 2715 (z <= -100, x >= -25): on the square; the fight:
+                                               home */
     {"pro_charge", "The X-Nauts charge", 0, 0, "STG0_06", 0, {"gor_00"}}, /* gor_00.c:6828 */
     {"pro_stairs", "The stairs to the pedestal", 0, 0, "STG0_14", 0, {"tik_05"},
      .trig = {POS(0.0f, KEEP, -30.0f)}}, /* tik_05.c:3254, 652 (|x| < 130, z < 0) */
@@ -121,7 +125,8 @@ static const Scene kScenes[] = {
     {"ch1_frankly", "At Frankly's, after Chapter 1", 1, 1, "STG1_31", 0, {"gor_02"}},
     {"ch1_puni", "A Puni in the sewers", 1, 1, "STG1_32", 0, {"tik_04"},
      .trig = {POS(-250.0f, KEEP, KEEP)}}, /* tik_04.c:407, 225 (x >= -275) */
-    {"ch1_puni_plea", "A Puni asks for help", 1, 1, "STG1_33", 0, {"tik_03"}}, /* tik_03.c:602 */
+    {"ch1_puni_plea", "A Puni asks for help", 1, 1, "STG1_33", 0, {"tik_03"},
+     .trig = {POS(-380.0f, -150.0f, 20.0f)}}, /* tik_03.c:602 puni_soguu_3: it waits for him at x < -370, z >= 0 */
     {"ch1_puni_passage", "The secret passage", 1, 1, "STG1_34", 0, {"tik_03"},
      .trig = {TALK(NPC_GUIDE)}}, /* tik_03.c:215 guide_talk */
     {"ch1_puni_joins", "Punio joins", 1, 1, "STG1_35", 0, {"tik_03"},
@@ -209,7 +214,7 @@ static const Scene kScenes[] = {
     {"ch8_gloomtail", "Gloomtail", 8, 8, "STG8_04", 0, {"las_26"}}, /* las_26.c:540; the fight: home */
     {"ch8_chamber", "The Shadow Queen's chamber", 8, 8, "STG8_14_01", 0, {"las_28"}}, /* las_28.c:1413 */
     {"ch8_grodus", "Sir Grodus", 8, 8, "STG8_15", 0, {"las_28"},
-     .trig = {POS(-140.0f, KEEP, KEEP)}}, /* las_28.c:1419, 454 (x >= -160); the fight: home */
+     .trig = {POS(-140.0f, 0.0f, KEEP)}}, /* las_28.c:1419, 454 (x >= -160, y >= 0: up the steps); the fight: home */
     {"ch8_bowser", "Bowser drops in", 8, 8, "STG8_15", 1, {"las_28"}, .story = 399}, /* las_28.c:1419 koopa_evt */
     {"ch8_rises", "The Shadow Queen rises", 8, 8, "STG8_16", 0, {"las_29"}, .story = 400,
      .flags = SF_ANY}, /* las_29.c:3235 last_evt_1, the dark world's rooms, then her fight: home */
@@ -267,7 +272,7 @@ static void recordRead(void) {
     }
     sRecordRead = 1;
     recordPath(path, sizeof(path));
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &sRecordRead);
     if (f == NULL) {
         return;
     }
@@ -325,11 +330,14 @@ enum {
     SC_SPOT,  /* home: who plays, Mario's spot and his partners put back */
 };
 #define SHUT_FRAMES 24  /* the curtains closing */
+#define HOME_FRAMES 16  /* closing on the way home, within the room's own fade out */
 #define OPEN_FRAMES 40  /* and opening, on the scene and at home */
+#define FADE_WAIT 60    /* the curtains wait shut this long at most (the room's own fade in, Mario's place) */
 #define END_FREE 30     /* the scene played and Mario free this long: it is over */
 #define IDLE_FREE 600   /* free this long and nothing played: the scene didn't start here */
 #define HELD_PLAYED 120 /* Mario held this long by the room's events: its scene played (some scenes leave their
                            room before they move the story on: Peach's in Sir Grodus's office) */
+#define CASE_FREE 3600  /* the scene's own case still running with Mario free this long: not waited for any more */
 #define LEAVE_HOLD 60   /* {Z} held this long leaves */
 
 static int sPhase;
@@ -345,6 +353,10 @@ static int sFixed;      /* the early leave's controls and picture seen to */
 static int sLeftEarly;  /* home before the scene's end: Mario's keys and the picture's shape seen to */
 static int sHold;       /* the leave key's hold */
 static int sOpen = OPEN_FRAMES; /* frames of the curtains opening (OPEN_FRAMES: open) */
+static int sFadeWait;   /* frames they have waited shut */
+static int sCaseFree;   /* frames Mario has been free with the scene's own case running */
+static int sFalling;    /* Mario is in the water, on spikes or in a pit now */
+static int sFalls;      /* times that happened in the scene (none should: the log's, the tests') */
 static int sQuiet;      /* portScreeningLending reads 0 (the refusal's own check of the other modes) */
 static int sStep;       /* the scene's start steps done (Scene.trig) */
 static int sStepFree;   /* frames Mario has had the controls since the last step */
@@ -361,13 +373,11 @@ static struct {
     u8 words[WORDS_SIZE];
     PouchData pouch;
     NpcDeadInfo dead[64];
-    BadgeShopWork badgeShop;
-    PiantaParlorWork parlor;
-    InformantUnknown informant;
+    PortShopsKept shops;
     OSTime played;
     s32 story;
     int character;
-    int party[2];
+    PortWalkers walkers;
     Vec pos;
     f32 dir;
     char map[16];
@@ -394,20 +404,14 @@ static int inFence(int scene, const char* map) {
 
 static void snapTake(void) {
     MarioWork* mp = marioGetPtr();
-    PartyEntry* party;
+    portWalkersKeep(&sSnap.walkers); /* (first: a trade of places ends in it, and its look is in the words) */
     memcpy(sSnap.words, &gp->gsw0, sizeof(sSnap.words));
     memcpy(&sSnap.pouch, pouchGetPtr(), sizeof(PouchData));
     memcpy(sSnap.dead, fbatGetPointer()->deadInfo, sizeof(sSnap.dead));
-    memcpy(&sSnap.badgeShop, bdsw, sizeof(BadgeShopWork));
-    memcpy(&sSnap.parlor, yuwp, sizeof(PiantaParlorWork));
-    memcpy(&sSnap.informant, &_jdt.readFlags, sizeof(InformantUnknown));
+    portShopsKeep(&sSnap.shops);
     sSnap.played = gp->retraceLocalTime;
     sSnap.story = gp->gsw0;
     sSnap.character = mp->characterId;
-    party = partyGetPtr(marioGetPartyId());
-    sSnap.party[0] = party != NULL ? party->currentMemberId : mp->prevPartyMemberId[0];
-    party = partyGetPtr(marioGetExtraPartyId());
-    sSnap.party[1] = party != NULL ? party->currentMemberId : mp->prevPartyMemberId[1];
     sSnap.pos = mp->position;
     sSnap.dir = mp->displayDirection;
     snprintf(sSnap.map, sizeof(sSnap.map), "%s", gp->currentMapName);
@@ -420,9 +424,7 @@ static void snapPut(void) {
     memcpy(&gp->gsw0, sSnap.words, sizeof(sSnap.words));
     memcpy(pouchGetPtr(), &sSnap.pouch, sizeof(PouchData));
     memcpy(fbatGetPointer()->deadInfo, sSnap.dead, sizeof(sSnap.dead));
-    memcpy(bdsw, &sSnap.badgeShop, sizeof(BadgeShopWork));
-    memcpy(yuwp, &sSnap.parlor, sizeof(PiantaParlorWork));
-    memcpy(&_jdt.readFlags, &sSnap.informant, sizeof(InformantUnknown));
+    portShopsPut(&sSnap.shops);
     gp->retraceLocalTime = played > sSnap.played ? played : sSnap.played;
     statusWinForceUpdate();
 }
@@ -565,8 +567,12 @@ float portScreeningCurtain(void) {
         const float t = (float)sFrames / (float)SHUT_FRAMES;
         return t > 1.0f ? 1.0f : t;
     }
-    if (sPhase == SC_GOING || sPhase == SC_HOME) {
+    if (sPhase == SC_GOING) {
         return 1.0f;
+    }
+    if (sPhase == SC_HOME) { /* (closing over the scene's last picture while its room fades out) */
+        const float t = (float)sFrames / (float)HOME_FRAMES;
+        return t > 1.0f ? 1.0f : t;
     }
     if ((sPhase == SC_IN || sPhase == SC_SPOT || sPhase == SC_NONE) && sOpen < OPEN_FRAMES) {
         return 1.0f - (float)sOpen / (float)OPEN_FRAMES;
@@ -635,6 +641,9 @@ static void start(int i) {
     sLeftEarly = 0;
     sFixed = 0;
     sHold = 0;
+    sCaseFree = 0;
+    sFalling = 0;
+    sFalls = 0;
     map = kScenes[i].map != NULL ? kScenes[i].map : d->mapName;
     snprintf(sBero, sizeof(sBero), "%s",
              kScenes[i].map != NULL ? (kScenes[i].bero != NULL ? kScenes[i].bero : "")
@@ -686,15 +695,21 @@ static int stepRun(const Trig* t) {
         return 1;
     }
     if (t->kind == 'c') {
+        const CaseEntry* first = NULL;
         for (i = 0; i < portCaseCount(); i++) {
             CaseEntry* c = caseIdToPtr(i);
-            if (c != NULL && (c->flags & CASE_ENTRY_FLAG_IN_USE) && strcmp(c->hitObjName, t->what) == 0) {
-                c->flags |= CASE_ENTRY_FLAG_TRIGGERED; /* (caseMain starts its event, as when Mario meets it) */
-                printf("[screening] %s: the case on %s started\n", kScenes[sScene].key, t->what);
-                return 1;
+            /* (every case of the first one's kind there, as when Mario meets it: the pedestal has its glow's before
+               its scene's, and the glow's alone was started) */
+            if (c != NULL && (c->flags & CASE_ENTRY_FLAG_IN_USE) && strcmp(c->hitObjName, t->what) == 0 &&
+                (first == NULL || c->conditionId == first->conditionId)) {
+                c->flags |= CASE_ENTRY_FLAG_TRIGGERED; /* (caseMain starts its event) */
+                first = first != NULL ? first : c;
             }
         }
-        return 0;
+        if (first != NULL) {
+            printf("[screening] %s: the case on %s started\n", kScenes[sScene].key, t->what);
+        }
+        return first != NULL;
     }
     if (t->kind == 't') {
         NpcEntry* n = npcNameToPtr_NoAssert(t->what);
@@ -712,13 +727,44 @@ static int stepRun(const Trig* t) {
     return 1;
 }
 
+/* the scene a case started runs still (it may leave Mario his keys: Doopliss's first words, read for ten seconds,
+ * counted as a scene that didn't start). At most CASE_FREE frames of his having them with nothing to read */
+static int caseRuns(void) {
+    const Trig* t = sStep > 0 ? &kScenes[sScene].trig[sStep - 1] : NULL;
+    int i;
+    if (t == NULL || t->kind != 'c' || sCaseFree >= CASE_FREE) {
+        return 0;
+    }
+    for (i = 0; i < portCaseCount(); i++) {
+        const CaseEntry* c = caseIdToPtr(i);
+        if (c != NULL && (c->flags & CASE_ENTRY_FLAG_IN_USE) && strcmp(c->hitObjName, t->what) == 0 && c->evtId != 0 &&
+            evtCheckID(c->evtId)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Mario free in the scene: his keys his, no words up, the scene's own case over */
+static int sceneFree(void) {
+    if (!fieldFree() || portSpeechWindowUp()) {
+        sCaseFree = 0;
+        return 0;
+    }
+    if (caseRuns()) {
+        sCaseFree++;
+        return 0;
+    }
+    return 1;
+}
+
 /* 1 while a step is still to come */
-static int stepFrame(void) {
+static int stepFrame(int isFree) {
     const Scene* sc = &kScenes[sScene];
     if (sStep >= 2 || sc->trig[sStep].kind == 0) {
         return 0;
     }
-    sStepFree = fieldFree() ? sStepFree + 1 : 0;
+    sStepFree = isFree ? sStepFree + 1 : 0;
     if (sStepFree >= STEP_FREE && stepRun(&sc->trig[sStep])) {
         fflush(stdout);
         sStep++;
@@ -822,10 +868,12 @@ void portScreeningAreaReset(void) {
         sPhase = SC_IN;
         sFrames = 0;
         sOpen = 0;
+        sFadeWait = 0;
     } else if (sPhase == SC_HOME) {
         snapPut();
         printf("[screening] %s: home, the file put back%s\n", kScenes[sScene].key,
                sMoved ? " (the scene played)" : "");
+        printf("[screening] %s: Mario fell %d times\n", kScenes[sScene].key, sFalls);
         fflush(stdout);
         if (sMoved) {
             watchedNow(sScene);
@@ -835,6 +883,7 @@ void portScreeningAreaReset(void) {
         sPhase = SC_SPOT;
         sFrames = 0;
         sOpen = 0;
+        sFadeWait = 0;
     }
 }
 
@@ -856,17 +905,12 @@ int portScreeningLending(void) {
     return ROOM_HERE() ? PORT_LEND_MAP : 0;
 }
 
-/* home before the scene's end: its key-off and letterbox went with its room, not their undoing */
+/* home before the scene's end: its letterbox went with its room, not its undoing. (Mario's keys need nothing: the room
+ * change made him anew, and what holds them here is this room's own, his walk in from the door: given back for it, he was
+ * put on his seat, then at the door by the walk's end, and stood there for a second) */
 static void leftEarlyFix(void) {
     MarioWork* mp = marioGetPtr();
-    /* (left in the middle of a scene: its key-off and its letterbox went with its room, not their undoing) */
     CameraEntry* cam = camGetPtr(CAMERA_3D);
-    while (marioKeyOffChk() > 0) {
-        marioKeyOn();
-    }
-    while (marioCtrlOffChk() > 0) {
-        marioCtrlOn();
-    }
     if (cam != NULL) {
         cam->viewport[0] = 0.0f;
         cam->viewport[1] = 0.0f;
@@ -885,7 +929,7 @@ static void leftEarlyFix(void) {
         psndClearFlag(PSND_FLAG_SFX_WITH_BGM);
         sBattle = 0;
     }
-    printf("[screening] left early: the controls and the picture's shape back\n");
+    printf("[screening] left early: the picture's shape back\n");
     fflush(stdout);
     sFixed = 1;
 }
@@ -912,6 +956,8 @@ static void spotFrame(void) {
         }
         return;
     }
+    /* (47 of the 83 scenes put a partner of their own out, some a follower: Frankly, Punio) */
+    portWalkersPut(&sSnap.walkers, "the screening");
     if (strcmp(gp->currentMapName, sSnap.map) == 0) {
         PartyEntry* party;
         mp->position = sSnap.pos;
@@ -925,11 +971,6 @@ static void spotFrame(void) {
             }
         }
     }
-    for (i = 0; i < 2 && mp->characterId == 0; i++) {
-        if (sSnap.party[i] > 0 && mp->currPartySlotId[i] < 0) {
-            marioPartyEntry((PartyId)sSnap.party[i]);
-        }
-    }
     if (sLeftEarly && !sFixed) {
         leftEarlyFix(); /* (free before the 20th frame: the fix still to be seen to) */
     }
@@ -939,42 +980,70 @@ static void spotFrame(void) {
     sScene = -1;
 }
 
-/* tests: $TTYD_SCREENING_TEST=<scene> (its index or key) plays it once a game runs and Mario is free */
+/* tests: $TTYD_SCREENING_TEST=<scene>[,<scene>...] (index or key) plays each once a game runs and Mario is free */
 static void testFrame(void) {
-    static int sAsked, sFreeFor;
-    const char* env;
+    static const char* sNext;
+    static int sRead, sFreeFor;
+    char key[64];
+    size_t n;
     int i;
-    if (sAsked || !fieldFree()) {
+    if (!sRead) {
+        sRead = 1;
+        sNext = getenv("TTYD_SCREENING_TEST");
+    }
+    if (sNext == NULL || sNext[0] == '\0') {
+        return;
+    }
+    if (sPhase != SC_NONE || sAsk >= 0 || !fieldFree()) {
         sFreeFor = 0;
         return;
     }
     if (++sFreeFor < 120) {
         return; /* (two seconds of the controls first: the tests' first steps, not a scene, take the room's start) */
     }
-    env = getenv("TTYD_SCREENING_TEST");
-    if (env == NULL || env[0] == '\0') {
-        sAsked = 1;
-        return;
-    }
-    sAsked = 1;
+    sFreeFor = 0;
+    n = strcspn(sNext, ",");
+    snprintf(key, sizeof(key), "%.*s", (int)n, sNext);
+    sNext += n + (sNext[n] == ',');
     for (i = 0; i < SCENES; i++) {
-        if (strcmp(env, kScenes[i].key) == 0) {
+        if (strcmp(key, kScenes[i].key) == 0) {
             break;
         }
     }
     if (i == SCENES) {
-        i = atoi(env);
+        i = atoi(key);
     }
     printf("[screening] test: %s\n", portScreeningName(i));
     fflush(stdout);
     portScreeningRequest(i);
 }
 
+/* the water, spikes or a pit under Mario in a scene: a start step's place that has no floor for him */
+static void fallWatch(void) {
+    const MarioWork* mp = marioGetPtr();
+    const int now = mp->currMotionId == MARIO_MOTION_DAMAGE || mp->currMotionId == MARIO_MOTION_DAMAGE_TOGE ||
+                    mp->currMotionId == MARIO_MOTION_BOTTOMLESS;
+    if (now && !sFalling) {
+        sFalls++;
+        printf("[screening] %s: Mario falls (motion %d) at %.0f %.0f %.0f\n", kScenes[sScene].key, (int)mp->currMotionId,
+               mp->position.x, mp->position.y, mp->position.z);
+        fflush(stdout);
+    }
+    sFalling = now;
+}
+
 void portScreeningFrame(void) {
     testFrame();
     if (sOpen < OPEN_FRAMES && (sPhase == SC_IN || sPhase == SC_SPOT || sPhase == SC_NONE) && gp != NULL &&
         seqGetSeq() == SEQ_GAME && !seqCheckSeq()) {
-        sOpen++;
+        /* (shut until the room has faded in: opened under its black, they were half open once seen; and until Mario
+           is put where the scene starts) */
+        if (sOpen == 0 && sFadeWait < FADE_WAIT &&
+            (!fadeIsFinish() || (sPhase == SC_IN && sStep == 0 && kScenes[sScene].trig[0].kind == 'p'))) {
+            sFadeWait++;
+        } else {
+            sOpen++;
+        }
     }
     switch (sPhase) {
     case SC_NONE:
@@ -1013,13 +1082,16 @@ void portScreeningFrame(void) {
             start(sScene);
         }
         return;
-    case SC_IN:
+    case SC_IN: {
+        int isFree;
         if (gp == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq()) {
             return;
         }
         sFrames++;
+        fallWatch();
         sMoved |= gp->gsw0 != sStart;
-        if (!fieldFree() && ++sHeld >= HELD_PLAYED) {
+        isFree = sceneFree();
+        if (!isFree && ++sHeld >= HELD_PLAYED) {
             sMoved = 1;
         }
         if (sLeaveAsked) {
@@ -1028,15 +1100,19 @@ void portScreeningFrame(void) {
             goHome("left");
             return;
         }
-        if (stepFrame()) {
+        if (stepFrame(isFree)) {
             return; /* (its start's steps still to come: no end yet) */
         }
-        sFree = fieldFree() ? sFree + 1 : 0;
+        sFree = isFree ? sFree + 1 : 0;
         if (sMoved && sFree >= END_FREE) {
             goHome("the scene is over");
         } else if (!sMoved && sFree >= IDLE_FREE) {
             goHome("the scene didn't start");
         }
+        return;
+    }
+    case SC_HOME:
+        sFrames++; /* (the curtains closing) */
         return;
     case SC_SPOT:
         if (gp == NULL || seqGetSeq() == SEQ_TITLE || seqGetSeq() == SEQ_LOAD) {

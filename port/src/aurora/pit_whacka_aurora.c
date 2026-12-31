@@ -31,6 +31,7 @@
 #include "port/postgame_extra.h"
 #include "port/online.h"
 #include "port/replay.h"
+#include "port/room_visit.h"
 #include "port/settings.h"
 void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture (keeps the pointer) */
 #include "battle/battle.h"
@@ -400,6 +401,7 @@ static BattleUnitSetup sUnit;
 static PointDropData sNoDrops[1];
 static int sState; /* 0 none, 1 waiting on the floor, 2 fighting, 3 beaten this visit */
 static char sMap[16];
+static unsigned int sVisit;
 static int sArmed; /* Bonetail had fallen before this visit */
 
 /* in: his name; out: 1 when the battle is set */
@@ -753,9 +755,8 @@ void portPitWhackaFrame(void) {
     if (gp->inBattle || seqCheckSeq()) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         /* a new room: Whacka waits if Bonetail fell before this visit */
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
         sArmed = strcmp(sMap, "jon_06") == 0 && swByteGet(GSW_JON_FLOOR) == FLOOR_100 &&
                  swGet(GSWF_JON_BONETAIL_DEFEATED) && swByteGet(GSW_MUJ00_WHACKA_BUMPS) >= WHACKA_GONE;
         sState = 0;

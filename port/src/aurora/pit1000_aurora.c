@@ -250,7 +250,7 @@ static unsigned sSeed;
 static Uint64 sStartedAt;
 static unsigned long long sMsBefore;
 static PouchData sSavedPouch;
-static int sPouchSaved, sSavedParty;
+static int sPouchSaved;
 static char sReturnMap[16];
 static Vec sReturnPos;
 static int sReturnAsked;
@@ -418,12 +418,11 @@ static void keepRun(int next) {
     free(s);
 }
 
-/* the file's pouch, partner out and Paper Mario 64 partners kept; the run plays on a copy */
+/* the file's pouch, partner out (port/walkers.h) and Paper Mario 64 partners kept; the run plays on a copy */
 static void lend(void) {
     portMembersLend("the Pit of 1000", PORT_LEND_OWN);
     sSavedPouch = *pouchGetPtr();
     sPouchSaved = 1;
-    sSavedParty = marioGetParty(); /* (the partner, 1-7, 0 none; marioGetPartyId is a party slot) */
     portPm64JoinHold(1); /* (a partner the run's pick brings isn't a join of the story's) */
 }
 
@@ -523,7 +522,7 @@ static void continueNow(void) {
     free(s);
 }
 
-static void restore(int goHome) {
+static void restore(void) {
     pit1000RulesClear();
     pit1000CardClose();
     rogueDraftClose();
@@ -537,12 +536,6 @@ static void restore(int goHome) {
         fflush(stdout);
     }
     portPm64JoinHold(0);
-    if (goHome) {
-        marioPartyKill();
-        if (sSavedParty > 0) {
-            marioPartyEntry((PartyId)sSavedParty); /* (the file's partner out again, as before the run) */
-        }
-    }
 }
 
 /* the results screen (port/include/port/results.h): Retry a new run, Next (left and kept) continues it */
@@ -646,7 +639,7 @@ static void endRun(int result, int goHome) {
         __atomic_store_n(&sLostOver, 1, __ATOMIC_SEQ_CST);
     }
     __atomic_store_n(&sActive, 0, __ATOMIC_SEQ_CST);
-    restore(goHome);
+    restore();
     if (goHome && gp != NULL) {
         sReturnAsked = 1;
         marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
@@ -1089,7 +1082,7 @@ PORT_HOOK_LIST
 void portPit1000FileGone(void) {
     endRun(PIT1000_LEFT, 0); /* (kept from its last save, as at the title) */
     if (sPouchSaved) {
-        restore(0);
+        restore();
     }
     sReturnAsked = 0;
     __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);

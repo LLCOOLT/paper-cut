@@ -106,6 +106,8 @@ void portBoardRunFrame(void);
 int portBoardRunState(void);
 int portBoardRunBoard(void);
 unsigned portBoardRunFrames(void);
+/* why its start was refused (English), or NULL: an armed run's is asked for again on the next free frame */
+const char* portBoardRunWhy(void);
 
 #ifdef __cplusplus
 }

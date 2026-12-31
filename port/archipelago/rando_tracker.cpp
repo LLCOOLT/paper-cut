@@ -129,7 +129,7 @@ void whyInputs(const ttyd_rando::Options& o, const std::vector<ttyd_rando::Place
   if (sWhyIn && sWhyIn->held == held && sWhyIn->found == found && sWhyIn->placements.size() == placements.size() &&
       sWhyIn->o.seed == o.seed && sWhyIn->o.extra == o.extra && sWhyIn->o.tricks == o.tricks &&
       sWhyIn->o.logicLevel == o.logicLevel && sWhyIn->o.entrances == o.entrances && sWhyIn->o.logic == o.logic &&
-      sWhyIn->o.finds == o.finds && sWhyIn->o.designs == o.designs) {
+      sWhyIn->o.finds == o.finds && sWhyIn->o.designs == o.designs && sWhyIn->o.common == o.common) {
     return; // (the same state: the answers stand)
   }
   auto in = std::make_shared<WhyInputs>();
@@ -457,11 +457,17 @@ std::string playedPath() { return std::string(portSettingsUserPath()) + "/random
 
 // one line a seed and file: first <tab> last <tab> link <tab> open <tab> slot <tab> chapters <tab> stars <tab>
 // finished <tab> seconds
+void playedWrite();
+
+// (one that is there and can't be read now is asked for again, and what was played meanwhile stays, the newest)
 void playedRead() {
   if (sPlayedRead) return;
-  sPlayedRead = true;
-  FILE* f = portFopen(playedPath().c_str(), "r");
+  int read = 0;
+  FILE* f = portKeptOpen(playedPath().c_str(), "r", &read);
+  sPlayedRead = read != 0;
   if (f == nullptr) return;
+  const std::vector<PortRandoPlayed> newer = std::move(sPlayed);
+  sPlayed.clear();
   char line[400];
   while (std::fgets(line, sizeof(line), f) != nullptr) {
     if (line[0] == '#') continue;
@@ -471,10 +477,18 @@ void playedRead() {
                     &p.chapters, &p.stars, &p.finished, &p.seconds) == 9) {
       std::snprintf(p.first, sizeof(p.first), "%s", first);
       std::snprintf(p.link, sizeof(p.link), "%s", link);
-      sPlayed.push_back(p);
+      if (std::none_of(newer.begin(), newer.end(), [&p](const PortRandoPlayed& n) {
+            return std::strcmp(n.link, p.link) == 0 && n.slot == p.slot;
+          })) {
+        sPlayed.push_back(p);
+      }
     }
   }
   std::fclose(f);
+  if (!newer.empty()) {
+    sPlayed.insert(sPlayed.end(), newer.begin(), newer.end());
+    playedWrite();
+  }
 }
 
 void playedWrite() {

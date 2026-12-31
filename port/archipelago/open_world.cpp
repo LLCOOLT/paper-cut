@@ -18,6 +18,9 @@
 #include "port/side_jobs.h"
 #include "port/tr.h"
 
+extern "C" void portSaveStateNotice(const char* text); // (a notice over the picture: savestate_aurora.c)
+
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -101,6 +104,7 @@ const bool sFindNames = [] {
 struct Made {
   ttyd_rando::Options o;
   bool ok = false, tried = false;
+  unsigned plans = 0; // (gPlansKept as it was tried)
   std::map<int, int64_t> byLocation; // kTtydApLocations index -> Archipelago item
   std::map<int, int64_t> stock;      // a shelf's stock once its find is sold (none: the disc's)
 } sMade;
@@ -124,16 +128,21 @@ const Made& made() {
   const ttyd_rando::Options& m = sMade.o;
   if (sMade.tried && m.seed == o.seed && m.pools == o.pools && m.goalStars == o.goalStars && m.goalShines == o.goalShines && m.pcLogic == o.pcLogic &&
       m.logicLevel == o.logicLevel && m.tricks == o.tricks && m.extra == o.extra && m.entrances == o.entrances &&
-      m.finds == o.finds && m.designs == o.designs) {
+      m.finds == o.finds && m.designs == o.designs && (sMade.ok || sMade.plans == ttyd_rando::gPlansKept)) {
     return sMade;
   }
   sMade = Made();
   sMade.o = o;
   sMade.tried = true;
+  sMade.plans = ttyd_rando::gPlansKept;
   const ttyd_rando::Result r = ttyd_rando::generate(o);
   sMade.ok = r.ok;
   if (!r.ok) {
     portApLog("open world: seed %s: %s", seed.c_str(), r.error.c_str());
+    // (a file loaded another way than at the file select, which asks: Continue, a warp, a start for its run)
+    portSaveStateNotice(portRandoPlanHere(seed.c_str())
+                            ? portTr("This file's randomizer could not be started: it plays without it now.")
+                            : portTr("This file's plan isn't on this device: paste its plan code in Plan your own."));
     return sMade;
   }
   for (const ttyd_rando::Placement& p : r.placements) sMade.byLocation[p.location] = p.item;
@@ -200,6 +209,10 @@ std::vector<const void*> sTenCoinWords;
 // A partner's place or a black chest whose scene gives the apworld's "10 Coins" (as the game's coin, through
 // the scene's own variables): the coin it gives next is worth ten (portOpenTenCoinsNext)
 bool sTenCoinsNext;
+
+// The same of the classic randomizer's run (ttyd_ap.cpp): its words, and the places' saved flags
+std::vector<const void*> sRunTenCoinWords;
+std::vector<int> sRunTenCoinFlags;
 
 bool tenCoins(int64_t item) { return std::strcmp(ttyd_rando::itemName(item), "10 Coins") == 0; }
 
@@ -451,8 +464,24 @@ int portOpenItemPlaceFound(int rom) {
   return 0;
 }
 
+void portOpenRunTenCoins(const int* flags, int count) {
+  sRunTenCoinFlags.assign(flags, flags + count);
+  sRunTenCoinWords.clear();
+}
+
+void portOpenRunTenCoinsWord(const void* word) {
+  if (word == nullptr) {
+    sRunTenCoinWords.clear();
+  } else {
+    sRunTenCoinWords.push_back(word);
+  }
+}
+
 int portOpenCoinsAt(int gswf) {
-  if (!portOpenOn() || gswf < 0) return 1;
+  if (gswf < 0) return 1;
+  if (!portOpenOn()) {
+    return std::find(sRunTenCoinFlags.begin(), sRunTenCoinFlags.end(), gswf) != sRunTenCoinFlags.end() ? 10 : 1;
+  }
   const Made& m = made();
   if (!m.ok) return 1;
   // the place whose saved flag this is (as ttyd_ap.cpp's placeByFlag finds a pickup's); its item the
@@ -466,8 +495,8 @@ int portOpenCoinsAt(int gswf) {
 }
 
 int portOpenTenCoinsWord(const void* word) {
-  if (word == nullptr || !portOpenOn()) return 0;
-  for (const void* w : sTenCoinWords) {
+  if (word == nullptr) return 0;
+  for (const void* w : portOpenOn() ? sTenCoinWords : sRunTenCoinWords) {
     if (w == word) return 1;
   }
   return 0;
@@ -499,9 +528,18 @@ int portOpenFindPlaced(int rom) {
 
 int portOpenDazzleItem(int n) {
   const Made& m = made();
-  for (const auto& [index, item] : m.byLocation) {
-    const TtydApLocation& l = kTtydApLocations[index];
-    if (l.gswType == 0 && l.gswOffset == 1726 && l.gswValue == n + 1) return romOf(item);
+  for (const TtydApLocation& l : kTtydApLocations) {
+    if (l.gswType != 0 || l.gswOffset != 1726 || l.gswValue != n + 1) continue;
+    const auto it = m.byLocation.find(int(&l - kTtydApLocations));
+    // (a place the seed left as it is has the game's own badge: with nothing there 0.7.1's list ended at it)
+    const int rom = it != m.byLocation.end() ? romOf(it->second) : 0;
+    static unsigned told; // (once a place)
+    if (rom == 0 && !(told >> n & 1u)) {
+      told |= 1u << n;
+      std::printf("[randopool] Dazzle's place %d is the game's own (%s)\n", n + 1,
+                  it != m.byLocation.end() ? "no item of the game's there" : "not in the seed");
+    }
+    return rom != 0 ? rom : l.vanilla;
   }
   return 0;
 }

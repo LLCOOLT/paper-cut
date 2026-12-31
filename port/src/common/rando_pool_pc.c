@@ -99,6 +99,9 @@ void portRandoPoolNewFile(void) {
     for (i = PORT_GSWF_RANDO_RUN_FIRST; i <= PORT_GSWF_RANDO_RUN_LAST; i++) {
         swClear(i);
     }
+    for (i = PORT_GSWF_RANDO_DAZZLE_FIRST; i <= PORT_GSWF_RANDO_DAZZLE_LAST; i++) {
+        swClear(i);
+    }
     if (sRunFinds == 0 && !sRunPm64Gate) {
         return;
     }
@@ -195,6 +198,97 @@ int portRandoPoolDazzle(int n) {
         return 0;
     }
     return portOpenOn() ? portOpenDazzleItem(n) : sRunDazzle[n];
+}
+
+#define DAZZLE_GIVEN_GSW (PORT_GSW_AP_LOCATIONS_FIRST + 26) /* 1726: how many were given (ap_native_game_pc.c's) */
+#define FLAG_DAZZLE(n) (PORT_GSWF_RANDO_DAZZLE_FIRST + (n))
+_Static_assert(FLAG_DAZZLE(14) <= PORT_GSWF_RANDO_DAZZLE_LAST, "rando_pool: Dazzle's flags");
+static const unsigned char kDazzlePrice[15] = {1, 2, 3, 4, 4, 4, 5, 6, 6, 7, 8, 10, 10, 15, 15};
+static int sDazzlePick = -1;
+
+/* the rewards taken, a bit each. The count is the older word: a file from before the flags (or played in 0.7.1 since)
+ * has more counted than marked, and took those in order, so the first ones not marked are taken too */
+static unsigned dazzleTaken(void) {
+    unsigned bits = 0;
+    int n, marked = 0;
+    const int given = swByteGet(DAZZLE_GIVEN_GSW);
+    for (n = 0; n < 15; n++) {
+        if (swGet(FLAG_DAZZLE(n))) {
+            bits |= 1u << n;
+            marked++;
+        }
+    }
+    for (n = 0; n < 15 && marked < given; n++) {
+        if (!(bits & (1u << n))) {
+            bits |= 1u << n;
+            marked++;
+        }
+    }
+    return bits;
+}
+
+int portRandoDazzleTaken(int n) {
+    return gp != NULL && n >= 0 && n < 15 && (dazzleTaken() >> n & 1u);
+}
+
+int portRandoDazzleRow(int row, int* item, int* price) {
+    int n;
+    unsigned taken;
+    if (gp == NULL || row < 0) {
+        return -1;
+    }
+    taken = dazzleTaken();
+    for (n = 0; n < 15; n++) {
+        const int it = taken >> n & 1u ? 0 : portRandoPoolDazzle(n);
+        if (it > 0 && row-- == 0) {
+            if (item != NULL) {
+                *item = it;
+            }
+            if (price != NULL) {
+                *price = kDazzlePrice[n];
+            }
+            return n;
+        }
+    }
+    return -1;
+}
+
+int portRandoDazzleLeft(void) {
+    int n = 0;
+    while (portRandoDazzleRow(n, NULL, NULL) >= 0) {
+        n++;
+    }
+    return n;
+}
+
+void portRandoDazzlePick(int row) {
+    sDazzlePick = portRandoDazzleRow(row, NULL, NULL);
+}
+
+int portRandoDazzleTake(int item) {
+    int row, it, price, n, want = -1, cost = 0;
+    unsigned taken;
+    for (row = 0; (n = portRandoDazzleRow(row, &it, &price)) >= 0; row++) {
+        if (it == item && (want < 0 || n == sDazzlePick)) {
+            want = n;
+            cost = price;
+        }
+    }
+    sDazzlePick = -1;
+    if (want < 0) {
+        return 0;
+    }
+    taken = dazzleTaken() | 1u << want;
+    for (n = 0, it = 0; n < 15; n++) {
+        if (taken >> n & 1u) {
+            swSet(FLAG_DAZZLE(n));
+            it++;
+        }
+    }
+    swByteSet(DAZZLE_GIVEN_GSW, it);
+    printf("[randopool] Dazzle's reward %d (item 0x%X, %d Star Pieces) taken, %d in all\n", want + 1, (unsigned)item, cost, it);
+    fflush(stdout);
+    return 1;
 }
 
 int portRandoPoolStars(void) {
@@ -463,6 +557,7 @@ const char* portRandoPoolLogName(int item) {
 /* --- the Crystal Stars --- */
 
 static int sStarItem; /* what the star scene now playing gave instead of its star */
+static char sStarLine[360]; /* an Archipelago seed's: the scene's line, in the game's encoding ("" by sStarItem) */
 
 /* a thing the scene hands over with no refusal: into the bag, else into storage */
 static void giveSure(int item) {
@@ -482,11 +577,67 @@ static void giveSure(int item) {
     pouchAddCoin(itemDataTable[item].sell_price);
 }
 
+/* the name of the seed's item at an Archipelago place, in the game's encoding: another world's with whose it is, this
+ * slot's own as the game has it. Asked before the give (a progressive item: the tier it gives); given earlier, a
+ * progressive one's first tier (the next one isn't what came) */
+static void apStarName(long long place, int item, int before, char* out, size_t size) {
+    const char* remote = item == PORT_AP_ROM_REMOTE ? portApPlaceRemoteName(place) : NULL;
+    char utf8[96] = "";
+    if (remote != NULL) {
+        snprintf(out, size, "%s", remote);
+    } else if (item == PORT_AP_ROM_TEN_COINS) {
+        snprintf(out, size, "%s", portTrGame("10 Coins"));
+    } else if (before && portApProgressiveItem(item) != item) {
+        snprintf(out, size, "%s", portItemNameText(item));
+    } else {
+        portApItemShown(item, utf8, (int)sizeof(utf8));
+        portTextForGame(utf8, out, size);
+    }
+}
+
+/* An Archipelago seed's Star Shuffle (docs/ARCHIPELAGO.md): another star or anything else at this place. The scene gave
+ * the chapter's own star all the same, the seed's never came and the place was never checked. 0: the chapter's own star
+ * is there, the scene's to give as ever. The place is asked whether it is done first and only asked what it holds
+ * (portApNativePlaceHolds): one checked before with no room for its item has it from the server, still to come. An older
+ * save, from before the scene, has this slot's own item there from the server already (the place then holds another
+ * world's for the game to give): checked again, and said so */
+static int apStarPlace(int chapter) {
+    const long long place = portApNativePlaceOf(PORT_AP_PLACE_STAR, chapter);
+    const int before = portApNativePlaceDone(place);
+    const int item = portApNativePlaceHolds(place);
+    char name[256];
+    int given, had;
+    if (item <= 0 || item == ITEM_DIAMOND_STAR + chapter - 1) {
+        return 0;
+    }
+    had = !before && item != PORT_AP_ROM_REMOTE && portApNativePlaceItem(place) == PORT_AP_ROM_REMOTE;
+    apStarName(place, item, before || had, name, sizeof(name));
+    given = before ? 1 : portApNativePlaceGive(place);
+    snprintf(sStarLine, sizeof(sStarLine),
+             portTrGame(given == 2 ? "No room for %s: it comes once there's room."
+                        : had      ? "You already have %s."
+                                   : "You got %s!"),
+             name);
+    printf("[ap] chapter %d's Crystal Star place: %s 0x%X%s\n", chapter,
+           before ? "checked already, nothing given again:"
+           : had  ? "the server gave it already:"
+                  : "the seed's item",
+           (unsigned)item,
+           given == 2 ? " (no room)" : "");
+    fflush(stdout);
+    return 1;
+}
+
 int portEvtRandoStarPlace(EventEntry* event, int isFirstCall) {
     const int chapter = (int)evtGetValue(event, event->args[0]);
     int item = 0;
     (void)isFirstCall;
     sStarItem = 0;
+    sStarLine[0] = '\0';
+    if (chapter >= 1 && chapter <= 7 && portApNativeOn() && apStarPlace(chapter)) {
+        evtSetValue(event, event->args[1], 1);
+        return EVT_RETURN_DONE;
+    }
     if (chapter >= 1 && chapter <= 7 && portRandoPoolStars()) {
         item = portOpenStarPlaceItem(chapter);
     }
@@ -501,7 +652,7 @@ int portEvtRandoStarPlace(EventEntry* event, int isFirstCall) {
 }
 
 const char* portRandoPoolMsg(const char* tag) {
-    static char text[256];
+    static char text[sizeof(sStarLine) + 32];
     static const char* const kGot[7] = {"stg1_gon_33_18", "stg2_mri_e25_03", "stg3_tou_475", "stg4_jin_39",
                                         "stg5_dou_29_01", "stg6_pik_20", "stg7_aji_42_02"};
     unsigned item = 0;
@@ -522,11 +673,14 @@ const char* portRandoPoolMsg(const char* tag) {
         snprintf(text, sizeof(text), portTrGame("A partner from %s, who joins once it is linked."), game);
         return text;
     }
-    for (i = 0; sStarItem != 0 && i < 7; i++) {
-        if (strcmp(tag, kGot[i]) == 0 && portRandoPoolStars()) {
+    for (i = 0; (sStarLine[0] != '\0' || sStarItem != 0) && i < 7; i++) {
+        if (strcmp(tag, kGot[i]) == 0 && (sStarLine[0] != '\0' || portRandoPoolStars())) {
             char line[160];
-            snprintf(line, sizeof(line), portTrGame("You got %s!"), portItemNameText(sStarItem));
-            snprintf(text, sizeof(text), "<system>\n%s\n<k>", line);
+            if (sStarLine[0] == '\0') {
+                snprintf(line, sizeof(line), portTrGame("You got %s!"), portItemNameText(sStarItem));
+            }
+            /* (a line too wide for the window, a long name of another world's, is broken as it opens: msgdrv.c) */
+            snprintf(text, sizeof(text), "<system>\n%s\n<k>", sStarLine[0] != '\0' ? sStarLine : line);
             return text;
         }
     }

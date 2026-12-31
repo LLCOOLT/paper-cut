@@ -12,6 +12,7 @@
  * once and an item that hops out of the ground. Near the spot a notice says the X is close. Once a week. */
 #include "port/b2_adventure.h"
 #include "port/open_world.h"
+#include "port/room_visit.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -287,6 +288,7 @@ int portTreasureSpotsOpen(void) {
 
 void portTreasureMapsFrame(void) {
     static char sMap[16];
+    static unsigned int sVisit;
     MarioWork* mario;
     float dx, dz, d;
     int motion;
@@ -302,8 +304,7 @@ void portTreasureMapsFrame(void) {
     if (gp->inBattle || seqCheckSeq()) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         sSpotHere = -2; /* (found once Mario is free in the room) */
     }
     if (!mapHeld()) {

@@ -7,6 +7,7 @@
  * byline. The job taken and each one's shot and paid marks are the file's own (PORT_SJ_PHOTO_JOB,
  * PORT_SJF_PHOTO_*). */
 #include "port/open_world.h"
+#include "port/room_visit.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -269,11 +270,12 @@ static const int kSpots[][3] = {{120, 0, 330}, {250, 0, 480}};
 
 void portPhotoJobsFrame(void) {
     static char sMap[16];
+    static unsigned int sVisit;
     static int sAsked, sWas;
-    const int on = portSideJobOn(KEY) && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS;
+    const int on = portSideJobOn(KEY) && portStoryReached(STORY_STG1_00_PETAL_MEADOWS);
     NpcEntry* npc;
     int i;
-    if (on && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS) {
+    if (on && portStoryReached(STORY_STG1_00_PETAL_MEADOWS)) {
         static unsigned sTick;
         if ((++sTick % 300) == 0) {
             portDiscoverReady("photo_jobs");
@@ -284,8 +286,7 @@ void portPhotoJobsFrame(void) {
     if (gp->inBattle || seqCheckSeq() || marioStGetSystemLevel() != 0) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         sAsked = 0;
     }
     if (strcmp(sMap, "gor_01") != 0) {

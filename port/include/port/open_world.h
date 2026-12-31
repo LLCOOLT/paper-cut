@@ -58,7 +58,7 @@ enum {
     PORT_OPEN_FLAG_AP = 2,                 /* an Archipelago file: the server's seed (portOpenApFile) */
     PORT_OPEN_FLAG_STORAGE = 0x1C,         /* the Glitz Pit's storage room's own step ahead of the story, from 146 */
     PORT_OPEN_FLAG_STORAGE_SHIFT = 2,
-    PORT_OPEN_FLAG_OTHER_DAY = 0x20,       /* a daily seed's file begun with other choices than the day's */
+    PORT_OPEN_FLAG_OTHER_DAY = 0x20,       /* a daily seed's file begun, or played on, with other choices than the day's */
     PORT_OPEN_STAGE = 3,                   /* this build's stage (PORT_OPEN_VERSION): chapters 1 to 8 */
     /* this build's logic (PORT_OPEN_LOGIC, ttyd_rando::Options::pcLogic): 0 before the
      * one-way trips (a file from then keeps its placements), 1 with them, 2 with the eaten
@@ -93,6 +93,19 @@ int portOpenOn(void);
 const char* portOpenFileSeed(void);
 /* its goal: the Crystal Stars it asks for (0: all of its stage's, a Shine Sprite hunt, or not one) */
 int portOpenFileGoal(void);
+
+/* The plan a seed names ("Plan your own": a text that ends in "~<id>"), which the seed can't be made without
+ * (ttyd_rando.cpp). A save has it in its block, so the file plays on as it was made wherever it is taken:
+ * whether it is on this device (1 too for a seed that names none; seed: its text, or a permalink) */
+int portRandoPlanHere(const char* seed);
+/* the text that names the seed of slot's file on the card: an open-world file's seed, else the permalink its block has
+ * ("": none, or an Archipelago file's, whose seed is the server's) */
+const char* portOpenSlotSeed(int slot);
+/* a block's plan kept on this device, when it isn't yet (gPortCardPlanLoaded's) */
+void portRandoPlanTake(const char* block);
+/* the file select: slot's file names a plan that isn't here, nor in its block. 1: said so, it isn't loaded; chosen
+ * again it is, without its randomizer (open_world_pc.c) */
+int portOpenPlanAsks(int slot);
 /* its Shine Sprite hunt: the Shine Sprites that open the Thousand-Year Door (0: none, the Crystal Stars), and those
  * found so far (the places holding one on its seed whose flags are set: spent ones count) */
 int portOpenFileShineGoal(void);
@@ -110,8 +123,11 @@ int portOpenStoryPeek(int raw);
 /* The story's moment `story` reached ("after chapter 4": haven_rivals.h's PORT_HAVEN_AFTER_CH4), for what opens with
  * the story: in an open-world file by the chapter it belongs to, whichever room Mario is in (the room's own story
  * says nothing of the other chapters: tik_07 reads chapter 7's start, 351, with no chapter done). A moment past a
- * chapter's last scene in its own rooms (Rogueport's scenes after it) counts once that chapter is done. Any other
- * file: the story at or past it. Changes nothing. */
+ * chapter's last scene in its own rooms (Rogueport's scenes after it) counts once that chapter is done, and Petal
+ * Meadows' first (STORY_STG1_00_PETAL_MEADOWS, "the prologue is over") from the open world's start. Any other
+ * file: the story at or past it. Changes nothing.
+ * Whatever is not the room's own (a menu, a map, a name, a feature that opens with the story) asks this, never
+ * swByteGet(GSW_STORY_PROGRESS) or swStoryPeek: those are the story of the room Mario is in (GitHub #157). */
 int portStoryReached(int story);
 /* The same for a table that says "after chapter N" by the next chapter's first value (71, STORY_STG2_00_BOGGLY_WOODS,
  * for chapter 1): in an open-world file that value is the next chapter's own, begun or not, so chapter N done counts
@@ -186,6 +202,8 @@ int portOpenProgressiveItem(int item);
  * (join); join returns 1 to leave it out (not found yet in this file) */
 int portOpenPartyLeft(int partner);
 int portOpenPartyJoin(int partner);
+/* asked before that join, in any file: 1 if a scene had only sent partner away, 0 for a new one */
+int portOpenPartyBack(int partner);
 /* mario_pouch.c, pouchGetStarStone: the Star Power maximum by the stars
  * Mario has; the goal reached */
 void portOpenStarStone(void);
@@ -269,6 +287,9 @@ int portOpenStarsIn(void);
 /* chapter's Crystal Star scene has played on this file (its story): with stars found anywhere (port/rando_pool.h) a
  * star held says nothing of the chapter */
 int portOpenChapterStarDone(int chapter);
+/* the file's Crystal Stars may lie anywhere: its own pool's, or an Archipelago slot's file, open or in the story's order
+ * (its seed's stars shuffled or not): portOpenChapterStarDone says a chapter is done there, a star held doesn't */
+int portOpenStarsAnywhere(void);
 /* the Archipelago item at a place (kTtydApLocations index) of the file's seed, a test's $TTYD_OPEN_PLACE over it; -1
  * the place's own (open_world.cpp) */
 long long portOpenPlacedAt(int location);
@@ -360,6 +381,12 @@ void portOpenPrepareItems(void);
  * open-world file's seed put the apworld's "10 Coins" (its words hold the game's coin), 1 otherwise
  * (port/archipelago/open_world.cpp) */
 int portOpenCoinsAt(int gswf);
+
+/* the same for the classic randomizer's run (ttyd_ap.cpp), in a file that isn't an open-world one: the saved flags
+ * of the places its seed put "10 Coins" at, and each script word of the area linked now that holds them (NULL: a new
+ * area, none yet) */
+void portOpenRunTenCoins(const int* flags, int count);
+void portOpenRunTenCoinsWord(const void* word);
 
 /* 1 when word is a script word of the area linked now that this open-world file's seed wrote the apworld's
  * "10 Coins" into (as the game's coin): the coin a script gives there (evt_item_entry's, evt_pouch_add_item's,

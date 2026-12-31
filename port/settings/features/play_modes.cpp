@@ -8,8 +8,10 @@
 #include "port/overlay_place.h"
 #include "port/pause_forms.h"
 #include "port/playmodes.h"
+#include "port/practice_tools.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/statesync.h"
 #include "port/tr.h"
 #include "../settings_ui.h"
 
@@ -74,6 +76,7 @@ void chapterSection(int inGame) {
   } else if (!portChapterSelectUnlocked()) {
     hint("It opens once this file has finished the game (saved after the credits).");
   } else {
+    ImGui::BeginDisabled(portStateSyncOn() != 0);
     for (int i = 1; i <= PORT_CHAPTERS; i++) {
       char label[64];
       std::snprintf(label, sizeof(label), "%s %d##chapter%d", portTr("Chapter"), i, i);
@@ -84,6 +87,10 @@ void chapterSection(int inGame) {
       if (i % 4 != 0) {
         ImGui::SameLine();
       }
+    }
+    ImGui::EndDisabled();
+    if (portStateSyncOn()) {
+      hint("Not during online play.");
     }
     hint("A save made during the replay goes on with it when loaded. Leave the chapter from here to end it "
          "early.");
@@ -111,6 +118,7 @@ int chapterRows(PortPauseRow* out, int max) {
     return n;
   }
   const bool open = portChapterSelectUnlocked() != 0;
+  const bool online = portStateSyncOn() != 0; // (the start says no: chapters_aurora.c)
   if (portChapterV2()) {
     // the Playbill (the Lab chapters2): a row per chapter, its stamps on the right; A opens its page
     for (int i = 1; i <= PORT_CHAPTERS; i++) {
@@ -131,10 +139,12 @@ int chapterRows(PortPauseRow* out, int max) {
   }
   for (int i = 1; i <= PORT_CHAPTERS; i++) {
     PortPauseRow r = portPauseRow(nullptr,
-                                  open ? "The chapter's story again with this file's Mario. It begins once the menu "
-                                         "is closed." // (two sentences: the help box's pages break between them)
-                                       : "It opens once this file has finished the game (saved after the credits).",
-                                  nullptr, i, open ? PORT_PAUSE_ROW_CONFIRM : PORT_PAUSE_ROW_DIM);
+                                  !open ? "It opens once this file has finished the game (saved after the credits)."
+                                  : online
+                                      ? "Not during online play."
+                                      : "The chapter's story again with this file's Mario. It begins once the menu "
+                                        "is closed.", // (two sentences: the help box's pages break between them)
+                                  nullptr, i, open && !online ? PORT_PAUSE_ROW_CONFIRM : PORT_PAUSE_ROW_DIM);
     std::snprintf(r.text, sizeof(r.text), "%s %d", portTrGame("Chapter"), i);
     out[n++] = r;
   }
@@ -262,7 +272,7 @@ void tricksSection(int inGame) {
   ImGui::BeginDisabled(!inGame);
   if (ImGui::Button(portTrLabel("Warp##tricks"))) {
     const char* why = nullptr;
-    sTrickMessage = portTrickWarp(sPicked, &why) ? "" : portTr(why);
+    sTrickMessage = portTrickWarp(sPicked, &why) ? "" : portPracticeRefusalShown(why);
   }
   ImGui::SameLine();
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.f);

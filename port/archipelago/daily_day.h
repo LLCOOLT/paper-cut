@@ -94,6 +94,7 @@ constexpr DayField kDayFields[] = {
     {"partner_moves", &PortRandoSettings::moves, DayField::kDefault, 0},
     {"finds", &PortRandoSettings::finds, DayField::kDefault, 0},
     {"designs", &PortRandoSettings::designs, DayField::kDefault, 0},
+    {"common_blocks", &PortRandoSettings::commonBlocks, DayField::kDefault, 0},
     {"music", &PortRandoSettings::music, DayField::kOwn, 0},
     {"sounds", &PortRandoSettings::sounds, DayField::kOwn, 0},
 };
@@ -121,6 +122,24 @@ inline void daySet(const Day& d, PortRandoSettings& s) {
     if (f.kind != DayField::kOwn) s.*f.field = dayValue(d, f);
   }
   std::snprintf(s.seed, sizeof(s.seed), "%s", d.seed.c_str());
+}
+
+// The day's rules and what makes them easier, which only the player moves: changed while a file of the day is played, it
+// is another game (daily.cpp's portDailyRuleMoved). Not every setting that changes play: a mode writes its own seeds and
+// players, the game's options for the next file are for the next one, and neither ends the day's
+inline bool dayRulePlayed(const std::string& key) {
+  static constexpr const char* kPlayed[] = {
+      "difficulty",      "difficulty_enemy_hp",  "difficulty_enemy_attack", "ac_attack_assist",
+      "ac_guard_assist", "gameover_retry",       "battle_retry",            "partner_revive",
+      "challenge_ohko",  "challenge_guard",      "challenge_commands",      "challenge_no_battle_items",
+      "remix_enemies",   "remix_badge_draft",    "remix_seed",              "master_quest",
+      "run_speed",       "walk_boost",           "battle_speed",            "story_mode",
+      "coin_multiplier", "exp_multiplier",
+  };
+  for (const char* k : kPlayed) {
+    if (key == k) return true;
+  }
+  return false;
 }
 
 // What isn't as the day has it ("seed", or a field's name), nullptr: nothing. anyLogic: the logic's version may be an
@@ -154,6 +173,8 @@ struct DayKept {
   int value[kDayFieldCount] = {};
   bool hasSeed = false;
   std::string seed;
+  bool hasOf = false; // (not in one kept by 0.7.1 or older)
+  std::string of;     // which save file's settings they were (its id, "" not known)
   std::vector<std::pair<std::string, int>> settings; // the rules and every setting that changes play, by key
 
   bool hasSetting(const std::string& key) const {
@@ -205,13 +226,14 @@ inline std::string dayKeptText(DayKept k) {
   for (int i = 0; i < kDayFieldCount; i++) {
     if (k.has[i]) t += std::string("own ") + kDayFields[i].name + " " + std::to_string(k.value[i]) + "\n";
   }
+  if (k.hasOf) t += "of " + (k.of.empty() ? std::string("-") : k.of) + "\n";
   for (const auto& kv : k.settings) t += "set " + kv.first + " " + std::to_string(kv.second) + "\n";
   return t;
 }
 
 inline DayKept dayKeptOf(const std::string& text) {
   DayKept k;
-  bool logic = false;
+  bool logic = false, common = false;
   for (size_t at = 0; at < text.size();) {
     size_t end = text.find('\n', at);
     if (end == std::string::npos) end = text.size();
@@ -228,15 +250,26 @@ inline DayKept dayKeptOf(const std::string& text) {
     } else if (line.compare(0, 5, "seed ") == 0) { // (a seed is any text, spaces too)
       k.hasSeed = true;
       k.seed = line.substr(5) == "-" ? "" : line.substr(5);
+    } else if (std::sscanf(line.c_str(), "of %63s", word) == 1) {
+      k.hasOf = true;
+      k.of = std::strcmp(word, "-") == 0 ? "" : word;
     } else if (std::sscanf(line.c_str(), "logic %d", &v) == 1) { // (0.7.1's test builds)
       *k.at("logic") = v;
       logic = true;
     } else if (std::sscanf(line.c_str(), "own %63s %d", word, &v) == 2) {
       if (int* to = k.at(word)) *to = v;
       logic = logic || std::strcmp(word, "logic") == 0;
+      common = common || std::strcmp(word, "common_blocks") == 0;
     } else if (std::sscanf(line.c_str(), "set %63s %d", word, &v) == 2) {
       if (!k.hasSetting(word)) k.settings.emplace_back(word, v);
     }
+  }
+  if (k.hasSeed && !common) {
+    // (kept by 0.7.1 or older: a classic seed's places stay as they were made)
+    PortRandoSettings s = defaultSettings();
+    dayPutBack(k, s);
+    const bool old = !s.openWorld && !k.seed.empty();
+    *k.at("common_blocks") = old ? PORT_RANDO_COMMON_OLD : 1;
   }
   if (k.hasSeed && !logic) {
     // (kept by 0.7.0 or older, which had no versions: its seed's places are that logic's)

@@ -28,6 +28,7 @@
 #include "port/labs.h"
 #include "port/menu_buttons.h"
 #include "port/menu_tap.h"
+#include "port/mode_lending.h"
 #include "port/mod_host.h"
 #include "port/pause_settings.h"
 #include "port/photo.h"
@@ -207,8 +208,9 @@ static void bookSave(void) {
     }
     makeDirs();
     bookPath(path, sizeof(path));
-    f = portFileWriteOpen(path, "w");
+    f = portRecordWriteOpen(path);
     if (f == NULL) {
+        portRecordOwed(bookSave);
         return;
     }
     fprintf(f, "# Paper Cut's Scrapbook and Adventure in numbers (port/include/port/scrapbook.h)\n");
@@ -230,8 +232,11 @@ static void bookSave(void) {
             fprintf(f, "post %d %d %s\n", c, sBook.postMine[c], sBook.post[c]);
         }
     }
-    portRecordWriteClose(f, path, 1); /* (with its backup) */
-    sBook.dirty = 0;
+    if (portRecordWriteClose(f, path, 1)) { /* (with its backup) */
+        sBook.dirty = 0;
+    } else {
+        portRecordOwed(bookSave);
+    }
 }
 
 /* a file of the book's folder out of the book but never deleted: "old_<name>" beside it (another number in front
@@ -303,7 +308,11 @@ static void bookLoad(const char* key, const char* name, int story) {
     snprintf(sBook.name, sizeof(sBook.name), "%s", name);
     snprintf(sBook.dir, sizeof(sBook.dir), "%s/Scrapbook/%s/%s", portPracticeUserDir(), PORT_GAME_ID, key);
     bookPath(path, sizeof(path));
-    if ((f = portRecordOpen(path, name, "scrapbook", NULL, 0)) != NULL) {
+    if ((f = portRecordOpen(path, name, "scrapbook", NULL, 0, NULL)) == NULL && portRecordHeld(path)) {
+        memset(&sBook, 0, sizeof(sBook)); /* (there, and it can't be read now: no book yet, asked for again) */
+        return;
+    }
+    if (f != NULL) {
         while (fgets(line, sizeof(line), f) != NULL) {
             int c, n, a[13];
             long long frames;
@@ -529,7 +538,7 @@ static int sPostNew = -1, sPostAge;
 #define POST_NOTICE 300 /* frames the notice stays (five seconds) */
 
 static int counted(void) {
-    return gp != NULL && pouchGetPtr() != NULL && !portReplayActive() &&
+    return gp != NULL && pouchGetPtr() != NULL && !portReplayActive() && !portReplayApart() &&
            (portFileInPlay() || portStateSyncCopyHeld()) && /* (the opening, a mode from the title: no file's book) */
            (gPortStatsSkip == NULL || !gPortStatsSkip());
 }
@@ -537,7 +546,7 @@ static int counted(void) {
 /* the field, up and steady: no Start menu, no fade, no loading, no battle */
 static int fieldSteady(void) {
     return gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle && !winCheck() && fadeIsFinish() &&
-           !portReplayActive();
+           !portReplayActive() && !portReplayApart();
 }
 
 static void pend(short story, unsigned char kind, short arg) {
@@ -637,6 +646,9 @@ void portScrapbookFlush(void) {
 
 static void look(void) {
     static unsigned char sReached[STORY_ROWS];
+    /* (a raid's seven partners, a level's or a visit's step of the story: nobody joined, no chapter ended; and a book is
+       begun from the file's own alone) */
+    const int lent = portGameLends(PORT_LEND_POUCH | PORT_LEND_WORDS);
     const int story = swByteGet(GSW_STORY_PROGRESS);
     PouchData* pouch = pouchGetPtr();
     char key[16], name[20];
@@ -644,7 +656,17 @@ static void look(void) {
     bookKey(key, sizeof(key));
     snprintf(name, sizeof(name), "%.16s", (const char*)gp->playerName);
     if (!sKnown || strcmp(key, sBook.key) != 0 || strcmp(name, sBook.name) != 0) {
+        if (lent) {
+            if (sKnown) {
+                bookSave();
+            }
+            sKnown = 0;
+            return;
+        }
         bookLoad(key, name, story);
+        if (sBook.key[0] == '\0') {
+            return;
+        }
         sPrevStory = story;
         sScriptWrites = gPortStoryScriptWrites;
         for (i = 0; i < 7; i++) {
@@ -659,6 +681,9 @@ static void look(void) {
         sKnown = 1;
         sBaseOk = 0;
         sPrevCoins = -1;
+        return;
+    }
+    if (lent) {
         return;
     }
     if (portOpenOn()) {
@@ -702,11 +727,12 @@ static void look(void) {
     }
 }
 
-/* the numbers: what the stats added since the last frame, in this chapter */
+/* the numbers: what the stats added since the last frame, in this chapter (the file's own: look's, which has just seen
+ * it) */
 static void count(void) {
     const PortStats* t = portStatsTotals();
     const SequenceType seq = seqGetSeq();
-    Chap* h = &sBook.ch[portStatsChapter(swByteGet(GSW_STORY_PROGRESS))];
+    Chap* h = &sBook.ch[portStatsChapter(sPrevStory)];
     long long now[5];
     int i;
     if (t == NULL) {
@@ -740,7 +766,9 @@ static void count(void) {
     }
     memcpy(sBase, now, sizeof(sBase));
     sBaseOk = 1;
-    if (seq == SEQ_GAME || seq == SEQ_BATTLE) {
+    if (portGameLends(PORT_LEND_POUCH)) {
+        sPrevCoins = -1; /* (the file's coins put away aren't spent) */
+    } else if (seq == SEQ_GAME || seq == SEQ_BATTLE) {
         const int coins = pouchGetPtr()->coins;
         if (sPrevCoins >= 0 && coins < sPrevCoins && !h->done) {
             h->coins += sPrevCoins - coins;
@@ -808,17 +836,17 @@ static void capRead(void* user, const unsigned char* rgba, unsigned int w, unsig
  * of the chapter the story is in, until that chapter's end makes it one (the last taken wins) */
 void portPostcardPhoto(const unsigned char* rgba, unsigned int w, unsigned int h) {
     static u8 sPhoto[PIC_W * PIC_H_MAX * 3];
-    char file[32], path[760];
+    char file[32], path[760], at[1200];
     SDL_Surface* s;
     int c, ph, mean, ok;
     if (!postOn() || !sKnown || sBook.key[0] == '\0' || gp == NULL || rgba == NULL || w < 16 || h < 16 ||
-        portReplayActive()) {
+        portReplayActive() || portReplayApart()) {
         return;
     }
     {
         /* (the chapter whose end comes next: one taken between an end and the next chapter's first scene is the
-           next one's) */
-        const int story = swByteGet(GSW_STORY_PROGRESS);
+           next one's; the file's own story, as look last saw it) */
+        const int story = sPrevStory;
         int i;
         c = 0;
         for (i = 0; i < STORY_ROWS; i++) {
@@ -835,7 +863,7 @@ void portPostcardPhoto(const unsigned char* rgba, unsigned int w, unsigned int h
     makeDirs();
     picPath(file, path, sizeof(path));
     s = SDL_CreateSurfaceFrom(PIC_W, ph, SDL_PIXELFORMAT_RGB24, sPhoto, PIC_W * 3);
-    ok = s != NULL && SDL_SavePNG(s, path);
+    ok = s != NULL && SDL_SavePNG(s, portFileAt(PORT_FILE_WRITE, path, at, sizeof(at)));
     SDL_DestroySurface(s);
     if (ok) {
         printf("[postcards] your picture kept for chapter %d's postcard\n", c);
@@ -905,14 +933,14 @@ static void capFrame(void) {
             return;
         }
         {
-            char file[32], path[760];
+            char file[32], path[760], at[1200];
             SDL_Surface* s;
             int ok = 0;
             snprintf(file, sizeof(file), "%03d_%d_%d.png", p.story, p.kind, p.arg);
             makeDirs();
             picPath(file, path, sizeof(path));
             s = SDL_CreateSurfaceFrom(PIC_W, sSmallH, SDL_PIXELFORMAT_RGB24, sSmall, PIC_W * 3);
-            ok = s != NULL && SDL_SavePNG(s, path);
+            ok = s != NULL && SDL_SavePNG(s, portFileAt(PORT_FILE_WRITE, path, at, sizeof(at)));
             SDL_DestroySurface(s);
             if (ok) {
                 picSaved(&p, file);
@@ -1384,7 +1412,7 @@ static void frameHook(void) {
         return;
     }
     look();
-    if (numbers) {
+    if (numbers && sKnown) {
         count();
     }
     capFrame();
@@ -1492,7 +1520,7 @@ static Tex* texOf(const char* file) {
     const u32 now = VIGetRetraceCount();
     Tex* t = NULL;
     SDL_Surface *raw, *s;
-    char path[760];
+    char path[760], at[1200];
     int i, x, y;
     for (i = 0; i < 4; i++) {
         if (sTex[i].px != NULL && strcmp(sTex[i].file, file) == 0) {
@@ -1517,7 +1545,7 @@ static Tex* texOf(const char* file) {
         t->px = NULL;
     }
     picPath(file, path, sizeof(path));
-    raw = SDL_LoadPNG(path);
+    raw = SDL_LoadPNG(portFileAt(PORT_FILE_READ, path, at, sizeof(at)));
     s = raw != NULL ? SDL_ConvertSurface(raw, SDL_PIXELFORMAT_RGBA32) : NULL;
     SDL_DestroySurface(raw);
     if (s == NULL || s->w < 4 || s->h < 4) {
@@ -1551,14 +1579,14 @@ static Tex* texOf(const char* file) {
 }
 
 int portScrapbookJournalEntry(void) {
-    return gp != NULL && (labPics() || labNumbers() || postOn()) && !portReplayActive();
+    return gp != NULL && (labPics() || labNumbers() || postOn()) && !portReplayActive() && !portReplayApart();
 }
 
 void portScrapbookJournalOpen(struct WindowWork* wp) {
     (void)wp;
     sOpen = 1;
     sSaidFrames = 0;
-    if (gp != NULL && sBook.key[0] == '\0' && counted()) {
+    if (gp != NULL && sBook.key[0] == '\0' && counted() && !portGameLends(PORT_LEND_POUCH | PORT_LEND_WORDS)) {
         char key[16], name[20];
         bookKey(key, sizeof(key));
         snprintf(name, sizeof(name), "%.16s", (const char*)gp->playerName);

@@ -115,6 +115,12 @@ extern void (*gPortCardExtraApply)(int slot, const char* text);
 extern void (*gPortCardExtraPlaying)(int slot, const char* text);
 /* ...as Continue loads it: the settings kept only while they are that file's */
 extern void (*gPortCardExtraContinue)(int slot, const char* text);
+/* The randomizer's side (ttyd_rando.cpp; NULL without it): the plan the file's seed names ("Plan your own") put after
+ * everything else in a save's or a copy's block, whole or not at all, and kept on this device as a file is loaded.
+ * Without it the file's places were all the disc's own on another device. from: the card's slot a copy was made of, -1
+ * not one on the card */
+extern void (*gPortCardPlanSave)(char* block, int cap, const char* old, int copy, int from);
+extern void (*gPortCardPlanLoaded)(const char* block);
 extern void (*gPortCardSlotWritten)(int slot, const uint8_t* image);
 /* ...and the same for quick resume (resume_aurora.c: a real save of the file being played is Continue's newest
  * point until a snapshot comes after it); NULL in builds without it */

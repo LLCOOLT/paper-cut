@@ -4,6 +4,7 @@
 #include "port/world_npc_clear.h"
 #include "port/map_edits.h"
 #include "port/mods.h"
+#include "port/room_visit.h"
 #include "data/npc_data.h"
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
@@ -819,9 +820,12 @@ static int narrowedBack(void) {
     return 0;
 }
 
+unsigned int gPortRoomVisit; /* (room_visit.h) */
+
 void portWorldNpcAuditFrame(void) {
     static int sOn = -1;
     static char sMap[16];
+    static unsigned int sVisit;
     static char sDone[AUDIT_MAX][32]; /* this visit's NPCs audited */
     static int sDoneCount, sFree;
     MarioWork* m;
@@ -834,8 +838,7 @@ void portWorldNpcAuditFrame(void) {
     if (!sOn || gp == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         sDoneCount = 0;
         sFree = 0;
         sStandCount = 0;

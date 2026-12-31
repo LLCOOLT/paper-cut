@@ -56,21 +56,28 @@ static struct {
     char key[96];
     long long v;
 } sRec[RECORDS];
-static int sRecCount = -1;
+static int sRecCount;
 
 static void recPath(char* out, size_t n) {
     snprintf(out, n, "%s/Results/%s/bests.txt", portPracticeUserDir(), PORT_GAME_ID);
 }
 
+static int sRecRead;
+
+static int sRecDirty;
+
+/* (it couldn't be read before: the bests made meanwhile stay, beside the file's; of a time in both the faster, of any
+   other number the file's, which was a best before) */
 static void recLoad(void) {
     char path[1024], line[160];
+    const int met = sRecCount;
+    int i;
     FILE* f;
-    if (sRecCount >= 0) {
+    if (sRecRead) {
         return;
     }
-    sRecCount = 0;
     recPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) == NULL) {
+    if ((f = portKeptOpen(path, "r", &sRecRead)) == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL && sRecCount < RECORDS) {
@@ -79,11 +86,19 @@ static void recLoad(void) {
             continue;
         }
         *eq = '\0';
+        for (i = 0; i < met && strcmp(sRec[i].key, line) != 0; i++) {
+        }
+        if (i < met) {
+            const long long v = atoll(eq + 1);
+            sRec[i].v = strstr(line, "|stat:") == NULL && sRec[i].v < v ? sRec[i].v : v;
+            continue;
+        }
         snprintf(sRec[sRecCount].key, sizeof(sRec[sRecCount].key), "%s", line);
         sRec[sRecCount].v = atoll(eq + 1);
         sRecCount++;
     }
     fclose(f);
+    sRecDirty |= met > 0;
 }
 
 static void recSave(void) {
@@ -126,7 +141,6 @@ static long long recGet(const char* what, int* had) {
     return i >= 0 ? sRec[i].v : 0;
 }
 
-static int sRecDirty;
 static void recSet(const char* what, long long v) {
     char key[96];
     int i;

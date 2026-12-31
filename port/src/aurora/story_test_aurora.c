@@ -9,6 +9,7 @@
 #include "port/boss_rush2.h"
 #include "port/cards_journey.h" /* portCardsJourneyOwnTalk (Aurora only: the kicks) */
 #include "port/practice_jump.h"
+#include "port/file_in_play.h"
 #include "port/gameplus.h"
 #include "port/hook_list.h"
 #include "port/mod_host.h"
@@ -311,6 +312,7 @@ static void eventFrame(void) {
     if (state == 0 && (seqGetSeq() == SEQ_TITLE || seqGetSeq() == SEQ_GAME)) {
         const char* bero = row->beroName != NULL && row->beroName[0] ? row->beroName : NULL;
         eventSetUp(row, stage, idx, prevId);
+        portFileInPlayLoaded(); /* (it stands for a file in play, as a booted map does: online it has a progress) */
         snprintf(map, sizeof(map), "%s", row->mapName);
         printf("[event] frame %u: row %d (%s, story %d, stage %d) '%s': story %d, to %s%s%s\n",
                (unsigned)VIGetRetraceCount(), sEventRow, row->textId, (int)row->id, stage,
@@ -427,6 +429,19 @@ static void kick(int k) {
                  || ((void*)npc->talkEvt != NULL && portCardsJourneyOwnTalk(npc) == (void*)code)
 #endif
                      )) {
+                /* $TTYD_STORY_KICK_TALK=1: the talk itself, as A pressed in front of the NPC starts it (npcdrv.c), with
+                   all the game does around one while it runs: the talk's hold on Mario kept the hammer's lesson from
+                   ever ending, and a kick past it never saw that (GitHub #154) */
+                if (getenv("TTYD_STORY_KICK_TALK") != NULL && gp->fbatData != NULL && gp->fbatData->mode == 1) {
+                    gp->fbatData->mode = 2;
+                    gp->fbatData->subState = 0;
+                    gp->fbatData->npc = npc;
+                    npc->fbatHitKind = 0;
+                    printf("[story] frame %u: kick %s: talk to '%s' (as by A)\n", (unsigned)VIGetRetraceCount(),
+                           sKickName[k], npc->description);
+                    fflush(stdout);
+                    return;
+                }
                 /* as fbatTalkMode does when A is pressed in front of it */
                 evtStopID(npc->regularEvtId);
                 marioKeyOff();
@@ -1625,6 +1640,47 @@ static void restInit(void) {
     }
 }
 
+/* $TTYD_MOVE_TRACE=1: where everyone stands on each frame of a move, for tools/port/move_trace.py. One line a unit:
+ * "[movetrace] <frame> <who> p<place> o<offset> d<display offset> r<turn> t<turn offset> s<scale> f<facing> h<HP>
+ * a<PM64 row> v<row over it>". The first frame has everyone, then only those that changed. */
+static void sweepMoveTrace(BattleWork* wp) {
+    static int sOn = -1;
+    static char sLast[64][320];
+    const unsigned at = (unsigned)(gp->retraceCount - sSweepEvtAt);
+    int i;
+    if (sOn < 0) {
+        sOn = envInt("TTYD_MOVE_TRACE", 0);
+    }
+    if (sOn == 0) {
+        return;
+    }
+    if (at == 0) {
+        memset(sLast, 0, sizeof(sLast));
+    }
+    for (i = 0; i < 64; i++) {
+        const BattleUnit* u = BattleGetUnitPtr(wp, i);
+        char line[320];
+        float over[3] = {0.0f, 0.0f, 0.0f};
+        int row;
+        if (u == NULL || u->alliance == 2) {
+            continue;
+        }
+        row = portPm64UnitOverlay(u, over);
+        snprintf(line, sizeof(line),
+                 "%d/%d p%.2f,%.2f,%.2f o%.2f,%.2f,%.2f d%.2f,%.2f,%.2f r%.2f,%.2f,%.2f t%.2f,%.2f,%.2f "
+                 "s%.3f,%.3f,%.3f f%d h%d a%d v%d,%.2f,%.2f,%.2f",
+                 i, (int)u->currentKind, u->position.x, u->position.y, u->position.z, u->positionOffset.x,
+                 u->positionOffset.y, u->positionOffset.z, u->displayOffset.x, u->displayOffset.y, u->displayOffset.z,
+                 u->rotation.x, u->rotation.y, u->rotation.z, u->rotationOffset.x, u->rotationOffset.y,
+                 u->rotationOffset.z, u->scale.x, u->scale.y, u->scale.z, (int)u->faceDirection, (int)u->currentHp,
+                 portPm64UnitRow(u), row, over[0], over[1], over[2]);
+        if (strcmp(line, sLast[i]) != 0) {
+            strcpy(sLast[i], line);
+            printf("[movetrace] %u %s\n", at, line);
+        }
+    }
+}
+
 /* each frame of a move: its own length, the acting unit's attack event from its start to its end ("[movesweep]
  * <move>: the move took N frames"; the timing rows, pm64ac_*: the enemies' turn after it is not counted) */
 static void sweepMoveLength(void) {
@@ -1638,6 +1694,7 @@ static void sweepMoveLength(void) {
         if (u != NULL && u->attackEventId != 0 && evtCheckID(u->attackEventId)) {
             sSweepEvt = u->attackEventId;
             sSweepEvtAt = gp->retraceCount;
+            sweepMoveTrace(wp);
             /* (the move's span in the clip's frames: the burst's "from frame N" counts the same way) */
             printf("[movesweep] %s: acts from vi %u\n", sSweepName, (unsigned)VIGetRetraceCount());
             fflush(stdout);
@@ -1654,6 +1711,8 @@ static void sweepMoveLength(void) {
         if (sWays != 0 && !sKoPhase && sWay == WAY_OK && sSweepIndex < 16) {
             sRestLen[sSweepIndex] = gp->retraceCount - sSweepEvtAt;
         }
+    } else {
+        sweepMoveTrace(wp);
     }
 }
 static void sweepMoveOver(const char* how) {
@@ -1874,6 +1933,17 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
                 sSweepPhase = 3;
                 sweepMoveOver("skipped");
                 return;
+            }
+            if (cmd->state == 11 && sSweepWait < 400 && envInt("TTYD_MOVE_SWEEP_TARGET", 0) > 0) {
+                /* ($TTYD_MOVE_SWEEP_TARGET=N: the stick right to the Nth target, the last if there are fewer) */
+                const BattleWorkWeaponTargets* wt = &wp->weaponTargets;
+                const int nth = envInt("TTYD_MOVE_SWEEP_TARGET", 0);
+                if (wt->numTargets > 1 && wt->currentTarget != (nth < wt->numTargets ? nth : wt->numTargets) - 1) {
+                    if (sSweepWait % 16 == 0) {
+                        sSweepPad = PAD_BUTTON_RIGHT;
+                    }
+                    return;
+                }
             }
             if ((cmd->state == 10 || cmd->state == 11) && sSweepWait >= 40 && sSweepWait % 4 == 0) {
                 printf("[movesweep] %s: used\n", sSweepName);
@@ -2660,6 +2730,8 @@ void portStoryTestPad(PADStatus* pads) {
             at->stickY = -100;
         } else if (sSweepPad & PAD_BUTTON_UP) {
             at->stickY = 100;
+        } else if (sSweepPad & PAD_BUTTON_RIGHT) {
+            at->stickX = 100;
         } else {
             at->button |= (u16)sSweepPad;
         }

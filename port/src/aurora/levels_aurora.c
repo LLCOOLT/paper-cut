@@ -20,6 +20,7 @@
 #include "port/mode_hud.h"
 #include "port/ui_kit.h"
 #include "port/view.h"
+#include "port/walkers.h"
 #include "driver/camdrv.h"
 #include "driver/dispdrv.h"
 #include "driver/icondrv.h"
@@ -34,6 +35,7 @@
 #include "port/modes.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/shops_kept.h"
 #include "port/statesync.h"
 #include "driver/seqdrv.h"
 #include "manager/evtmgr.h"
@@ -58,9 +60,11 @@ static struct {
     u8 gsw[sizeof(((GlobalWork*)0)->gsw)];
     u32 lswf[sizeof(((GlobalWork*)0)->lswf) / sizeof(u32)];
     u8 lsw[sizeof(((GlobalWork*)0)->lsw)];
+    PortShopsKept shops;
     char room[16];
     float pos[3];
 } sFile;
+static PortWalkers sWalkers; /* who was with Mario as the hold began */
 
 static int sHeld;      /* the file kept (sFile) */
 static int sReturning; /* the hold over: Mario on his way back to sFile's room and spot */
@@ -79,12 +83,14 @@ static char sGoingRoom[16];
 static float sGoingPos[3];
 
 static void keep(void) {
+    portWalkersKeep(&sWalkers);
     sFile.pouch = *pouchGetPtr();
     sFile.gsw0 = gp->gsw0;
     memcpy(sFile.gswf, gp->gswf, sizeof(sFile.gswf));
     memcpy(sFile.gsw, gp->gsw, sizeof(sFile.gsw));
     memcpy(sFile.lswf, gp->lswf, sizeof(sFile.lswf));
     memcpy(sFile.lsw, gp->lsw, sizeof(sFile.lsw));
+    portShopsKeep(&sFile.shops);
     snprintf(sFile.room, sizeof(sFile.room), "%s", gp->currentMapName);
     if (marioGetPtr() != NULL) {
         sFile.pos[0] = marioGetPtr()->position.x;
@@ -93,7 +99,8 @@ static void keep(void) {
     }
 }
 
-/* the file's words and flags back (and the pouch: a level's coins, items and hurts aren't the file's) */
+/* the file's words and flags back (and the pouch: a level's coins, items and hurts aren't the file's; and the shops: a
+   badge bought in the level, or the stock its story brought to Rogueport) */
 static void giveBack(void) {
     *pouchGetPtr() = sFile.pouch;
     portStatusWinSnap(); /* (the file's pouch shown as it is, never counted down from the mode's and blinked) */
@@ -102,6 +109,7 @@ static void giveBack(void) {
     memcpy(gp->gsw, sFile.gsw, sizeof(sFile.gsw));
     memcpy(gp->lswf, sFile.lswf, sizeof(sFile.lswf));
     memcpy(gp->lsw, sFile.lsw, sizeof(sFile.lsw));
+    portShopsPut(&sFile.shops);
 }
 
 /* the level's state from its start: the file's words again, the story's step the level's, the file's pouch */
@@ -198,10 +206,11 @@ static void bestWrite(const char* id, unsigned frames) {
     char path[1024], line[160];
     char* kept = NULL;
     size_t keptLen = 0;
+    int read;
     FILE* f;
     bestPath(path, sizeof(path));
     /* the others' lines kept, this level's written anew */
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &read);
     while (f != NULL && fgets(line, sizeof(line), f) != NULL) {
         char key[64];
         unsigned n = 0;
@@ -485,6 +494,7 @@ static void endHold(void) {
         return;
     }
     giveBack();
+    portWalkersPut(&sWalkers, "the level"); /* (its rooms' scenes put a partner or a follower out) */
     sHeld = 0;
     sPlaying = 0;
     sStatus.playing = 0;

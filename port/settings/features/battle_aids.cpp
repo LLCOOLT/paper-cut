@@ -63,6 +63,12 @@ const bool sAdded = [] {
                         "With a badge on that works in Danger or Peril, like Power Rush or Last Stand, a bar under "
                         "the HP shows where Danger (5 HP) and Peril (1 HP) begin.",
                         0, "danger_lines", "danger peril hp bar power rush last stand close call mega rush line");
+  // (a player's suggestion: the panting and the signs off; port/include/port/battle_aids.h portLowHpShown)
+  portSettingsDeclare("low_hp_warnings", 1, 0, 1);
+  portSettingsAddToggle("Accessibility", "Low HP warnings",
+                        "At 5 HP or less, Mario pants, he and his partner look tired, and battles show Danger or Peril "
+                        "with a beep. Off: none of that. Badges work the same.",
+                        0, "low_hp_warnings", "danger peril panting breathing tired beep sign low hp warning alarm");
   return true;
 }();
 

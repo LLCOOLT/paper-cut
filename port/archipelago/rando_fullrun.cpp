@@ -11,6 +11,7 @@
 #include "ap_native_session.h"
 #include "open_world_file.h"
 #include "rando_gen.h"
+#include "rando_needs.h"
 #include "ttyd_ap.h"
 #include "ttyd_ap_data.h"
 #include "ttyd_rando_logic.h"
@@ -407,10 +408,15 @@ int portFullrunNext(const char* room, int* reachableOut, int* leftOut) {
       if (l.name[0] == '\0' || l.gswOffset == 0 || sSkip[size_t(loc)] || portFullrunDone(loc) || !walked(loc)) continue;
       if (sReachableOnly && isTrouble(loc)) { // (on foot: not walked yet, and said so)
         sSkip[size_t(loc)] = 1;
-        std::printf("[rwalk] NOT WALKED: %s (a trouble; nothing the seed needs is there)\n", l.name);
-        if (portRandoWalkNeeds(portFullrunGameItem(loc)) && portFullrunItem(loc) >= 0)
-          std::printf("[rcheck] FAIL trouble: %s holds %s, which the seed may need\n", l.name,
+        // (what the way to the end can ask for, not every item a rule names: portRandoWalkNeeds counts the dishes'
+        // Mushrooms and Jammin' Jellies too)
+        if (ttyd_rando::storyNeeds(portFullrunItem(loc), sPlan.o.goalShines)) {
+          std::printf("[rwalk] NOT WALKED: %s (a trouble)\n", l.name);
+          std::printf("[rcheck] FAIL trouble: %s holds %s, which the way to the end can ask for\n", l.name,
                       portFullrunItemName(portFullrunItem(loc)));
+        } else {
+          std::printf("[rwalk] NOT WALKED: %s (a trouble; nothing the seed needs is there)\n", l.name);
+        }
         continue;
       }
       left++;

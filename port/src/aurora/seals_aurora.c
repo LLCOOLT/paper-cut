@@ -31,6 +31,7 @@
 #include "port/hook_list.h"
 #include "port/labs.h"
 #include "port/mod_host.h"
+#include "port/mode_lending.h"
 #include "port/playmodes.h"
 #include "port/practice.h"
 #include "port/replay.h"
@@ -198,7 +199,8 @@ static void recSave(void) {
     snprintf(dir, sizeof(dir), "%s/Seals/%s", portPracticeUserDir(), PORT_GAME_ID);
     portMkdir(dir);
     recPath(sRec.key, path, sizeof(path));
-    if ((f = portFileWriteOpen(path, "w")) == NULL) {
+    if ((f = portRecordWriteOpen(path)) == NULL) {
+        portRecordOwed(recSave);
         return;
     }
     fprintf(f, "# Paper Cut's challenge seals (port/include/port/seals.h)\n");
@@ -216,8 +218,11 @@ static void recSave(void) {
             fprintf(f, "boss %d %d\n", i, sRec.boss[i]);
         }
     }
-    portRecordWriteClose(f, path, 1); /* (with its backup) */
-    sRec.dirty = 0;
+    if (portRecordWriteClose(f, path, 1)) { /* (with its backup) */
+        sRec.dirty = 0;
+    } else {
+        portRecordOwed(recSave);
+    }
 }
 
 /* the record of key, for the name, the story where it is now */
@@ -234,7 +239,10 @@ static void recLoad(const char* key, const char* name, int story) {
     recPath(key, path, sizeof(path));
     if (portFileNewGameOnce(&sNewSeen)) {
         portRecordSetAside(path, "seals"); /* (the old one kept as .old) */
-    } else if ((f = portRecordOpen(path, name, "seals", NULL, 0)) != NULL) {
+    } else if ((f = portRecordOpen(path, name, "seals", NULL, 0, NULL)) == NULL && portRecordHeld(path)) {
+        memset(&sRec, 0, sizeof(sRec)); /* (there, and it can't be read now: none yet, asked for again) */
+        return;
+    } else if (f != NULL) {
         kept = 1;
         while (fgets(line, sizeof(line), f) != NULL) {
             int a, b;
@@ -468,7 +476,7 @@ static void frameHook(void) {
     const SequenceType seq = seqGetSeq();
     int story, rules;
     if (!sealsOn() || seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_LOGO || seq == SEQ_GAME_OVER || !portFileInPlay() ||
-        pouchGetPtr() == NULL || portReplayActive() || portStateSyncCopyHeld()) {
+        pouchGetPtr() == NULL || portReplayActive() || portReplayApart() || portStateSyncCopyHeld()) {
         if (sKnown) {
             recSave();
         }
@@ -481,6 +489,10 @@ static void frameHook(void) {
     if (seq != SEQ_GAME && seq != SEQ_BATTLE && seq != SEQ_MAP_CHANGE) {
         return;
     }
+    if (portGameLends(PORT_LEND_POUCH | PORT_LEND_WORDS)) {
+        return; /* (a visit's or a level's step of the story is no jump of the file's, and the rules about partners,
+                   levels and badges rest with a lent pouch, they weren't turned off: what is held stays held) */
+    }
     story = swByteGet(GSW_STORY_PROGRESS);
     if (!sKnown) {
         char key[8], name[20];
@@ -488,6 +500,9 @@ static void frameHook(void) {
         snprintf(name, sizeof(name), "%.16s", (const char*)gp->playerName);
         if (strcmp(key, sRec.key) != 0 || strcmp(name, sRec.name) != 0 || sRec.key[0] == '\0') {
             recLoad(key, name, story);
+            if (sRec.key[0] == '\0') {
+                return;
+            }
         } else if (!portOpenOn() && sRec.heldChapter != endsBefore(story)) {
             sRec.heldChapter = endsBefore(story); /* (the file loaded again, another chapter: not seen begun) */
             sRec.held = 0;

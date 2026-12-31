@@ -14,6 +14,7 @@
 #include "port/mod_host.h"
 #include "port/postgame_extra.h"
 #include "port/replay.h"
+#include "port/room_visit.h"
 #include "port/statesync.h"
 #include "driver/hitdrv.h"
 #include "driver/npcdrv.h"
@@ -299,6 +300,7 @@ int portPeopleHere(const char* name) {
 
 /* this visit: each person's search (the ring of the grid it is at, its step in it) and whether it's done */
 static char sMap[16];
+static unsigned int sVisit;
 static int sDone[PEOPLE], sRing[PEOPLE], sAt[PEOPLE];
 static float sY;
 
@@ -397,8 +399,7 @@ void portPeopleFrame(void) {
     if (!allowed()) {
         return;
     }
-    if (strncmp(sMap, gp->currentMapName, sizeof(sMap)) != 0) {
-        snprintf(sMap, sizeof(sMap), "%s", gp->currentMapName);
+    if (portRoomVisitNew(sMap, sizeof(sMap), &sVisit)) {
         memset(sDone, 0, sizeof(sDone));
         memset(sRing, 0, sizeof(sRing));
         memset(sAt, 0, sizeof(sAt));

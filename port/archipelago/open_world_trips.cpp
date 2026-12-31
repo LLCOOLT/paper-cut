@@ -23,6 +23,7 @@ namespace {
 struct Trips {
   ttyd_rando::Options o;
   bool made = false, ok = false;
+  unsigned plans = 0; // (gPlansKept as they were made)
   std::vector<ttyd_rando::Placement> placements;
   int made_count = 0; // (bumped each time they are made: the Shine Sprite places' list follows)
 };
@@ -38,12 +39,13 @@ const Trips& trips() {
   static Trips t;
   ttyd_rando::Options o;
   portOpenFileOptions(o);
-  if (t.made && same(t.o, o)) return t;
+  if (t.made && same(t.o, o) && (t.ok || t.plans == ttyd_rando::gPlansKept)) return t;
   const int count = t.made_count + 1;
   t = Trips();
   t.made_count = count;
   t.o = o;
   t.made = true;
+  t.plans = ttyd_rando::gPlansKept;
   std::printf("[open] this file's seed made: logic %d, Crystal Stars %d, Shine Sprites %d\n", o.pcLogic, o.goalStars,
               o.goalShines);
   const ttyd_rando::Result r = ttyd_rando::generate(o);

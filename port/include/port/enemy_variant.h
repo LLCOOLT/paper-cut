@@ -84,6 +84,8 @@ void portEnemyVariantInit(PortEnemyVariant* v, int baseKind);
 int portEnemyVariantParse(const char* code, PortEnemyVariant* out);
 /* The variant's code into out (size bytes); its length, 0 if it didn't fit. */
 int portEnemyVariantCode(const PortEnemyVariant* v, char* out, int size);
+/* the same to share, with its check (port/code_seal.h: one cut short is refused); lists and battles have it without */
+int portEnemyVariantShareCode(const PortEnemyVariant* v, char* out, int size);
 /* The English name of a borrowed move. */
 const char* portEnemyVariantMoveName(int move);
 

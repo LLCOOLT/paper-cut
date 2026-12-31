@@ -47,6 +47,7 @@
 #include "driver/seqdrv.h"
 #include "evt/evt_case.h"
 #include "evt/evt_cmd.h"
+#include "evt/evt_mario.h"
 #include "evt/evt_msg.h"
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
@@ -105,6 +106,7 @@ typedef struct Placed {
     int trophy;     /* kTrophies index */
     int ach;        /* the achievement shown (portAchievement index), -1 none */
     int item;
+    int column;     /* the shelf's column it is read at (COL_BUMP: the table's) */
     float x, y, z;
     char item_name[16];
 } Placed;
@@ -234,13 +236,34 @@ static int earnedCount(int* all) {
 #define HOUSE_YAW_DEG (-45.0f)
 
 /* the first place (x, y, z), the step along the wall, up to the next row, and how far before the row Mario
- * can stand to look at it (u 200: -45 -308 moved 14 toward the wall; reach 84, the same spots as before) */
-static float sAt[6] = {-35.1f, 56.0f, -317.9f, 24.0f, 56.0f, 84.0f};
-#define PER_ROW 7
+ * can stand to look at it (u 200: -45 -308 moved 14 toward the wall and 8 along it; reach 84, the same spots as
+ * before).
+ * The room's post stands before v 48..59 of the wall for the room's camera, a trophy is 22 wide: three stand left of
+ * it (over the dresser), the others right of it (over the sideboard). Two rows of eight, and what's left halfway
+ * between them, right of the post: left of it are the dresser's doors, and a row over the shelf's was behind the
+ * ceiling's beam, seen by nobody. */
+static float sAt[6] = {-40.8f, 56.0f, -323.6f, 22.0f, 56.0f, 84.0f};
+#define PER_ROW 8
+#define LEFT_OF_POST 3
+#define POST_GAP 12.0f
 
-/* The golden Whacka Bump's own place (x, y, z; how near Mario reads it from): its place in the row is the third, behind
- * the room's post for the room's camera. That one stays empty, so every other trophy keeps its own, and it stands on
- * the round table (A_tukue_set, top y 55: mapdump), between the cups. */
+/* a column's place along the wall, from the first's */
+static float columnAlong(int col) {
+    return sAt[3] * (float)col + (col >= LEFT_OF_POST ? POST_GAP : 0.0f);
+}
+
+/* the shelf's nth place: its column and how far up it is */
+static int placeOf(int n, float* up) {
+    if (n < 2 * PER_ROW) {
+        *up = sAt[4] * (float)(n / PER_ROW);
+        return n % PER_ROW;
+    }
+    *up = 0.5f * sAt[4];
+    return LEFT_OF_POST + (n - 2 * PER_ROW) % (PER_ROW - LEFT_OF_POST);
+}
+
+/* The golden Whacka Bump's own place (x, y, z; how near Mario reads it from): it stands on the round table
+ * (A_tukue_set, top y 55: mapdump), between the cups. */
 static float sBumpAt[4] = {-71.4f, 55.0f, -191.6f, 66.0f};
 #define COL_BUMP PER_ROW /* its column, after the row's own */
 
@@ -265,7 +288,7 @@ static void readAt(void) {
 }
 
 static void collect(void) {
-    int t, k, a, b;
+    int t, k, a, b, n = 0;
     unsigned long long ms;
     sCount = 0;
     readAt();
@@ -311,18 +334,21 @@ static void collect(void) {
         }
         {
             Placed* p = &sPlaced[sCount];
-            const int col = sCount % PER_ROW, row = sCount / PER_ROW;
             memset(p, 0, sizeof(*p));
             p->trophy = t;
             p->ach = ach;
             p->item = item;
-            p->x = sAt[0] + sAlongX * sAt[3] * (float)col;
-            p->y = sAt[1] + sAt[4] * (float)row;
-            p->z = sAt[2] + sAlongZ * sAt[3] * (float)col;
             if (item == PORT_ITEM_GOLD_BUMP) {
+                p->column = COL_BUMP;
                 p->x = sBumpAt[0];
                 p->y = sBumpAt[1];
                 p->z = sBumpAt[2];
+            } else {
+                float up;
+                p->column = placeOf(n++, &up);
+                p->x = sAt[0] + sAlongX * columnAlong(p->column);
+                p->y = sAt[1] + up;
+                p->z = sAt[2] + sAlongZ * columnAlong(p->column);
             }
             snprintf(p->item_name, sizeof(p->item_name), "pc_shelf%02d", sCount);
             sCount++;
@@ -420,25 +446,23 @@ static void textOf(const Placed* p, char* out, size_t size) {
 
 USER_FUNC(evt_shelf_text);
 
-/* the column trophy i is read at */
-static int columnOf(int i) {
-    return sPlaced[i].item == PORT_ITEM_GOLD_BUMP ? COL_BUMP : i % PER_ROW;
-}
-
 /* the first trophy (the top of the list) from trophy i on that is read at column col, -1 none */
 static int nextAt(int col, int i) {
     for (; i < sCount; i++) {
-        if (columnOf(i) == col) {
+        if (sPlaced[i].column == col) {
             return i;
         }
     }
     return -1;
 }
 
-/* the examine case's script (caseMain starts it on A, Mario facing the shelf before a trophy) */
+/* the examine case's script (caseMain starts it on A, Mario facing the shelf before a trophy): Mario stands while he
+   reads, else he walked on with the text up and an A at the next trophy opened its text too */
 static EVT_BEGIN(shelf_examine)
+    CALL(evt_mario_key_onoff, 0)
     CALL(evt_shelf_text)
     CALL(evt_msg_print, 0, STRING(SHELF_TAG), 0, 0)
+    CALL(evt_mario_key_onoff, 1)
     RETURN
 EVT_END()
 
@@ -534,7 +558,7 @@ static int columnAt(const MarioWork* mario) {
     const float dx = mario->position.x - sAt[0], dz = mario->position.z - sAt[2];
     const float along = dx * sAlongX + dz * sAlongZ;
     const float before = -(dx * sWallX + dz * sWallZ); /* (how far in front of the row: toward the camera) */
-    const int col = (int)(along / sAt[3] + (along >= 0.0f ? 0.5f : -0.5f));
+    int col = 0, c;
     const float bx = mario->position.x - sBumpAt[0], bz = mario->position.z - sBumpAt[2];
     /* (turned to it: from between the table and the shelf he can read either) */
     if (bx * bx + bz * bz <= sBumpAt[3] * sBumpAt[3] && nextAt(COL_BUMP, 0) >= 0 &&
@@ -542,7 +566,12 @@ static int columnAt(const MarioWork* mario) {
             60.0f) {
         return COL_BUMP;
     }
-    if (before < -10.0f || before > sAt[5] || col < 0 || col >= PER_ROW || nextAt(col, 0) < 0) {
+    for (c = 1; c < PER_ROW; c++) {
+        if (fabsf(along - columnAlong(c)) < fabsf(along - columnAlong(col))) {
+            col = c;
+        }
+    }
+    if (before < -10.0f || before > sAt[5] || fabsf(along - columnAlong(col)) > 17.0f || nextAt(col, 0) < 0) {
         return -1;
     }
     return col;

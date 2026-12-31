@@ -178,6 +178,26 @@ static int sRightSeen;      /* portMenuRightClicks at the last frame */
 static const char* sSaid;   /* a leave refused in a battle (English), shown SAID_FRAMES */
 static int sSaidFrames;
 
+int portMsgUnitSpeaks(void); /* driver/msgdrv.c */
+
+/* tests ($TTYD_LEAVE_SPEAKING=1): the mode left once, as its fight's main phase has a unit's speech up */
+static void leaveSpeaking(void) {
+    static int sWant = -1;
+    BattleWork* wp = _battleWorkPointer;
+    if (sWant < 0) {
+        const char* e = getenv("TTYD_LEAVE_SPEAKING");
+        sWant = e != NULL && e[0] == '1';
+    }
+    if (sWant > 0 && gp != NULL && gp->inBattle && wp != NULL && now() >= 0 &&
+        BattleGetSeq(wp, SEQ_UNKNOWN) == 2 && portMsgUnitSpeaks()) {
+        const char* why = NULL;
+        sWant = 0;
+        printf("[modes] test: left while a unit speaks\n");
+        fflush(stdout);
+        portModeLeave(&why);
+    }
+}
+
 static void battleFrame(void) {
     u32 trg;
     int rights, rightNow, clicked = 0;
@@ -280,6 +300,7 @@ void portModeLeaveInit(void) {
 
 void portModeSwitchFrame(void) {
     const char* said;
+    leaveSpeaking();
     battleFrame();
     /* (taken once the Start menu (or a map change) is over: in its battle, or Mario free in the field) */
     if (__atomic_load_n(&sAsked, __ATOMIC_SEQ_CST) && gp != NULL && !seqCheckSeq() &&

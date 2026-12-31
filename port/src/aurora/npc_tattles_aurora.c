@@ -170,6 +170,10 @@ static const PortPgText kTattles[] = {
     {"pc_pm64_boss10",
      "The Koopa Bros. are back for another round!<p>They never give up on trying to look cool, do they?<k>",
      1},
+    {"pc_pm64_boss11",
+     "That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for "
+     "him!<k>",
+     1},
     /* Paper Mario 64's dojo in Star Haven (pm64_dojo_aurora.c): under each one's NPC name */
     {"pc_pm64_dj_chan",
      "That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is "

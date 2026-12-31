@@ -2,6 +2,7 @@
  * Parlor's four games, a weekly target, and the Gold Pianta plaque for a full set. The medals are the file's own
  * flags (PORT_SJF_PARLOR_MEDAL), so a save keeps them; the plaque is the achievements' (its counter's bits copied
  * from the flags). The league's card is read at the Parlor's ranking board, as Mario leaves it (gor_03.c). */
+#include "port/open_world.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -119,7 +120,7 @@ void portParlorLeagueFrame(void) {
     if ((++sTick % 120) != 0 || !portSideJobOn(KEY)) {
         return;
     }
-    if (swByteGet(0) >= STORY_STG2_44_FINDING_DON_PIANTA) {
+    if (portStoryRogueport() >= STORY_STG2_44_FINDING_DON_PIANTA) {
         portDiscoverReady("parlor_league");
     }
     for (g = 0; g < GAMES; g++) {

@@ -1,6 +1,6 @@
 // Minigame assists (port/include/port/minigame_assist.h; the game's side: port/src/common/minigame_assist_pc.c and
-// speed_aurora.c): their rows, each its own choice, off by default and tagged Experimental (settings_layout.cpp
-// places them, Accessibility > Ways to play, after Game speed).
+// speed_aurora.c): their rows, each its own choice, off by default (settings_layout.cpp places them,
+// Accessibility > Ways to play, after Game speed).
 #include "port/settings.h"
 
 namespace {

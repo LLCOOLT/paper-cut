@@ -115,7 +115,7 @@ static void readNotes(void) {
     }
     sRead = 1;
     notesPath(path, sizeof(path));
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &sRead);
     if (f == NULL) {
         return;
     }

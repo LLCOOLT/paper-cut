@@ -7,15 +7,20 @@
  * <user>/daily_YYYYMMDD.txt (daily_YYYYMMDD_logic3.txt from logic 3 on: other places, another game), so a restart or a load goes on from there; the
  * goal is portDailyGoalStars() Crystal Stars of any of the open world's
  * chapters (it follows PORT_OPEN_STAGE), and the frame it's reached is
- * kept as the result. Only reads the game. */
+ * kept as the result. Only reads the game, but for one mark: a file played
+ * on with the day's rules changed is no daily file from then on. */
 #include "port/file_in_play.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
+#include "port/mode_lending.h"
 #include "port/party.h"
 #include "port/date_seed.h"
 #include "port/open_world.h"
+#include "port/playmodes.h"
+#include "port/practice.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/statesync.h"
 #include "driver/seqdrv.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
@@ -24,6 +29,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture */
+int portSettingsIsOpen(void);             /* settings_ui.cpp: the settings page (F1) is up; the game goes on behind it */
 
 static int sDate, sLogic;    /* the file whose clock is loaded */
 static unsigned sFrames, sDone;
@@ -42,13 +50,14 @@ int portDailyToday(void) {
 }
 
 /* the file's daily seed's date, and whether the file is that day's game: begun with its choices, and stamped with
- * them (a file from before the first was looked at says it by its stamp alone) */
+ * them (a file from before the first was looked at says it by its stamp alone). A friend's day played along with them, or
+ * watched, is theirs: this player's own of that day had its clock run on by it, and was done as the friend's was */
 static int seedDate(int* same) {
     char seed[PORT_OPEN_SEED_MAX];
     PortOpenRules rules;
     unsigned pools;
     int date, goal, logic;
-    if (gp == NULL || !portOpenOn() || (date = portDailySeedDate(portOpenFileSeed())) == 0) {
+    if (gp == NULL || !portOpenOn() || portStateSyncCopyHeld() || (date = portDailySeedDate(portOpenFileSeed())) == 0) {
         return 0;
     }
     portOpenStampRead(seed, sizeof(seed), &pools, &goal, &logic);
@@ -120,7 +129,10 @@ static void save(void) {
 }
 
 static void load(int date, int logic) {
+    static int sHeldDate, sHeldLogic; /* (the day whose file couldn't be read: what is played meanwhile is added to it) */
     char p[1024];
+    unsigned frames, done;
+    int read;
     FILE* f;
     if (sDate == date && sLogic == logic) {
         return;
@@ -130,12 +142,21 @@ static void load(int date, int logic) {
     }
     sDate = date;
     sLogic = logic;
-    sFrames = sDone = 0;
+    if (sHeldDate != date || sHeldLogic != logic) {
+        sFrames = sDone = 0;
+    }
+    sHeldDate = 0;
     path(p, sizeof(p), date, logic);
-    f = portFopen(p, "r");
+    f = portKeptOpen(p, "r", &read);
+    if (!read) {
+        sDate = 0; /* (there, but it can't be read now: asked for again) */
+        sHeldDate = date;
+        sHeldLogic = logic;
+    }
     if (f != NULL) {
-        if (fscanf(f, "frames %u done %u", &sFrames, &sDone) != 2) {
-            sFrames = sDone = 0;
+        if (fscanf(f, "frames %u done %u", &frames, &done) == 2) {
+            sFrames += frames;
+            sDone = done != 0 ? done : sDone != 0 ? sFrames : 0;
         }
         fclose(f);
     }
@@ -206,6 +227,88 @@ static int starsHeld(void) {
     return n;
 }
 
+/* The day's rules changed since the file began (the player's own put back, an easier difficulty): its time isn't the
+ * day's any more. Asked as the player plays: after some seconds of it he is told to put them back, and only once he has
+ * played on for a minute is the file marked, which can't be undone (loaded again for a look, with a setting that no file
+ * keeps, it was before he could know). Not of what a mode or a shared battle has in place, nor of a room's copy; a room's
+ * host's rules in this player's own file are asked about by what the player himself has (portDailyRuleMoved) */
+#define OTHER_SAID 5
+#define OTHER_SECONDS 60
+static void otherDay(int date, const char* rule, const char* whose) {
+    gp->gsw[PORT_OPEN_FLAGS] |= PORT_OPEN_FLAG_OTHER_DAY;
+    portCoopNotice(portDailyOtherText());
+    printf("[daily] %08d: %s%s isn't as the day has it any more, so the file doesn't count for it\n", date, whose, rule);
+    fflush(stdout);
+}
+
+static void rulesLook(int date) {
+    static int sOther, sLoads;
+    const char* moved;
+    if (sLoads != portPracticeFileLoads()) {
+        sLoads = portPracticeFileLoads(); /* (each file is told for itself) */
+        sOther = 0;
+    }
+    if (portGameLent() || portPitCoopActive() || portStateSyncCopyHeld() ||
+        (portStateSyncOn() && (gp->inBattle || ssBattleBusy())) || (moved = portDailyRuleMoved(date)) == NULL) {
+        sOther = 0;
+        return;
+    }
+    if (marioStGetSystemLevel() != 0 || portSettingsIsOpen()) {
+        return; /* (a menu, or a scene) */
+    }
+    if (++sOther == OTHER_SAID) {
+        portCoopNotice(portDailyMovedText());
+        printf("[daily] %08d: %s isn't as the day has it: to be put back\n", date, moved);
+        fflush(stdout);
+    }
+    if (sOther < OTHER_SECONDS) {
+        return;
+    }
+    sOther = 0;
+    otherDay(date, moved, "");
+}
+
+/* In a friend's room its host's rules are in place in this player's own file (what a battle pays, how hard enemies are:
+ * statesync_battle_pc.c), and a battle there is fought on all of the host's: each is shared, for whoever comes in, but one
+ * begun with the link just down. What is won on easier ones than the day's is no time of the day's. He is told while he
+ * walks about there, twice, as another notice may come over the first; walking costs him nothing, and he can leave the
+ * room. A battle he begins on them after that marks the file */
+#define ROOM_SAID 5   /* seconds in the field there before he is told, */
+#define ROOM_KNOWS 9  /* ... before a battle counts, */
+#define ROOM_AGAIN 25 /* ... and before he is told again */
+static void roomLook(int date) {
+    static int sWalked, sFight, sLoads; /* the seconds; the battle now: 1 begun before he knew, 2 after */
+    const char* easier;
+    if (sLoads != portPracticeFileLoads()) {
+        sLoads = portPracticeFileLoads();
+        sWalked = sFight = 0;
+    }
+    if (!portStateSyncOn() || (easier = portDailyRuleRoom(date, 1)) == NULL) {
+        sWalked = sFight = 0;
+        return;
+    }
+    if (portGameLent() || portPitCoopActive()) {
+        return; /* (a raid, a versus fight: nothing of it is the file's) */
+    }
+    if (gp->inBattle || ssBattleBusy()) {
+        sFight = sFight != 0 ? sFight : sWalked >= ROOM_KNOWS ? 2 : 1;
+        if (sFight == 2 && gp->inBattle && (easier = portDailyRuleRoom(date, ssBattleBusy())) != NULL) {
+            sWalked = sFight = 0;
+            otherDay(date, easier, "a battle in a friend's room, whose ");
+        }
+        return;
+    }
+    sFight = 0;
+    if (marioStGetSystemLevel() != 0 || portSettingsIsOpen()) {
+        return;
+    }
+    if (++sWalked == ROOM_SAID || sWalked == ROOM_AGAIN) {
+        portCoopNotice(portDailyRoomText());
+        printf("[daily] %08d: the host's %s is easier than the day's: said\n", date, easier);
+        fflush(stdout);
+    }
+}
+
 void portDailyFrame(void) {
     const SequenceType seq = seqGetSeq();
     int date;
@@ -216,7 +319,10 @@ void portDailyFrame(void) {
         return;
     }
     date = portDailyFileDate();
-    if (date == 0 || portReplayPlaying()) {
+    if (date == 0 || portReplayApart()) {
+        if (sUnsaved && portStateSyncCopyHeld()) {
+            save(); /* (from the day's file into a friend's adventure) */
+        }
         return; /* (a playback: not this player's own day) */
     }
     load(date, portDailyFileLogic());
@@ -232,5 +338,12 @@ void portDailyFrame(void) {
         save();
         printf("[daily] %08d done in %u frames\n", date, sDone);
         fflush(stdout);
+        return; /* (done on the day's rules: what the file is played with now is his own) */
+    }
+    if (sFrames % 60 == 0) {
+        rulesLook(date);
+        if (portDailyFileDate() != 0) {
+            roomLook(date);
+        }
     }
 }

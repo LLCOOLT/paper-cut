@@ -36,6 +36,12 @@
 extern "C" {
 #endif
 
+/* Low HP warnings ("low_hp_warnings", Display > HUD and pop-ups; on, as the game has them; display and sound only):
+ * 0 when the player turned them off. Then Mario (mot_stay.c) and the partners (party.c, battle_disp.c) keep their
+ * usual poses at 5 HP or less, and there is no panting, DANGER or PERIL sign (battle_menu_disp.c) or beep
+ * (battle_seq.c). The Danger and Peril states themselves stay: the badges, the crowd, the enemies' aim. */
+int portLowHpShown(void);
+
 struct BattleUnit;
 struct BattleUnitPart;
 struct BattleWeapon;

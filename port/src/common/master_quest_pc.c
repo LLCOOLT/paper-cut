@@ -5,6 +5,7 @@
 #include "port/file_write.h"
 #include "port/master_quest.h"
 #include "port/code64.h"
+#include "port/code_seal.h"
 #include "port/practice.h"
 #include "port/remix2.h"
 #include "port/settings.h"
@@ -546,6 +547,43 @@ unsigned portMasterQuestHash(const char* text) {
 /* --- codes ------------------------------------------------------------------- */
 
 #define CODE_PREFIX "PCMQ1:"
+/* a shared code's check (port/code_seal.h), before the code itself: "zz=<number>;PCMQ1:...", the number made from the text.
+ * Not in the text, where an older version kept it as a note: the set's id is made from its text, so that one was another
+ * set after an update, and edited there it no longer fitted its check */
+#define SEAL_KEY "zz"
+
+char* portMasterQuestShareCode(const char* text) {
+    char* const code = portMasterQuestCode(text);
+    char seal[PORT_CODE_SEAL_MAX];
+    const size_t n = (size_t)portCodeSeal(SEAL_KEY, text, seal), len = code != NULL ? strlen(code) : 0;
+    char* const out = code != NULL ? (char*)malloc(n + len + 1) : NULL;
+    if (out != NULL) {
+        memcpy(out, seal, n);
+        memcpy(out + n, code, len + 1);
+    }
+    free(code);
+    return out;
+}
+
+/* the check before the code at start in what was typed or pasted, against the text it gave; 1 too when there is none (an
+ * older version's code, a line of the list's own file) */
+static int sealFits(const char* typed, const char* start, const char* text) {
+    const size_t key = strlen(SEAL_KEY "=");
+    const char* at = start;
+    while (at > typed && strchr(" \t\r\n", at[-1]) != NULL) {
+        at--;
+    }
+    if (at == typed || *--at != ';') {
+        return 1;
+    }
+    while (at > typed && at[-1] >= '0' && at[-1] <= '9') {
+        at--;
+    }
+    if ((size_t)(at - typed) < key || strncmp(at - key, SEAL_KEY "=", key) != 0) {
+        return 1;
+    }
+    return strtoul(at, NULL, 10) == portCodeSealOf(text);
+}
 
 char* portMasterQuestCode(const char* text) {
     const size_t len = strlen(text);
@@ -566,13 +604,12 @@ char* portMasterQuestFromCode(const char* code) {
     if (start == NULL) {
         return NULL;
     }
-    start += strlen(CODE_PREFIX);
     out = (char*)malloc(strlen(start) + 1);
     if (out == NULL) {
         return NULL;
     }
-    at = portCode64Decode(start, (unsigned char*)out, (int)strlen(start) + 1);
-    if (at <= 0 || at >= PORT_MQ_TEXT_MAX) {
+    at = portCode64Decode(start + strlen(CODE_PREFIX), (unsigned char*)out, (int)strlen(start) + 1);
+    if (at <= 0 || at >= PORT_MQ_TEXT_MAX || !sealFits(code, start, out)) {
         free(out);
         return NULL;
     }
@@ -602,14 +639,16 @@ static void listPath(char* out, size_t size) {
     snprintf(out, size, "%s/master_quest_sets.txt", portPracticeUserDir()); /* the user folder (any build) */
 }
 
-/* the file's codes, each decoded; fn(text, user) for each, until it returns 0 */
-static void eachInFile(int (*fn)(char* text, void* user), void* user) {
+/* the file's codes, each decoded (text NULL: not one this version reads; line: as it stands there);
+ * fn(text, line, user) for each, until it returns 0 */
+static void eachInFile(int (*fn)(char* text, const char* line, void* user), void* user) {
     char path[1024];
     FILE* f;
     char* line;
+    int read;
     listPath(path, sizeof(path));
     fileLock();
-    f = portFopen(path, "rb");
+    f = portKeptOpen(path, "rb", &read); /* (there but not to be read now: the list isn't written over) */
     if (f == NULL) {
         fileUnlock();
         return;
@@ -621,8 +660,8 @@ static void eachInFile(int (*fn)(char* text, void* user), void* user) {
         return;
     }
     while (fgets(line, PORT_MQ_TEXT_MAX * 2, f) != NULL) {
-        char* text = line[0] != '#' ? portMasterQuestFromCode(line) : NULL;
-        if (text != NULL && !fn(text, user)) {
+        if (line[0] != '#' && line[strspn(line, " \t\r\n")] != '\0' &&
+            !fn(portMasterQuestFromCode(line), line, user)) {
             break;
         }
     }
@@ -633,13 +672,28 @@ static void eachInFile(int (*fn)(char* text, void* user), void* user) {
 
 static PortMqSet sScratch; /* the page's parses (one thread) */
 
-static int addRead(char* text, void* user) {
+/* the file's lines this version can't use (another version's, one cut short, those past CUSTOM_MAX): not listed, but
+ * written back as they are, or the first change made here took them out of the file */
+static char* sUnread;
+
+static void keepUnread(const char* line) {
+    const size_t had = sUnread != NULL ? strlen(sUnread) : 0, n = strcspn(line, "\r\n");
+    char* grown = (char*)realloc(sUnread, had + n + 2);
+    if (grown != NULL) {
+        memcpy(grown + had, line, n);
+        memcpy(grown + had + n, "\n", 2);
+        sUnread = grown;
+    }
+}
+
+static int addRead(char* text, const char* line, void* user) {
     (void)user;
-    if (sCustomCount < CUSTOM_MAX && portMasterQuestParse(text, &sScratch, NULL, 0)) {
+    if (text != NULL && sCustomCount < CUSTOM_MAX && portMasterQuestParse(text, &sScratch, NULL, 0)) {
         sCustomText[sCustomCount] = text;
         snprintf(sCustomName[sCustomCount], sizeof(sCustomName[0]), "%s", sScratch.name);
         sCustomCount++;
     } else {
+        keepUnread(line);
         free(text);
     }
     return 1;
@@ -673,6 +727,9 @@ static void writeList(void) {
             free(code);
         }
     }
+    if (sUnread != NULL) {
+        fputs(sUnread, f);
+    }
     portFileWriteClose(f, path);
     fileUnlock();
     __atomic_add_fetch(&sCustomVersion, 1, __ATOMIC_SEQ_CST);
@@ -693,8 +750,9 @@ const char* portMasterQuestCustomName(int i) {
     return i >= 0 && i < sCustomCount ? sCustomName[i] : NULL;
 }
 
-int portMasterQuestCustomSave(const char* text, char* err, size_t errSize) {
-    int i;
+int portMasterQuestCustomSave(const char* text, unsigned edited, char* err, size_t errSize) {
+    const unsigned hash = portMasterQuestHash(text);
+    int i, at = -1;
     char* copy;
     readList();
     if (strlen(text) >= PORT_MQ_TEXT_MAX) {
@@ -704,27 +762,33 @@ int portMasterQuestCustomSave(const char* text, char* err, size_t errSize) {
     if (!portMasterQuestParse(text, &sScratch, err, errSize)) {
         return 0;
     }
+    /* a set is known by its text's hash, never by its name: two players' first sets have the same one ("My Master
+     * Quest"), and a friend's took the player's own away. Only the set that was opened to edit is replaced */
+    for (i = 0; i < sCustomCount; i++) {
+        const unsigned has = portMasterQuestHash(sCustomText[i]);
+        if (has == hash) {
+            return 1; /* (there already) */
+        }
+        if (edited != 0 && has == edited) {
+            at = i;
+        }
+    }
+    if (at < 0 && sCustomCount == CUSTOM_MAX) {
+        snprintf(err, errSize, "%d sets at most: remove one first", CUSTOM_MAX);
+        return 0;
+    }
     copy = (char*)malloc(strlen(text) + 1);
     if (copy == NULL) {
         return 0;
     }
     strcpy(copy, text);
-    for (i = 0; i < sCustomCount; i++) {
-        if (strcmp(sCustomName[i], sScratch.name) == 0) {
-            free(sCustomText[i]);
-            sCustomText[i] = copy;
-            writeList();
-            return 1;
-        }
+    if (at < 0) {
+        at = sCustomCount++;
+    } else {
+        free(sCustomText[at]);
     }
-    if (sCustomCount == CUSTOM_MAX) {
-        free(copy);
-        snprintf(err, errSize, "%d sets at most: remove one first", CUSTOM_MAX);
-        return 0;
-    }
-    sCustomText[sCustomCount] = copy;
-    snprintf(sCustomName[sCustomCount], sizeof(sCustomName[0]), "%s", sScratch.name);
-    sCustomCount++;
+    sCustomText[at] = copy;
+    snprintf(sCustomName[at], sizeof(sCustomName[0]), "%s", sScratch.name);
     writeList();
     return 1;
 }
@@ -749,8 +813,9 @@ void portMasterQuestReload(void) {
    page's list (sCustomText), which the settings page's thread may be saving or removing from meanwhile */
 static char sSelectedText[PORT_MQ_TEXT_MAX];
 
-static int findSelected(char* text, void* user) {
-    const int found = portMasterQuestHash(text) == *(const unsigned*)user;
+static int findSelected(char* text, const char* line, void* user) {
+    const int found = text != NULL && portMasterQuestHash(text) == *(const unsigned*)user;
+    (void)line;
     if (found) {
         snprintf(sSelectedText, sizeof(sSelectedText), "%s", text);
     }
@@ -806,9 +871,10 @@ typedef struct Find {
     int found;
 } Find;
 
-static int findCustom(char* text, void* user) {
+static int findCustom(char* text, const char* line, void* user) {
     Find* f = (Find*)user;
-    if (portMasterQuestHash(text) == f->hash) {
+    (void)line;
+    if (text != NULL && portMasterQuestHash(text) == f->hash) {
         f->found = portMasterQuestParse(text, &sCustom, NULL, 0);
         free(text);
         return 0;

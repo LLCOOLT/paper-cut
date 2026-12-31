@@ -39,6 +39,7 @@
 #include "port/mod_host.h"
 #include "port/mode_hud.h"
 #include "port/platform.h"
+#include "port/remake_telop.h"
 #include "port/safe_graphics.h"
 #include "port/settings.h"
 #include "port/speech.h"
@@ -151,6 +152,9 @@ static const char* hiddenWhy(void) {
     }
     if (portSpeechWindowUp()) {
         return "a speech bubble";
+    }
+    if (portPlaceSignUp()) {
+        return "a place's sign"; /* (it comes in where the time stands) */
     }
     if (gPortPartnerWheelOpen) {
         return "the partner wheel";

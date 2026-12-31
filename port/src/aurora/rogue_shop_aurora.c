@@ -827,6 +827,9 @@ void rogueShopFrame(void) {
     u32 trg;
     float gx, gy;
     int point, i;
+    if (sUp || sUi.live || sUi.closing) {
+        portUiTopNoticesOver(); /* (one that comes up meanwhile lay wholly under the window: a refused save state's why) */
+    }
     if (!sUp) {
         if (sUi.live || sUi.closing) {
             dispEntry(CAMERA_2D, 900.0f, 1, disp, NULL); /* (closing: its contents fade out with it) */

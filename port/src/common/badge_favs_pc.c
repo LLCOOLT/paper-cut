@@ -39,7 +39,7 @@ static void favsRead(void) {
     }
     sRead = 1;
     favsPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) == NULL) {
+    if ((f = portKeptOpen(path, "r", &sRead)) == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {

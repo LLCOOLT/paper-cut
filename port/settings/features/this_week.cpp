@@ -95,15 +95,38 @@ bool sBestRead = false;
 
 std::string bestPath() { return std::string(portSettingsUserPath()) + "/this_week.txt"; }
 
+void writeBest();
+
+// one of today's challenges begun: the days in a row (sBestLock held)
+void streakOn(unsigned today) {
+  const unsigned gap = sBest.streakDay != 0 && today > sBest.streakDay ? today - sBest.streakDay : 0;
+  if (gap == 1) {
+    sBest.streakDays++;
+  } else if (gap == 2 && sBest.graceWeek != int((today - 1) / 7)) {
+    sBest.graceWeek = int((today - 1) / 7); // (the missed day's week)
+    sBest.streakDays++;
+  } else {
+    sBest.streakDays = 1;
+  }
+  sBest.streakDay = today;
+  if (sBest.streakDays > sBest.streakBest) {
+    sBest.streakBest = sBest.streakDays;
+  }
+}
+
 void readBest() {
   if (sBestRead) {
     return;
   }
-  sBestRead = true;
-  FILE* f = portFopen(bestPath().c_str(), "r");
+  // (one that is there and can't be read now, another program holds it, is asked for again: the best of each stays)
+  const Best mine = sBest;
+  int read = 0;
+  FILE* f = portKeptOpen(bestPath().c_str(), "r", &read);
+  sBestRead = read != 0;
   if (f == nullptr) {
     return;
   }
+  sBest = Best{};
   char line[128];
   while (std::fgets(line, sizeof(line), f) != nullptr) {
     int a = 0, b = 0;
@@ -127,6 +150,28 @@ void readBest() {
     }
   }
   std::fclose(f);
+  bool late = false;
+  if (mine.raidWeek > sBest.raidWeek ||
+      (mine.raidWeek == sBest.raidWeek && mine.raidWeek >= 0 &&
+       (mine.raidTurns < sBest.raidTurns || (mine.raidTurns == sBest.raidTurns && mine.raidFrames < sBest.raidFrames)))) {
+    sBest.raidWeek = mine.raidWeek;
+    sBest.raidTurns = mine.raidTurns;
+    sBest.raidFrames = mine.raidFrames;
+    late = true;
+  }
+  if (mine.dailyDate > sBest.dailyDate || (mine.dailyDate == sBest.dailyDate && mine.dailyDate != 0 &&
+                                           mine.dailyFrames < sBest.dailyFrames)) {
+    sBest.dailyDate = mine.dailyDate;
+    sBest.dailyFrames = mine.dailyFrames;
+    late = true;
+  }
+  if (mine.streakDay > sBest.streakDay) { // (today's challenge started meanwhile)
+    streakOn(mine.streakDay);
+    late = true;
+  }
+  if (late) {
+    writeBest();
+  }
 }
 
 void writeBest() {
@@ -548,19 +593,7 @@ void streakStarted() {
   if (today == 0 || today == sBest.streakDay) {
     return;
   }
-  const unsigned gap = sBest.streakDay != 0 && today > sBest.streakDay ? today - sBest.streakDay : 0;
-  if (gap == 1) {
-    sBest.streakDays++;
-  } else if (gap == 2 && sBest.graceWeek != int((today - 1) / 7)) {
-    sBest.graceWeek = int((today - 1) / 7); // (the missed day's week)
-    sBest.streakDays++;
-  } else {
-    sBest.streakDays = 1;
-  }
-  sBest.streakDay = today;
-  if (sBest.streakDays > sBest.streakBest) {
-    sBest.streakBest = sBest.streakDays;
-  }
+  streakOn(today);
   writeBest();
   std::printf("[thisweek] streak: %d days (best %d)\n", sBest.streakDays, sBest.streakBest);
   std::fflush(stdout);

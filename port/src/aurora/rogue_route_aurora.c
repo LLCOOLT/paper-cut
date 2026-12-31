@@ -545,6 +545,9 @@ void rogueRouteFrame(void) {
     int list[3], n, i, point;
     u32 trg;
     float gx, gy;
+    if (sUp || sUi.live || sUi.closing) {
+        portUiTopNoticesOver(); /* (as over the shop's window: rogue_shop_aurora.c) */
+    }
     if (!sUp) {
         if (sUi.live || sUi.closing) {
             dispEntry(CAMERA_2D, 900.0f, 1, disp, NULL); /* (closing: the map fades out with it) */

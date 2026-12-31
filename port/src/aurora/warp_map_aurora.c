@@ -205,9 +205,18 @@ static void plain(char* s) {
 static FileEntry* sMapRes;
 static int sMapMissing;
 
+/* the file, loaded still: a state put back with the page open has its place in the game's list free, or another file's
+   (its picture read from that, the next time the page opened) */
+static FileEntry* wmFile(void) {
+    if (sMapRes != NULL && (sMapRes->state != 1 || strstr(sMapRes->filename, "/map7.tpl") == NULL)) {
+        sMapRes = NULL;
+    }
+    return sMapRes;
+}
+
 static void wmLoad(void) {
     FileEntry* f;
-    if (sMapRes != NULL || sMapMissing) {
+    if (wmFile() != NULL || sMapMissing) {
         return;
     }
 #if VERSION >= VERSION_US
@@ -230,7 +239,7 @@ static void wmLoad(void) {
 }
 
 static void wmFree(void) {
-    if (sMapRes != NULL) {
+    if (wmFile() != NULL) {
         fileFree(sMapRes);
         sMapRes = NULL;
     }
@@ -1236,13 +1245,10 @@ static void saidWhy(const char* why) {
     }
 }
 
-/* "The Excess Express. " ahead of a hint, when a trip to the room goes as the game's own train ride (Poshley Heights,
-   fast_travel_pc.c): the game's name for it, already in every language */
+/* "Story scene on the way. " ahead of a hint, when a trip to the room stops for a story step first
+   (fast_travel_story.h, GitHub #149) */
 static const char* rideHint(int room, const char* hint, char* out, size_t size) {
-    const char* ride = portTravelRide(room);
-    if (ride == NULL) {
-        ride = portTravelStoryStopHint(room); /* (a story step on the way first: fast_travel_story.h, GitHub #149) */
-    }
+    const char* ride = portTravelStoryStopHint(room);
     if (ride == NULL) {
         return hint;
     }
@@ -1341,7 +1347,7 @@ static void worldDisp(WindowWork* wp, f32 x, f32 y) {
     int i;
     /* the Journal's map in a dark rule */
     box(x + MAP_X - 2.0f, y + MAP_TOP + 2.0f, MAP_W + 4.0f, MAP_H + 4.0f, kFrame);
-    if (sMapRes != NULL) {
+    if (wmFile() != NULL) {
         wmImage(*(TEXPalette**)sMapRes->data, x + MAP_X, y + MAP_TOP, MAP_W, MAP_H);
     } else {
         box(x + MAP_X, y + MAP_TOP, MAP_W, MAP_H, kPaper);
@@ -1419,7 +1425,7 @@ static void travelSide(WindowWork* wp, f32 x, f32 y) {
     const int here = strcmp(map, hereRoom()) == 0;
     const char* shut = portTravelArriveRefusal(room);
     const u32 t = gp != NULL ? gp->retraceCount : 0;
-    FileEntry* res = wp->mapRes != NULL ? wp->mapRes : sMapRes; /* (the Journal's own: its chapter's map) */
+    FileEntry* res = wp->mapRes != NULL ? wp->mapRes : wmFile(); /* (the Journal's own: its chapter's map) */
     char line[96];
     f32 dx, dy, hx = 0.0f, hy = 0.0f, sx, sy, bob;
     int i, herePin = -1, steps;

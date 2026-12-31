@@ -13,7 +13,9 @@ struct RoguePick;
 struct NpcEntry;
 
 /* a pick of the later pieces' own (RoguePick.kind; the draft's are 0-3) */
-enum { PICK_PM64 = 8 }; /* a Paper Mario 64 partner (id: 1 Goombario .. 8 Bow), in its TTYD host's place */
+enum { PICK_PM64 = 8 }; /* a Paper Mario 64 partner (id: 1 Goombario .. 8 Bow), in its TTYD host's place; a Pixl or
+                           a partner of Luigi's (id: 100 + his member, port/members.h) */
+int rogueMetaPickMember(const struct RoguePick* p); /* his member (members.h), 0 another kind of pick */
 #define PICK_META_MIN 8
 
 /* the events (an event floor's) */

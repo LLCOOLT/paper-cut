@@ -19,6 +19,7 @@
  * (Wonky, Merluvlee...) would else never be named on a file past it. A line that calls someone by less than the tag
  * does ("Some call me Dour") names them as well (kAlso). Until then their tag is their kind's (a Goomba, a Toad) or
  * the game's "?????". tools/port/who_speaks_check.py reads all of this against the discs' text. */
+#include "port/open_world.h"
 #include "port/who_speaks_people.h"
 #include "port/save_words.h"
 #include "port/settings.h"
@@ -463,12 +464,12 @@ static int heard(int id, int lang) {
     if (gp == NULL) {
         return 0;
     }
-    if ((p->storyFrom >= 0 && swStoryPeek() >= p->storyFrom) || swGet(flagOf(id))) {
+    if ((p->storyFrom >= 0 && portStoryReached(p->storyFrom)) || swGet(flagOf(id))) {
         return 1;
     }
     for (i = 0; i < (int)(sizeof(kKnownBy) / sizeof(kKnownBy[0])); i++) {
         if (kKnownBy[i].person == id && (kKnownBy[i].langs & bit) &&
-            ((kKnownBy[i].storyFrom >= 0 && swStoryPeek() >= kKnownBy[i].storyFrom) ||
+            ((kKnownBy[i].storyFrom >= 0 && portStoryReached(kKnownBy[i].storyFrom)) ||
              (kKnownBy[i].flag >= 0 && swGet(kKnownBy[i].flag)))) {
             return 1;
         }

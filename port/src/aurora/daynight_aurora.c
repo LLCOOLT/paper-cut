@@ -19,9 +19,14 @@
  * room the look eases out while the game's scripts colour the map (its blend colours, mapdrv.c's
  * mapSetBlend/mapSetBlend2/the colour stage: a house's cut-away blacks out the street, scenes darken or flash the
  * room; a script's fog, as Hooktail's dark entrance), and back in when they let go.
- * Battles, the title, menus' own screens and the map change draw nothing (seqGetSeq() is SEQ_GAME only in the
- * field). Everything eases by the game's frames (gp->retraceCount), so in-between and replayed frames draw as their
- * game frame did; a room change sets the room's share at once (behind the game's fade).
+ * Inside (GitHub #158) the hour goes on, softer (softer(): part of the hour's light, no sky, haze or stars, the lamps
+ * kept): in a house of a listed room (the door blacks out the street, ROOM_HOUSE), in the rooms with windows or shafts
+ * of sun and Poshley Heights' Sanctum (ROOM_INDOOR). A battle has the hour of the room it is fought from (a
+ * little lighter than the field's, for the fight to read).
+ * The title and menus' own screens draw nothing. Everything eases by the game's frames (gp->retraceCount), so
+ * in-between and replayed frames draw as their game frame did. Through a map change the room left keeps its look
+ * until the game's fade has covered it, and the room entered has its own set at once behind that fade, so both fades
+ * show the hour; a battle's curtain closes over the room's look, the stage's comes with the stage.
  *
  * The hour: Real time, the computer's clock; Cycle, a day every Day length of the computer's clock (so it goes on
  * across starts, and two players on one Cycle see the same hour until one of them sleeps: a night's sleep moves
@@ -36,6 +41,7 @@
 #include <dolphin/mtx.h>
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
+#include "driver/fadedrv.h"
 #include "driver/mapdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
@@ -44,6 +50,7 @@
 #include "port/daynight.h"
 #include "port/platform.h"
 #include "port/remake_3d.h"
+#include "port/remake_theatre.h"
 #include "win/win_main.h"
 #include "port/safe_graphics.h"
 #include "port/settings.h"
@@ -52,10 +59,17 @@
 
 /* ---- the rooms ---- */
 
-enum { ROOM_NONE, ROOM_OUTDOOR, ROOM_WINDOWS, ROOM_SHAFTS /* only the sun's shafts of light fade */ };
+enum {
+    ROOM_NONE,
+    ROOM_OUTDOOR,
+    ROOM_WINDOWS,
+    ROOM_SHAFTS, /* the sun's shafts of light fade, the room as indoors */
+    ROOM_INDOOR, /* no sky to be seen: the indoor look alone */
+    ROOM_HOUSE   /* (never in the list) a house of an outdoor room, its street blacked out */
+};
 
 /* The field's outdoor rooms (ROOM_OUTDOOR: the whole picture), and the indoor ones whose windows, gaps or open
- * ends show the sky (ROOM_WINDOWS: only the far layer seen through them, the room itself the game's). Each checked
+ * ends show the sky (ROOM_WINDOWS: the far layer seen through them, the room itself the softer indoor look). Each checked
  * against a capture of the room at noon, sunset and night (every room of these areas was looked at). */
 typedef struct Room {
     const char* map;
@@ -95,8 +109,9 @@ static const Room kRooms[] = {
     {"muj_04", ROOM_OUTDOOR}, {"muj_05", ROOM_OUTDOOR}, {"muj_10", ROOM_WINDOWS},
     /* Mario Bros.' house, outside and in (its prologue and epilogue scenes keep the story's own time: kSceneHeld) */
     {"aaa_00", ROOM_OUTDOOR},
-    /* Poshley Heights (not the Sanctum, pik_02 and pik_03) */
-    {"pik_00", ROOM_OUTDOOR}, {"pik_01", ROOM_OUTDOOR}, {"pik_04", ROOM_OUTDOOR},
+    /* Poshley Heights, the Sanctum indoors */
+    {"pik_00", ROOM_OUTDOOR}, {"pik_01", ROOM_OUTDOOR}, {"pik_04", ROOM_OUTDOOR}, {"pik_02", ROOM_INDOOR},
+    {"pik_03", ROOM_INDOOR},
     /* Fahr Outpost and its fields */
     {"bom_00", ROOM_OUTDOOR}, {"bom_01", ROOM_OUTDOOR}, {"bom_02", ROOM_OUTDOOR}, {"bom_03", ROOM_OUTDOOR},
     {"bom_04", ROOM_OUTDOOR},
@@ -327,22 +342,46 @@ static struct {
     int scripted;
     int objsTest;       /* for the log: daynight_test_hour when the room's objects were last listed */
     int kind;          /* the room's (ROOM_OUTDOOR, ROOM_WINDOWS) */
+    float house;       /* how far inside a house Mario is, eased (0 the street's look, 1 the indoor one) */
+    int battle;        /* a battle's stage is drawn */
+    int seq;           /* the sequence of the frame last stepped */
+    int unloaded;      /* a map change with the old room gone: nothing to draw on until the field runs */
     char focusTold[16]; /* for the log: the room the camera's distance was told for */
 } sState;
 
+/* the street of an outdoor room blacked out by a house's door (evt_door.c: evt_dark, door_dark and the rooms' own
+ * copies end at black, alpha 0; on the way there and back a grey, while a door is under way) */
+extern s32 DoorFLAG;
+static int houseShown(const MapWork* mw, int kind) {
+    const GXColor c = mw->entries[0].blend;
+    if (kind != ROOM_OUTDOOR || !(mw->entries[0].flags & MAPENT_FLAG_BLEND) || (mw->entries[0].flags & MAPENT_FLAG_COLOR) ||
+        c.r != c.g || c.r != c.b) {
+        return 0;
+    }
+    return (c.r == 0 && c.a == 0) || (DoorFLAG != 0 && c.a == 0xFF);
+}
+
 /* the room's kind if it takes the time of day now, else ROOM_NONE */
-static int roomTakesIt(int* scripted) {
+static int roomTakesIt(int* scripted, int battle) {
     const MapWork* mw;
     int kind;
+    const int seq = seqGetSeq();
     *scripted = 0;
-    if (gp == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle) {
+    /* (SEQ_BATTLE with no stage yet: the field under the closing curtain) */
+    if (gp == NULL || (seq != SEQ_GAME && seq != SEQ_MAP_CHANGE && seq != SEQ_BATTLE)) {
         return ROOM_NONE;
     }
     kind = roomKind(gp->currentMapName);
     if (kind == ROOM_NONE) {
         return ROOM_NONE;
     }
+    if (battle) {
+        return kind; /* (the stage is the fight's own: nothing of the room's map is asked) */
+    }
     mw = mapGetWork();
+    if (mw != NULL && houseShown(mw, kind)) {
+        return ROOM_HOUSE;
+    }
     if (mw != NULL && (mw->entries[0].flags & (MAPENT_FLAG_BLEND | MAPENT_FLAG_BLEND2 | MAPENT_FLAG_COLOR)) &&
         /* (the Great Tree's prison fades a cell's near wall away by a white blend's alpha, always on there: no colour) */
         !(strncmp(gp->currentMapName, "mri_", 4) == 0 &&
@@ -364,10 +403,17 @@ static int roomTakesIt(int* scripted) {
     return kind;
 }
 
+/* the room left (a door, a fall, a Game Over) under the game's fade out, not covered yet */
+static int fadingOut(int seq) {
+    return (seq == SEQ_MAP_CHANGE || seq == SEQ_GAME_OVER) && !fadeIsFinish();
+}
+
 static void step(void) {
     float want[LOOK_N];
     const u32 frame = gp != NULL ? gp->retraceCount : 0;
-    int frames, i, in, scripted, newRoom;
+    int frames, i, in, scripted, newRoom, snap;
+    const int seq = seqGetSeq();
+    const int battle = seq == SEQ_BATTLE && gp != NULL && gp->inBattle;
     float hour;
     if (sState.started && frame == sState.frame) {
         return;
@@ -376,8 +422,24 @@ static void step(void) {
     frames = frames < 0 || frames > 120 ? 120 : frames;
     hour = hourNow();
     lookAt(hour, want);
-    in = roomTakesIt(&scripted);
-    newRoom = gp != NULL && strncmp(sState.map, gp->currentMapName, sizeof(sState.map)) != 0;
+    if (seq != SEQ_MAP_CHANGE) {
+        sState.unloaded = 0;
+    } else if (mapGetWork() == NULL || mapGetWork()->entries[0].objects == NULL) {
+        sState.unloaded = 1;
+    }
+    if (sState.started && fadingOut(seq)) {
+        /* the room's share as it was (gp may name another room already: a loaded file's) */
+        sState.seq = seq;
+        sState.frame = frame;
+        return;
+    }
+    in = roomTakesIt(&scripted, battle);
+    /* (into and out of a battle as into another room: behind the game's wipe; the whole of a map change once it is
+       covered, and the field's first frame after it: the new room's scripts have coloured it by then) */
+    newRoom = gp != NULL && (strncmp(sState.map, gp->currentMapName, sizeof(sState.map)) != 0 || battle != sState.battle);
+    snap = !sState.started || newRoom || seq == SEQ_MAP_CHANGE || seq == SEQ_GAME_OVER || sState.seq == SEQ_MAP_CHANGE;
+    sState.seq = seq;
+    sState.battle = battle;
     if (!sState.started) {
         memcpy(sState.look, want, sizeof(want));
     } else {
@@ -390,11 +452,16 @@ static void step(void) {
     if (in != ROOM_NONE) {
         sState.kind = in; /* (kept while it eases out) */
     }
-    if (!sState.started || newRoom) {
+    if (snap) {
         sState.weight = in ? 1.0f : 0.0f;
+        sState.house = in == ROOM_HOUSE ? 1.0f : 0.0f;
     } else {
         /* (the game's own colouring fades over about half a second: this follows it) */
         const float d = 0.06f * (float)frames;
+        if (in != ROOM_NONE) {
+            sState.house += in == ROOM_HOUSE ? d : -d;
+            sState.house = sState.house < 0.0f ? 0.0f : sState.house > 1.0f ? 1.0f : sState.house;
+        }
         sState.weight = in ? sState.weight + d : sState.weight - d;
         sState.weight = sState.weight < 0.0f ? 0.0f : sState.weight > 1.0f ? 1.0f : sState.weight;
     }
@@ -413,7 +480,10 @@ static void step(void) {
             } else {
                 printf("[daynight] %02d:%02d in %s: %s\n", (int)hour, (int)((hour - (int)hour) * 60.0f),
                        sState.map[0] ? sState.map : "-",
-                       in == ROOM_OUTDOOR  ? "outdoors, the time of day"
+                       battle && in        ? "a battle, at the hour of the room it is fought from"
+                       : in == ROOM_HOUSE  ? "in a house, the indoor look of the hour"
+                       : in == ROOM_INDOOR ? "indoors, the indoor look of the hour"
+                       : in == ROOM_OUTDOOR ? "outdoors, the time of day"
                        : in == ROOM_WINDOWS ? "indoors, the time of day in its windows"
                        : in == ROOM_SHAFTS  ? "indoors, the sun's shafts of light follow the time of day"
                        : scripted           ? "the game's own colours (a script's)"
@@ -469,6 +539,27 @@ static int lookIsDay(void) {
     return 1;
 }
 
+/* a look (lookAt's numbers) share of the way from the day's to itself, with share of its light into the darks; the
+ * sky, the haze, the low sun and the stars left out when sky is 0 */
+static void softer(float* look, float share, float lift, float sky) {
+    float day[LOOK_N];
+    int i;
+    lookAt(12.0f, day);
+    for (i = 0; i <= 9; i++) {
+        look[i] = i >= 6 && i <= 8 ? look[i] * lift : day[i] + (look[i] - day[i]) * share;
+    }
+    look[13] *= sky;
+    look[17] *= sky;
+    look[18] *= sky;
+    look[20] *= sky;
+}
+#define INDOOR_SHARE 0.60f /* the hour's light inside: lamps are lit, the night is at the windows */
+#define BATTLE_SHARE 0.80f
+/* (a room in the remake look is painted darker than the GameCube's: the full share left its floors and stairs unread) */
+static float indoorShare(void) {
+    return portRemake3dRoomActive() ? 0.38f : INDOOR_SHARE;
+}
+
 static int sReadsDepth;
 static float sBakeSun = 1.0f, sBakeDusk = 0.0f;
 static float sGlass[4];
@@ -495,7 +586,7 @@ static float sModels[PORT_DAYNIGHT_MODELS][4];
 static int sModelCount, sModelsUsed;
 
 static int inGreatTree(void) {
-    return sState.kind == ROOM_WINDOWS && strncmp(sState.map, "mri_", 4) == 0;
+    return !sState.battle && sState.kind == ROOM_WINDOWS && strncmp(sState.map, "mri_", 4) == 0;
 }
 
 /* the Great Tree's own things painted as blue as its sky, by their texture: the prison's bars and the other cage, the
@@ -601,6 +692,7 @@ void portDayNightPose(int poseId, float (*matrix)[4], float scale) {
 void portDayNightApply(void) {
     PortDayNightParams p;
     CameraEntry* cam;
+    float look[LOOK_N], near;
     static float sSeen[PORT_DAYNIGHT_MODELS][4], sBoxes[PORT_DAYNIGHT_BOXES * 2][4];
     sReadsDepth = 0;
     sModelsUsed = 1;
@@ -617,7 +709,7 @@ void portDayNightApply(void) {
     step();
     {
         float fade = 0.0f, dusk = 0.0f;
-        if (sState.weight > 0.001f && !lookIsDay()) {
+        if (sState.weight > 0.001f && !lookIsDay() && !sState.battle) {
             fade = sState.look[17] / 0.86f;
             fade = sState.weight * (fade < 0.0f ? 0.0f : fade > 1.0f ? 1.0f : fade);
             dusk = sState.look[13] / 0.55f;
@@ -640,12 +732,12 @@ void portDayNightApply(void) {
                 sGlass[i] = v > 1.0f ? 1.0f : v;
             }
             /* (not the Great Tree: its whole far layer takes the sky already, and its lamp is named as glass) */
-            sGlass[3] = sState.kind == ROOM_WINDOWS && !inGreatTree() && !lookIsDay()
+            sGlass[3] = !sState.battle && sState.kind == ROOM_WINDOWS && !inGreatTree() && !lookIsDay()
                             ? sState.weight * sState.look[17]
                             : 0.0f;
         }
     }
-    if (sState.weight <= 0.001f || lookIsDay() || sState.kind == ROOM_SHAFTS) {
+    if (sState.weight <= 0.001f || lookIsDay() || sState.unloaded) {
         return;
     }
     /* one view only: split screen's two and stereoscopic 3D's eyes are left the game's */
@@ -657,19 +749,37 @@ void portDayNightApply(void) {
         return;
     }
     memset(&p, 0, sizeof(p));
-    memcpy(p.light, &sState.look[0], sizeof(p.light));
-    memcpy(p.shadow, &sState.look[3], sizeof(p.shadow));
-    memcpy(p.lift, &sState.look[6], sizeof(p.lift));
-    p.saturation = sState.look[9];
-    memcpy(p.glow, &sState.look[10], sizeof(p.glow));
-    p.glowAmount = sState.look[13];
-    memcpy(p.sky, &sState.look[14], sizeof(p.sky));
-    p.skyAmount = sState.look[17];
-    p.haze = sState.look[18];
-    p.keep = sState.look[19];
-    p.stars = strncmp(sState.map, "bom_", 4) == 0 ? 0.0f : sState.look[20]; /* (Fahr Outpost's sky is overcast: no stars) */
+    memcpy(look, sState.look, sizeof(look));
+    near = 1.0f;
+    if (sState.battle) {
+        softer(look, sState.kind == ROOM_OUTDOOR || sState.kind == ROOM_HOUSE ? BATTLE_SHARE : indoorShare(), 0.5f, 0.0f);
+    } else if (sState.kind == ROOM_SHAFTS || sState.kind == ROOM_INDOOR) {
+        softer(look, indoorShare(), 0.4f, 0.0f);
+    } else if (sState.kind == ROOM_WINDOWS) {
+        near = indoorShare(); /* (what is seen through the windows takes the whole hour) */
+    } else if (sState.house > 0.0f) {
+        /* (the blacked-out street stays black: no sky's light into it) */
+        float in[LOOK_N];
+        int i;
+        memcpy(in, look, sizeof(in));
+        softer(in, indoorShare(), 0.0f, 0.0f);
+        for (i = 0; i < LOOK_N; i++) {
+            look[i] += (in[i] - look[i]) * sState.house;
+        }
+    }
+    memcpy(p.light, &look[0], sizeof(p.light));
+    memcpy(p.shadow, &look[3], sizeof(p.shadow));
+    memcpy(p.lift, &look[6], sizeof(p.lift));
+    p.saturation = look[9];
+    memcpy(p.glow, &look[10], sizeof(p.glow));
+    p.glowAmount = look[13];
+    memcpy(p.sky, &look[14], sizeof(p.sky));
+    p.skyAmount = look[17];
+    p.haze = look[18];
+    p.keep = look[19];
+    p.stars = strncmp(sState.map, "bom_", 4) == 0 ? 0.0f : look[20]; /* (Fahr Outpost's sky is overcast: no stars) */
     p.weight = sState.weight;
-    if (p.stars <= 0.0f && sState.look[20] > 0.3f) {
+    if (p.stars <= 0.0f && look[20] > 0.3f) {
         static char sNoStars[16];
         if (strncmp(sNoStars, sState.map, sizeof(sNoStars)) != 0) { /* (once a room) */
             memcpy(sNoStars, sState.map, sizeof(sNoStars));
@@ -677,7 +787,7 @@ void portDayNightApply(void) {
             fflush(stdout);
         }
     }
-    p.nearShare = sState.kind == ROOM_WINDOWS ? 0.0f : 1.0f;
+    p.nearShare = near;
     p.panes = 0.0f;
     if (inGreatTree()) {
         /* the Great Tree: its sky is the blue between the trunks, its light the day's, so all of the room takes the

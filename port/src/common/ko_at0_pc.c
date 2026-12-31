@@ -54,3 +54,38 @@ USER_FUNC(portKoAt0Targets) {
     portKoAt0TargetsNow(BattleGetUnitPtr(_battleWorkPointer, BattleTransID(event, BTL_UNIT_SELF)));
     return EVT_RETURN_DONE;
 }
+
+/* the move's targets from place `from` on, once round: the first whose unit is there (standing: and still up) */
+static void takeTarget(EventEntry* event, int from, int standing) {
+    BattleWork* wp = _battleWorkPointer;
+    BattleWorkWeaponTargets* list = &wp->weaponTargets;
+    const int n = list->numTargets;
+    int i;
+    for (i = 0; i < n; i++) {
+        const int at = (from + i) % n;
+        const BattleWorkTarget* t = &list->targets[list->targetIndices[at]];
+        BattleUnit* unit = BattleGetUnitPtr(wp, t->unitIdx);
+        if (unit == NULL || (standing && (unit->currentHp <= 0 || (unit->flags & UNIT_FLAG_DELETE_PENDING) ||
+                                          BtlUnit_CheckStatus(unit, STATUS_INSTANT_KILL)))) {
+            continue;
+        }
+        list->currentTarget = (s8)at;
+        evtSetValue(event, event->args[0], t->unitIdx);
+        evtSetValue(event, event->args[1], t->partIdx);
+        return;
+    }
+    evtSetValue(event, event->args[0], -1);
+    evtSetValue(event, event->args[1], 0);
+}
+
+USER_FUNC(portNextStandingTarget) {
+    (void)isFirstCall;
+    takeTarget(event, _battleWorkPointer->weaponTargets.currentTarget + 1, 1);
+    return EVT_RETURN_DONE;
+}
+
+USER_FUNC(portFirstTargetAgain) {
+    (void)isFirstCall;
+    takeTarget(event, 0, 0);
+    return EVT_RETURN_DONE;
+}

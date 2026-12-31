@@ -989,6 +989,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600960
   },
@@ -1007,6 +1008,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600961
   },
@@ -1025,6 +1027,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600962
   },
@@ -1043,6 +1046,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600963
   },
@@ -1061,6 +1065,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600964
   },
@@ -1079,6 +1084,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600965
   },
@@ -1097,6 +1103,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600966
   },
@@ -1115,6 +1122,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600967
   },
@@ -1133,6 +1141,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600968
   },
@@ -1151,6 +1160,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600969
   },
@@ -1169,6 +1179,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600970
   },
@@ -1187,6 +1198,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600971
   },
@@ -1205,6 +1217,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600972
   },
@@ -1223,6 +1236,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600973
   },
@@ -1241,6 +1255,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600974
   },
@@ -1259,6 +1274,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600975
   },
@@ -1277,6 +1293,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600976
   },
@@ -1295,6 +1312,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600977
   },
@@ -1313,6 +1331,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600978
   },
@@ -1331,6 +1350,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600979
   },
@@ -1349,6 +1369,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600980
   },
@@ -1367,6 +1388,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600981
   },
@@ -1385,6 +1407,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600982
   },
@@ -1403,6 +1426,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600983
   },
@@ -1421,6 +1445,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600984
   },
@@ -1439,6 +1464,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600985
   },
@@ -1457,6 +1483,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600986
   },
@@ -1475,6 +1502,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600987
   },
@@ -1493,6 +1521,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600988
   },
@@ -1513,6 +1542,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600989
   },
@@ -1533,6 +1563,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600990
   },
@@ -1553,6 +1584,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600991
   },
@@ -1573,6 +1605,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600992
   },
@@ -1593,6 +1626,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600993
   },
@@ -1613,6 +1647,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346600994
   },
@@ -1631,6 +1666,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600995
   },
@@ -1649,6 +1685,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600996
   },
@@ -1669,6 +1706,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600997
   },
@@ -1689,6 +1727,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346600998
   },
@@ -1709,6 +1748,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "ghost_races",
    "id": 1346600999
   },
@@ -1729,6 +1769,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "ghost_races",
    "id": 1346601000
   },
@@ -1749,6 +1790,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601001
   },
@@ -1769,6 +1811,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601002
   },
@@ -1789,6 +1832,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601003
   },
@@ -1809,6 +1853,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601004
   },
@@ -1829,6 +1874,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "glitz_career",
    "id": 1346601005
   },
@@ -1849,6 +1895,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "glitz_career",
    "id": 1346601006
   },
@@ -1869,6 +1916,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": "glitz_career",
    "id": 1346601007
   },
@@ -1889,6 +1937,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": "glitz_career",
    "id": 1346601008
   },
@@ -1909,6 +1958,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": "glitz_career",
    "id": 1346601009
   },
@@ -1929,6 +1979,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601010
   },
@@ -1949,6 +2000,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601011
   },
@@ -1960,7 +2012,8 @@
    "note": "Finish a chapter with remixed fights.",
    "region": "Anywhere",
    "needs": [
-    "Mode: Remix"
+    "Mode: Remix",
+    "Mode: Chapter select"
    ],
    "needs_any": [],
    "category": "C_MODES",
@@ -1969,6 +2022,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601012
   },
@@ -1979,7 +2033,9 @@
    "name": "Green Thunder",
    "note": "Finish a chapter playing as Luigi.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_PLAYAS",
    "pm64": false,
@@ -1987,6 +2043,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601013
   },
@@ -2005,6 +2062,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601014
   },
@@ -2023,6 +2081,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601015
   },
@@ -2041,6 +2100,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601016
   },
@@ -2061,6 +2121,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601017
   },
@@ -2081,6 +2142,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601018
   },
@@ -2101,6 +2163,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601019
   },
@@ -2121,6 +2184,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601020
   },
@@ -2139,6 +2203,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601021
   },
@@ -2157,6 +2222,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601022
   },
@@ -2175,6 +2241,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601023
   },
@@ -2193,6 +2260,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601024
   },
@@ -2211,6 +2279,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601025
   },
@@ -2229,6 +2298,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601026
   },
@@ -2249,6 +2319,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601027
   },
@@ -2269,6 +2340,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601028
   },
@@ -2289,6 +2361,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601029
   },
@@ -2309,6 +2382,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601030
   },
@@ -2329,6 +2403,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601031
   },
@@ -2349,6 +2424,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601032
   },
@@ -2369,6 +2445,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601033
   },
@@ -2389,6 +2466,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601034
   },
@@ -2416,6 +2494,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601035
   },
@@ -2436,6 +2515,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601036
   },
@@ -2456,6 +2536,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601037
   },
@@ -2476,6 +2557,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601038
   },
@@ -2496,6 +2578,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601039
   },
@@ -2516,6 +2599,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601040
   },
@@ -2536,6 +2620,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601041
   },
@@ -2556,6 +2641,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601042
   },
@@ -2576,6 +2662,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601043
   },
@@ -2594,6 +2681,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601044
   },
@@ -2612,6 +2700,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601045
   },
@@ -2630,6 +2719,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601046
   },
@@ -2648,6 +2738,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601047
   },
@@ -2666,6 +2757,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601048
   },
@@ -2684,6 +2776,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601049
   },
@@ -2702,6 +2795,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601050
   },
@@ -2720,6 +2814,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601051
   },
@@ -2738,6 +2833,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601052
   },
@@ -2756,6 +2852,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601053
   },
@@ -2774,6 +2871,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601054
   },
@@ -2784,7 +2882,9 @@
    "name": "Two Adventures, One Rush",
    "note": "Win a boss rush with the Paper Mario 64 bosses in it.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Boss rush"
+   ],
    "needs_any": [],
    "category": "C_PM64",
    "pm64": true,
@@ -2792,6 +2892,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601055
   },
@@ -2810,6 +2911,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601056
   },
@@ -2828,6 +2930,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601057
   },
@@ -2846,6 +2949,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601058
   },
@@ -2864,6 +2968,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601059
   },
@@ -2882,6 +2987,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601060
   },
@@ -2900,6 +3006,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601061
   },
@@ -2918,6 +3025,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601062
   },
@@ -2928,7 +3036,9 @@
    "name": "Two Heads Are Better",
    "note": "Finish a chapter with two or more players.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_MULTI",
    "pm64": false,
@@ -2936,6 +3046,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601063
   },
@@ -2954,6 +3065,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601064
   },
@@ -2964,7 +3076,9 @@
    "name": "Super Mario Bros.",
    "note": "Finish a chapter in Brothers mode.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_MULTI",
    "pm64": false,
@@ -2972,6 +3086,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601065
   },
@@ -2990,6 +3105,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601066
   },
@@ -3008,6 +3124,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601067
   },
@@ -3026,6 +3143,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601068
   },
@@ -3044,6 +3162,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601069
   },
@@ -3062,6 +3181,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601070
   },
@@ -3080,6 +3200,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601071
   },
@@ -3098,6 +3219,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601072
   },
@@ -3118,6 +3240,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601073
   },
@@ -3138,6 +3261,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601074
   },
@@ -3158,6 +3282,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601075
   },
@@ -3178,6 +3303,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601076
   },
@@ -3198,6 +3324,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601077
   },
@@ -3218,6 +3345,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601078
   },
@@ -3238,6 +3366,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601079
   },
@@ -3248,7 +3377,14 @@
    "name": "Party Animal",
    "note": "Win each party game: Versus, Raid, Boss rush, Quiz, Tattle-card duel and Bingo.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Versus battle",
+    "Mode: Raid boss",
+    "Mode: Boss rush",
+    "Mode: Quiz party",
+    "Mode: Tattle cards",
+    "Mode: Bingo"
+   ],
    "needs_any": [],
    "category": "C_MULTI",
    "pm64": false,
@@ -3256,6 +3392,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601080
   },
@@ -3274,6 +3411,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601081
   },
@@ -3292,6 +3430,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601082
   },
@@ -3310,6 +3449,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601083
   },
@@ -3328,6 +3468,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601084
   },
@@ -3346,6 +3487,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601085
   },
@@ -3356,7 +3498,9 @@
    "name": "Untouchable",
    "note": "Beat a chapter boss without Mario taking any damage.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_BATTLE",
    "pm64": false,
@@ -3364,6 +3508,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601086
   },
@@ -3382,6 +3527,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601087
   },
@@ -3400,6 +3546,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601088
   },
@@ -3418,6 +3565,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601089
   },
@@ -3436,6 +3584,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601090
   },
@@ -3454,6 +3603,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601091
   },
@@ -3472,6 +3622,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601092
   },
@@ -3490,6 +3641,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601093
   },
@@ -3508,6 +3660,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601094
   },
@@ -3526,6 +3679,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601095
   },
@@ -3544,6 +3698,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601096
   },
@@ -3554,7 +3709,9 @@
    "name": "Royal Rescue",
    "note": "Finish a chapter playing as Peach.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_PLAYAS",
    "pm64": false,
@@ -3562,6 +3719,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601097
   },
@@ -3572,7 +3730,9 @@
    "name": "King of the Koopas",
    "note": "Finish a chapter playing as Bowser.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_PLAYAS",
    "pm64": false,
@@ -3580,6 +3740,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601098
   },
@@ -3590,7 +3751,9 @@
    "name": "Change of Cast",
    "note": "Finish a chapter as Luigi, as Peach and as Bowser.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_PLAYAS",
    "pm64": false,
@@ -3598,6 +3761,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601099
   },
@@ -3608,7 +3772,9 @@
    "name": "Year of Luigi",
    "note": "Finish three chapters playing as Luigi.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_PLAYAS",
    "pm64": false,
@@ -3616,6 +3782,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601100
   },
@@ -3626,7 +3793,9 @@
    "name": "Too Cool",
    "note": "Finish a chapter with Cool Mode on.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_PLAYAS",
    "pm64": false,
@@ -3634,6 +3803,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601101
   },
@@ -3652,6 +3822,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601102
   },
@@ -3670,6 +3841,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": true,
    "lab": null,
    "id": 1346601103
   },
@@ -3688,6 +3860,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601104
   },
@@ -3706,6 +3879,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601105
   },
@@ -3724,6 +3898,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601106
   },
@@ -3742,6 +3917,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601107
   },
@@ -3760,6 +3936,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601108
   },
@@ -3778,6 +3955,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601109
   },
@@ -3796,6 +3974,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601110
   },
@@ -3814,6 +3993,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601111
   },
@@ -3832,6 +4012,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601112
   },
@@ -3850,6 +4031,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601113
   },
@@ -3868,6 +4050,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601114
   },
@@ -3886,6 +4069,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601115
   },
@@ -3904,6 +4088,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601116
   },
@@ -3922,6 +4107,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601117
   },
@@ -3940,6 +4126,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601118
   },
@@ -3958,6 +4145,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601119
   },
@@ -3976,6 +4164,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601120
   },
@@ -3994,6 +4183,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601121
   },
@@ -4012,6 +4202,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601122
   },
@@ -4030,6 +4221,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601123
   },
@@ -4048,6 +4240,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601124
   },
@@ -4066,6 +4259,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601125
   },
@@ -4084,6 +4278,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601126
   },
@@ -4102,6 +4297,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601127
   },
@@ -4122,6 +4318,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601128
   },
@@ -4142,6 +4339,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601129
   },
@@ -4160,6 +4358,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601130
   },
@@ -4178,6 +4377,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601131
   },
@@ -4196,6 +4396,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601132
   },
@@ -4214,6 +4415,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601133
   },
@@ -4232,6 +4434,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601134
   },
@@ -4250,6 +4453,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601135
   },
@@ -4268,6 +4472,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601136
   },
@@ -4286,6 +4491,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601137
   },
@@ -4304,6 +4510,7 @@
    "secret": true,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601138
   },
@@ -4322,6 +4529,7 @@
    "secret": true,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601139
   },
@@ -4340,6 +4548,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "pm64_save",
    "id": 1346601140
   },
@@ -4360,6 +4569,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "rogue",
    "id": 1346601141
   },
@@ -4380,6 +4590,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": "rogue",
    "id": 1346601142
   },
@@ -4400,6 +4611,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": "pit1000",
    "id": 1346601143
   },
@@ -4420,6 +4632,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": "pit1000",
    "id": 1346601144
   },
@@ -4440,6 +4653,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "playbill",
    "id": 1346601145
   },
@@ -4460,6 +4674,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": "playbill",
    "id": 1346601146
   },
@@ -4478,6 +4693,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601147
   },
@@ -4496,6 +4712,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601148
   },
@@ -4506,7 +4723,9 @@
    "name": "Green Sidekick",
    "note": "Finish a chapter with Luigi as your partner in Brothers mode.",
    "region": "Anywhere",
-   "needs": [],
+   "needs": [
+    "Mode: Chapter select"
+   ],
    "needs_any": [],
    "category": "C_MULTI",
    "pm64": false,
@@ -4514,6 +4733,7 @@
    "secret": false,
    "multiplayer": true,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601149
   },
@@ -4532,6 +4752,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601150
   },
@@ -4550,6 +4771,7 @@
    "secret": false,
    "multiplayer": false,
    "long": true,
+   "missable": false,
    "lab": null,
    "id": 1346601151
   },
@@ -4582,6 +4804,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "spm_pixls",
    "id": 1346601152
   },
@@ -4614,6 +4837,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "spm_pixls",
    "id": 1346601153
   },
@@ -4634,6 +4858,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "playbill",
    "id": 1346601183
   },
@@ -4654,6 +4879,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "playbill",
    "id": 1346601184
   },
@@ -4672,6 +4898,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": true,
    "lab": "challenge_seals",
    "id": 1346601185
   },
@@ -4690,6 +4917,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": true,
    "lab": "challenge_seals",
    "id": 1346601186
   },
@@ -4708,6 +4936,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": true,
    "lab": "challenge_seals",
    "id": 1346601187
   },
@@ -4726,6 +4955,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": true,
    "lab": "challenge_seals",
    "id": 1346601188
   },
@@ -4744,6 +4974,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "parlor_league",
    "id": 1346601189
   },
@@ -4762,6 +4993,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "zess_orders",
    "id": 1346601190
   },
@@ -4780,6 +5012,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "photo_jobs",
    "id": 1346601191
   },
@@ -4798,6 +5031,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "wanted_posters",
    "id": 1346601195
   },
@@ -4816,6 +5050,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "treasure_maps",
    "id": 1346601196
   },
@@ -4834,6 +5069,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "prince_mush",
    "id": 1346601197
   },
@@ -4852,6 +5088,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "pm64_dojo",
    "id": 1346601198
   },
@@ -4870,6 +5107,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "pm64_dojo",
    "id": 1346601199
   },
@@ -4888,6 +5126,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "field_study",
    "id": 1346601192
   },
@@ -4906,6 +5145,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "flip_secrets",
    "id": 1346601193
   },
@@ -4924,6 +5164,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": "flip_secrets",
    "id": 1346601194
   },
@@ -4944,6 +5185,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601154
   },
@@ -4964,6 +5206,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601155
   },
@@ -4984,6 +5227,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601156
   },
@@ -5004,6 +5248,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601157
   },
@@ -5024,6 +5269,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601158
   },
@@ -5044,6 +5290,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601159
   },
@@ -5064,6 +5311,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601160
   },
@@ -5084,6 +5332,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601161
   },
@@ -5104,6 +5353,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601162
   },
@@ -5124,6 +5374,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601163
   },
@@ -5144,6 +5395,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601164
   },
@@ -5164,6 +5416,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601165
   },
@@ -5184,6 +5437,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601166
   },
@@ -5204,6 +5458,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601167
   },
@@ -5224,6 +5479,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601168
   },
@@ -5244,6 +5500,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601169
   },
@@ -5264,6 +5521,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601170
   },
@@ -5284,6 +5542,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601171
   },
@@ -5304,6 +5563,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601172
   },
@@ -5324,6 +5584,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601173
   },
@@ -5344,6 +5605,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601174
   },
@@ -5364,6 +5626,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601175
   },
@@ -5384,6 +5647,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601176
   },
@@ -5404,6 +5668,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601177
   },
@@ -5424,6 +5689,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601178
   },
@@ -5444,6 +5710,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601179
   },
@@ -5464,6 +5731,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601180
   },
@@ -5484,6 +5752,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601181
   },
@@ -5504,6 +5773,7 @@
    "secret": false,
    "multiplayer": false,
    "long": false,
+   "missable": false,
    "lab": null,
    "id": 1346601182
   }

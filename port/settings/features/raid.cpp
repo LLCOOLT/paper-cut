@@ -114,7 +114,8 @@ using portrelay::percent;
 using portrelay::unpercent;
 
 // "raid <WEEK> <BOSS> <CLEARS> [<YOUR RANK>]", then "<rank> <turns> <frames> <players> <name> <game>" lines
-void fetchBoard(std::string url) {
+// (sending: the clear the request sends, its serial; 0 a look only)
+void fetchBoard(std::string url, unsigned sending) {
   std::vector<uint8_t> body;
   std::string error;
   const bool ok = port_http::fetch(url, body, 64 * 1024, error);
@@ -148,6 +149,11 @@ void fetchBoard(std::string url) {
   if (!header) {
     sBoardError = "The board's answer wasn't understood.";
     return;
+  }
+  if (sending != 0) {
+    sSentSerial = sending; // (only now it is on the board: a relay that couldn't be reached leaves the button to try again)
+    std::printf("[raid] our clear is on the board (week %d)\n", week);
+    std::fflush(stdout);
   }
   sBoard = got;
   sBoardWeek = week;
@@ -185,10 +191,9 @@ void askBoard(int week, const PortRaidResult* send) {
     url += "?name=" + percent(partyName(send)) + "&boss=" + std::to_string(send->boss) +
            "&turns=" + std::to_string(send->turns) + "&frames=" + std::to_string(send->frames) +
            "&players=" + std::to_string(send->players) + "&game=" + game + "&v=" + PORT_VERSION;
-    sSentSerial = send->serial;
   }
   sBusy = true;
-  portDetach(fetchBoard, url);
+  portDetach(fetchBoard, url, send != nullptr ? send->serial : 0u);
 }
 
 // --- Showdown's lobby list (raid.h portRaidLobbyFetch): the relay's /rooms under this week's tag ------------
@@ -329,12 +334,13 @@ void section(int inGame) {
         }
         ImGui::SameLine();
       }
-      bool busy;
+      bool busy, sent;
       {
         std::lock_guard<std::mutex> lock(sLock);
         busy = sBusy;
+        sent = sSentSerial == last->serial;
       }
-      ImGui::BeginDisabled(busy || sSentSerial == last->serial || partyName(last).empty() ||
+      ImGui::BeginDisabled(busy || sent || partyName(last).empty() ||
                            last->week < week - 1);
       if (ImGui::Button(portTrLabel("Send our clear##raid"))) {
         askBoard(last->week, last);

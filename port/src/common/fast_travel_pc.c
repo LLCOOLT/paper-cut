@@ -406,6 +406,9 @@ const char* portTravelStoryKeeps(void) {
     if (follower()) {
         return "Not while someone is following Mario.";
     }
+    if (portTravelGuardComing() != NULL) {
+        return portTravelGuardComing(); /* (a Glitz Pit match's: he'd be gone as Mario comes back) */
+    }
     room = portAreaRoomFind(gp->currentMapName);
     for (i = 0; room >= 0 && i < STORY_ROWS; i++) {
         if (rowMatches(i, room) && s >= kStory[i].departFrom && s < kStory[i].departTo) {
@@ -462,78 +465,48 @@ const char* portTravelArriveRefusal(int room) {
 }
 
 /* --- the train ---
- * Poshley Heights is the Excess Express's stop, so a trip between it and the rest of the world goes as the game's
- * own ride, as its attendants' tickets do (gor_04.c ekiin_talk, pik_00.c talk_ekiin: the Train Ticket is never
- * taken from the pouch, and neither attendant looks at the story: the first ride is chapter 6's own, the one that
- * brings Mario back to Rogueport sets STORY_STG6_56_ROGUEPORT_STATION, so from there on the line runs both ways,
- * the same story value that opens Poshley Heights above):
- *   - out: the departure's own words (the flags evt_train sets: return trip off, arrival flags clear, a new ride
- *     pending), then pik_00 by "resha": the train pulls into Poshley Heights under its title card (evt_pik_00_arrival)
- *     and Mario steps off in the car (rsh_02_a, "pik_touchaku", stg6_rsh_c_04). Once he has his controls there he
- *     walks onto the platform, by the train's door (pik_00 n_bero), or to the room asked for;
- *   - back: the same from Poshley's platform, to Rogueport Station by "resha_return" (evt_train2: the train pulls
- *     in, Mario steps out, the attendant is at his post), and on to the room asked for from there, when it isn't the
- *     station itself.
- * Not inside Poshley Heights, from or to the cars and Riverside's platform (never arrived in: kStory), with a
- * follower out (the ride's scenes seat Mario and the first partner only; a guest comes along on a plain trip, as
- * through any door), in the open world (its own gates and ticket check: portEvtOpenTripReady) or on a special
- * place's visit. Every part of it is the game's own map changes and flags, nothing random, so online and in
- * versus each game rides as it walks, as it does every other trip. */
-static const char kTrain[] = "The Excess Express";
-
+ * A trip to or from Poshley Heights is a plain trip, straight to the way asked for. (From 0.7.0 to 0.7.2's second
+ * playtest it went as the game's own ride, pik_00 "resha", the car and gor_04 "resha_return": some twenty seconds of
+ * the arrival scenes on every trip, which read as a first visit playing again.) What the ride changed, the trip still
+ * does: the train is left where a ride just over leaves it, so the attendants, the cars' doors and the Journal agree
+ * with where Mario is. Only from STORY_STG6_56_ROGUEPORT_STATION on, when the line runs both ways (before, no trip
+ * crosses: portTravelArriveRefusal), and never a story value: only the train's own flags. Not in the open world (its
+ * own gates and ticket check: portEvtOpenTripReady) or on a special place's visit. */
 static int mapIn(const char* map, const char* area) {
     return map != NULL && strncmp(map, area, 3) == 0;
 }
 
-/* the cars and Riverside's platform (kStory: never left for, never travelled from by a ride) */
+/* the cars and Riverside's platform (kStory: never left for, never travelled from by a trip) */
 static int lineRoom(const char* map) {
     return mapIn(map, "rsh") || mapIn(map, "hom") || mapIn(map, "eki");
 }
 
-#define RIDE_NONE 0
-#define RIDE_OUT 1  /* to Poshley Heights */
-#define RIDE_BACK 2 /* from it */
-
-/* the ride a trip from the map Mario is in to map goes as (RIDE_*) */
-static int rideKind(const char* to) {
+static void trainFollows(const char* to) {
     const char* from = gp != NULL ? gp->currentMapName : NULL;
-    if (from == NULL || to == NULL || story() < STORY_STG6_56_ROGUEPORT_STATION || !storyOpen(story()) ||
-        follower() || portOpenOn() || portSpecialVisiting() >= 0 || lineRoom(from) || lineRoom(to)) {
-        return RIDE_NONE;
+    const int there = mapIn(to, "pik");
+    if (from == NULL || to == NULL || mapIn(from, "pik") == there || story() < STORY_STG6_56_ROGUEPORT_STATION ||
+        !storyOpen(story()) || portOpenOn() || portSpecialVisiting() >= 0 || lineRoom(from) || lineRoom(to)) {
+        return;
     }
-    if (mapIn(to, "pik") && !mapIn(from, "pik")) {
-        return RIDE_OUT;
-    }
-    if (mapIn(from, "pik") && !mapIn(to, "pik")) {
-        return RIDE_BACK;
-    }
-    return RIDE_NONE;
-}
-
-const char* portTravelRide(int room) {
-    return room >= 0 && room < portAreaRoomCount && rideKind(portAreaRooms[room].map) != RIDE_NONE ? kTrain : NULL;
-}
-
-/* the ride on its way: the room asked for beyond it (the chain's map and way), which ride it is (RIDE_*, 0 none),
-   and the frames waited and settled */
-static char sChainMap[16], sChainHit[32];
-static int sRideOn, sChainWait, sChainSettle;
-
-/* the game's departure, as evt_train (gor_04, pik_00) leaves the flags */
-static void rideLeaves(int kind) {
-    swSet(GSWF_RSH_NEW_RIDE_PENDING);
+    swSet(GSWF_RSH_NEW_RIDE_PENDING); /* (the passengers change, as after every ride) */
     swSet(GSWF_TRAIN_DEPARTED);
-    if (kind == RIDE_OUT) {
+    swClear(GSWF_TRAIN_AT_RIVERSIDE);
+    if (there) {
         swClear(GSWF_TRAIN_RETURN_TRIP);
-        swClear(GSWF_TRAIN_AT_ROGUEPORT);
         swByteSet(GSW_TRAIN_LEG, 0);
+        swClear(GSWF_TRAIN_AT_ROGUEPORT);
+        swClear(GSWF_TRAIN_ARRIVED_ROGUEPORT);
+        swSet(GSWF_TRAIN_AT_POSHLEY);
+        swSet(GSWF_TRAIN_ARRIVED_POSHLEY);
     } else {
         swSet(GSWF_TRAIN_RETURN_TRIP);
-        swClear(GSWF_TRAIN_AT_POSHLEY);
         swByteSet(GSW_TRAIN_LEG, 2);
+        swClear(GSWF_TRAIN_AT_POSHLEY);
+        swClear(GSWF_TRAIN_ARRIVED_POSHLEY);
+        swSet(GSWF_TRAIN_AT_ROGUEPORT);
+        swSet(GSWF_TRAIN_ARRIVED_ROGUEPORT);
     }
-    swClear(GSWF_TRAIN_ARRIVED_POSHLEY);
-    swClear(GSWF_TRAIN_ARRIVED_ROGUEPORT);
+    printf("[travel] the train: at %s\n", there ? "Poshley Heights" : "Rogueport Station");
 }
 
 /* --- the trip --- */
@@ -656,46 +629,10 @@ static void arriveFrame(void) {
 
 static int fieldFree(void);
 
-/* The ride's second half: the car's steps and the station's own scenes play out, then Mario goes on to the room
-   asked for by a map change of the game's, as a door of the station would. */
-static void chainFrame(void) {
-    const char* car;
-    if (sRideOn == RIDE_NONE) {
-        return;
-    }
-    if ((seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE && seqGetSeq() != SEQ_MAP_CHANGE) || ++sChainWait > 12000) {
-        printf("[travel] ride: dropped before it arrived\n"); /* (the title, a Game Over; or never came) */
-        fflush(stdout);
-        sRideOn = sChainWait = sChainSettle = 0;
-        return;
-    }
-    car = sRideOn == RIDE_OUT ? "rsh_02" : "gor_04";
-    /* (Poshley: the car's own words set GSWF_TRAIN_ARRIVED_POSHLEY once Mario has stepped off; Rogueport's flag waits
-        for his first step on the platform, so there his controls, back with the attendant at his post, are the cue) */
-    if (!fieldFree() || gp == NULL || strncmp(gp->currentMapName, car, strlen(car)) != 0 ||
-        (sRideOn == RIDE_OUT && !swGet(GSWF_TRAIN_ARRIVED_POSHLEY))) {
-        sChainSettle = 0;
-        return;
-    }
-    if (++sChainSettle < 30) { /* (Mario has his controls, and the scene's last steps are done) */
-        return;
-    }
-    printf("[travel] ride: arrived (%s), on to %s %s\n", gp->currentMapName, sChainMap, sChainHit);
-    printf("[travel] trip: %s %s\n", sChainMap, sChainHit);
-    fflush(stdout);
-    snprintf(sMap, sizeof(sMap), "%s", sChainMap);
-    snprintf(sHit, sizeof(sHit), "%s", sChainHit);
-    sRideOn = sChainWait = sChainSettle = 0;
-    portTravelStoryLeaving(sMap);
-    marioStSystemLevel(0);
-    sArrive = 1;
-    seqSetSeq(SEQ_MAP_CHANGE, sMap, sHit);
-}
-
 /* --- the story's steps on the way (port/include/port/fast_travel_story.h, GitHub #149): the room asked for beyond
  * the stop (sStopMap, sStopHit), and the frames waited and settled. Once the stop's scene has moved the story on and
  * Mario (himself, not Bowser in an interlude) has his controls for half a second, the trip is asked again to the room
- * beyond, through all of the trip's checks again (the next step's stop, the train, a refusal said on screen); a scene
+ * beyond, through all of the trip's checks again (the next step's stop, a refusal said on screen); a scene
  * that doesn't start within five seconds of his controls ends the trip there, saying why (fast_travel_story.h). */
 static char sStopMap[16], sStopHit[32];
 static int sStop, sStopWait, sStopSettle;
@@ -738,14 +675,13 @@ static void stopFrame(void) {
 }
 
 int portTravelPending(void) {
-    return sAsked || sRideOn != RIDE_NONE || sStop;
+    return sAsked || sStop;
 }
 
 void portTravelFrame(void) {
     sweepFrame();
     portSpecialFrame(); /* (the special places' trips: port/special_places.h) */
     arriveFrame();
-    chainFrame();
     stopFrame();
     portTravelStoryTestFrame();
     portStoryLineFrame(); /* (out of a one-way stretch: asked back, port/story_line.h) */
@@ -789,21 +725,7 @@ void portTravelFrame(void) {
             sStop = 1;
         }
     }
-    {
-        /* the Excess Express: to or from Poshley Heights, the game's own ride (the note above rideKind) */
-        const int ride = sStop ? RIDE_NONE : rideKind(sMap);
-        sRideOn = sChainWait = sChainSettle = 0;
-        if (ride != RIDE_NONE) {
-            const int home = ride == RIDE_BACK && strcmp(sMap, "gor_04") == 0; /* (the station itself: no further) */
-            snprintf(sChainMap, sizeof(sChainMap), "%s", sMap);
-            snprintf(sChainHit, sizeof(sChainHit), "%s", ride == RIDE_OUT && strcmp(sMap, "pik_00") == 0 ? "n_bero" : sHit);
-            sRideOn = home ? RIDE_NONE : ride;
-            rideLeaves(ride);
-            snprintf(sMap, sizeof(sMap), "%s", ride == RIDE_OUT ? "pik_00" : "gor_04");
-            snprintf(sHit, sizeof(sHit), "%s", ride == RIDE_OUT ? "resha" : "resha_return");
-            printf("[travel] ride: %s, %s\n", kTrain, ride == RIDE_OUT ? "to Poshley Heights" : "to Rogueport Station");
-        }
-    }
+    trainFollows(sMap);
     printf("[travel] trip: %s %s\n", sMap, sHit);
     fflush(stdout);
     portTravelStoryLeaving(sMap); /* (what the walk's way out would have set: fast_travel_story.h) */
@@ -1135,7 +1057,7 @@ static void sweepFrame(void) {
         return;
     }
     if (sWait > 0) { /* a trip on its way */
-        if (sAsked || sRideOn != RIDE_NONE || !fieldFree()) { /* (a ride on its way too: the train's scenes) */
+        if (sAsked || !fieldFree()) {
             sSettle = 0;
             if (seqGetSeq() == SEQ_BATTLE) {
                 sFought = 1;

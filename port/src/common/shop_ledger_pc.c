@@ -13,9 +13,11 @@
 #include "port/place_names.h"
 #include "port/port_text.h"
 #include "port/practice.h"
+#include "port/rando_pool.h" /* portRandoDazzleRow */
 #include "port/record_file.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/star_finder.h" /* PORT_BADGE_STAR_FINDER */
 #include "port/statesync.h"
 #include "port/tr.h"
 #include "data/item_data.h"
@@ -146,7 +148,8 @@ static void writeOut(void) {
         return;
     }
     portPracticeGameDir("ShopLedger");
-    if ((f = portFileWriteOpen(sPath, "w")) == NULL) {
+    if ((f = portRecordWriteOpen(sPath)) == NULL) {
+        portRecordOwed(writeOut);
         return;
     }
     fprintf(f, "name=%s\n", sName);
@@ -157,7 +160,9 @@ static void writeOut(void) {
         }
         fputc('\n', f);
     }
-    portRecordWriteClose(f, sPath, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+    if (!portRecordWriteClose(f, sPath, 1)) { /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+        portRecordOwed(writeOut);
+    }
 }
 
 static void readIn(FILE* f) {
@@ -167,7 +172,7 @@ static void readIn(FILE* f) {
         int currency, at = 0, used;
         Shop* s;
         line[strcspn(line, "\r\n")] = '\0';
-        if (strncmp(line, "name=", 5) == 0 || sscanf(line, "%23s %d%n", key, &currency, &used) != 2 ||
+        if (strncmp(line, "name=", 5) == 0 || sscanf(line, "%23s %d%n", key, &currency, &used) != 2 || currency < 0 ||
             (s = shopOf(key, 1)) == NULL) {
             continue;
         }
@@ -194,11 +199,19 @@ static void pathFor(int slot) {
     snprintf(sPath, sizeof(sPath), "%s/ShopLedger/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID, slot + 1);
 }
 
+/* this file's record couldn't be read as it was loaded, and can be now */
+static void fileAgain(FILE* f, const char* path) {
+    if (strcmp(path, sPath) == 0) {
+        readIn(f);
+        portRecordOwed(writeOut);
+    }
+}
+
 void portShopLedgerFileLoaded(void) {
     FILE* f;
     sShopN = 0;
     sPath[0] = '\0';
-    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3 || portReplayPlaying()) {
+    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3 || portReplayApart()) {
         return;
     }
     pathFor((int)gp->lastSlot);
@@ -206,7 +219,7 @@ void portShopLedgerFileLoaded(void) {
         portRecordSetAside(sPath, "shop ledger"); /* a new game: no shop visited yet */
         return;
     }
-    if ((f = portRecordOpen(sPath, sName, "shop ledger", NULL, 0)) != NULL) {
+    if ((f = portRecordOpen(sPath, sName, "shop ledger", NULL, 0, fileAgain)) != NULL) {
         readIn(f);
         fclose(f);
     }
@@ -214,7 +227,7 @@ void portShopLedgerFileLoaded(void) {
 
 /* tests: $TTYD_ACHIEVEMENT_FILE=<1-4> keeps a game booted into a map (no file loaded) as that file, as the stats */
 static int recording(void) {
-    if (!portFileInPlay() || portReplayActive() || portStateSyncCopyHeld()) {
+    if (!portFileInPlay() || portReplayActive() || portReplayApart() || portStateSyncCopyHeld()) {
         return 0; /* (a replay, a co-op guest in the host's world: not this file's) */
     }
     if (sPath[0] == '\0' && !sTestTried) {
@@ -298,6 +311,14 @@ static int listPrice(int type, int item) {
     case 13: {
         int price = d->star_piece_price;
         portApDazzleNext(NULL, &price, NULL); /* (an Archipelago seed's Dazzle: the step's price) */
+        if (!portApDazzleSeeds() && item != PORT_BADGE_STAR_FINDER) { /* (the built-in randomizer's: its own prices) */
+            int row, it, cost;
+            for (row = 0; portRandoDazzleRow(row, &it, &cost) >= 0; row++) {
+                if (it == item) {
+                    return cost;
+                }
+            }
+        }
         return price;
     }
     case 14:

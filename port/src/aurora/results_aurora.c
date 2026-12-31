@@ -11,6 +11,7 @@
  * when it opened there; shown at once (PORT_RESULTS_NOW) it leaves the game's state alone and only takes the
  * pads. Draw-only otherwise: the game's random numbers are put back after its font takes its own. */
 #include "port/results.h"
+#include "port/field_windows.h"
 #include "port/results_data.h"
 #include "port/button_markup.h"
 #include "port/menu_buttons.h"
@@ -664,6 +665,10 @@ static void disp(CameraId cam, void* param) {
 static int fieldIdle(void) {
     return gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle && !seqCheckSeq() && fadeIsFinish() &&
            !portModeHoldingBlack() && marioStGetSystemLevel() == 0 && !winCheck();
+}
+
+int portResultsHolds(void) { /* (port/field_windows.h) */
+    return sOwnLevel;
 }
 
 static void openNow(void) {

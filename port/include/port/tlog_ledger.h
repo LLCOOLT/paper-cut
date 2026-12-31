@@ -51,6 +51,7 @@ void portTlogDefeated(const struct BattleUnit* unit);
 void portTlogCountKey(const char* prefix, const char* key);
 /* battle.c BattleEnd: what changed is written */
 void portTlogCountsFlush(void);
+void portTlogCountsFileDone(void); /* the file's record is over with, written or not (portFileRecordsFlush) */
 /* the page a battle unit counts for: 1 and its key; 2 a page's foe with no entry (counted nowhere); 0 none */
 int portTlogUnitKey(const struct BattleUnit* unit, char* key, int size);
 /* this file's count for a key; for the Thousand-Year Door's log, a unit kind's */

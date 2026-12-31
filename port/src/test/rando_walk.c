@@ -928,6 +928,10 @@ static int walkFrame(void) {
             snprintf(why, sizeof(why), "no control for %d frames in %s on the way to %s", sBusy, gp->currentMapName, sWhat);
             return stuck(why);
         }
+        /* (a chapter's title card, sys_01, waits on A as its first visit plays it: pressed, as a player does) */
+        if (seqGetSeq() == SEQ_GAME && strcmp(gp->currentMapName, "sys_01") == 0 && sBusy > 120 && sBusy % 30 < 2) {
+            sButtons = PAD_BUTTON_A;
+        }
         return PORT_RWALK_GOING;
     }
     sBusy = 0;

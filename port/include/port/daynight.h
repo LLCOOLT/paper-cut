@@ -20,11 +20,13 @@
  * Hooktail Castle and the rooms with windows only the sky seen through them, the remake rooms' white window glass too;
  * the Great Tree, open to the sky between its trunks, whole, its lamps left lit; in Shhwonk Fortress's halls only the sun's shafts of light). The shafts of light (the map's
  * "hikari" planes) fade out and cool to the moon's at night wherever the room takes the look. Fahr Outpost's overcast
- * sky has no stars. Never in battles, menus, the indoor rooms, the places that keep their own hour (Twilight Town and
+ * sky has no stars. Inside those rooms' houses, in the rooms with windows and in Poshley Sanctum a softer look of the
+ * hour, and in battles the hour of the room they are fought from (GitHub #158). Never in menus, the sewers and caves,
+ * the Glitz Pit's lit halls, the places that keep their own hour (Twilight Town and
  * its trail, Creepy Steeple, Riverside Station, the Excess Express, the Moon, the X-Naut Fortress, the Palace of
  * Shadow, the Pit of 100 Trials, the sea before Rogueport, the staff roll, Mario Bros.' house while the story has its
  * prologue or epilogue there: held, the on-screen time hidden there; time itself goes on), and never while the game's
- * own scripts colour the room (a house's cut-away, a scene's darkening or flash: the map's blend colours).
+ * own scripts colour the room (a scene's darkening or flash: the map's blend colours).
  * Noon is the game's own picture (the pass isn't drawn from about nine to four).
  *
  * $TTYD_DAYNIGHT_HOUR=<hours, 0-24> (tests): the clock at that hour, whatever the source; the setting

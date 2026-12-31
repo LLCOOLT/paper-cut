@@ -115,7 +115,7 @@ void plaques() {
   portUiPostTitle("plaques", 0.0f, top + 14.0f, 260.0f, portUiGameFormat("Plaques: %d of %d", earned, count));
   if (const char* file = portAchievementFile(); file[0] != '\0') {
     portUiPostText("plaques", x0 + w - 16.0f, top - 12.0f, 0.55f, PORT_UI_DIM, PORT_UI_RIGHT, 0.0f,
-                   portUiGameFormat("%s", file));
+                   portUiGameTextMade(file));
   }
   // earned first, in the list's order, then the ones still to earn
   int order[256];
@@ -151,10 +151,10 @@ void plaques() {
   // the raid plaque (port/include/port/raid.h): the raids won and the bosses beaten, under the board
   if (const int wins = portAchievementCounter("raid_wins"); wins > 0) {
     const int bosses = portAchievementCounter("raid_bosses");
-    std::string names;
+    std::string names; // (in the game's letters)
     for (int b = 0; b < portRaidBossCount(); b++) {
       if ((bosses >> b) & 1) {
-        names += (names.empty() ? "" : ", ") + std::string(portTr(portRaidBossName(b)));
+        names += (names.empty() ? "" : ", ") + std::string(portUiGameText(portRaidBossName(b)));
       }
     }
     // its own window under the board
@@ -163,7 +163,7 @@ void plaques() {
     portUiPostText("plaques-raid", x0 + 16.0f, py - 4.0f, 0.62f, PORT_UI_GOLD, PORT_UI_SQUEEZE, w - 32.0f,
                    portUiGameFormat("Raid plaque: %d raids won", wins));
     portUiPostText("plaques-raid", x0 + 16.0f, py - 22.0f, 0.55f, PORT_UI_INK, PORT_UI_SQUEEZE, w - 32.0f,
-                   portUiGameFormat("%s", names.c_str()));
+                   names.c_str());
   }
 }
 

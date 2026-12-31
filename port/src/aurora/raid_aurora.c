@@ -37,9 +37,12 @@
 #include "port/achievements.h"
 #include "port/brothers.h"
 #include "port/battlex.h"
+#include "port/crowd.h" /* portStateSyncBattleIsA */
 #include "port/labs.h"
 #include "port/hub.h"
+#include "port/file_pay.h"
 #include "port/results.h"
+#include "port/save_words.h"
 #include "port/ui_kit.h"
 #include "port/playbill.h"
 #include "port/tr.h"
@@ -55,6 +58,7 @@
 #include "battle/battle_unit.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
+#include "driver/swdrv.h"
 #include "evt/evt_cmd.h"
 #include "evt/evt_npc.h"
 #include "manager/evtmgr.h"
@@ -63,6 +67,9 @@
 #include "mario/mario_party.h"
 #include "party.h"
 #include "mario/mario_pouch.h"
+#include "mario/mario_sbr.h" /* N_marioSetBottomlessRespawnPos */
+#include "pmario_sound.h" /* PSND_FLAG_MUTE_DOOR_SFX */
+#include "port/practice_more.h" /* portRoomFirstWay */
 #include "port/members.h"
 #include "mario/mariost.h"
 #include "system.h"
@@ -272,7 +279,8 @@ static PortRaidStatus sSt;
 static PortRaidResult sLast;
 /* the raid's fight asked for already: the boss's room after the battle (the shared one's end brings a guest back
    through it) starts no second one and holds no black for it. Armed again, the black waited out its 600 frames on
-   the guest's way home: 10 s of black after a won online raid (test infra #9b, raid2_online_lobby's guest) */
+   the guest's way home: 10 s of black after a won online raid (test infra #9b, raid2_online_lobby's guest). The room
+   loaded again before any battle asks anew: its enemy went with it (evt_raid_room) */
 static int sFightAsked;
 
 static int sAsk;            /* a start asked for in the game's frame */
@@ -280,6 +288,7 @@ static int sAskThread;      /* __atomic: from the settings page */
 static char sReturnMap[16];
 static Vec sReturnPos;      /* where Mario stood as the raid began */
 static int sReturnPosAsked; /* put back there once he is free in sReturnMap again */
+static int sReturnInside;   /* he stood in a house or a shop the room shows on walking in: not put back there (goBack) */
 static PouchData sSavedPouch;
 static int sPouchSaved;
 static int sBattleOn;       /* this battle is the raid's */
@@ -293,12 +302,17 @@ static unsigned sFights0;   /* sFights when this raid began (begin) */
 static unsigned sHostAway;  /* a guest: frames the host's game has been in the field outside the boss's room */
 static int sHostSeen;       /* a guest: the host's game seen in the boss's room (this raid) */
 static int sFromHost;       /* this raid is a host's, joined as its guest */
+static int sOwnFight;       /* ... whose fight this guest fights without the host: never asked in (evt_raid_join_host), or
+                               dropped out of the shared one (frameHook). What it pays is this guest's own */
+static int sWatched;        /* this game only watches this raid, and has no part in it to its end: the host gone or the room
+                               left, it's a watcher no more, but it still hasn't played */
 /* Raid 2.0 */
 static int sCueTurn;        /* the turn the cue was drawn for */
 static int sStyleBase[3];   /* battlex's Stylish, Superguard and guard counts already put on the meter */
 static int sDuoCounted;     /* this duo move's hit already applauded */
 static int sOvationTurn;    /* the turn the last standing ovation came (-10: none) */
 static int sRestlessSaid;   /* the crowd's booing once, as the final curtain nears */
+static int sWords;          /* this battle's words come from player 1's game (portRaidWordsTake) */
 static unsigned sActFrames[PORT_RAID_ACTS + 1]; /* the fight's frames as each act began (the results' splits) */
 
 int portRaidActive(void) {
@@ -451,12 +465,21 @@ static void giveBack(void) {
     }
 }
 
+static void fightHere(void);
+
+/* how the fight came out isn't known here: it ended as run away (fled, or a shared one this game was out of reach of or
+   still behind in as the host's was over), or the host's raid is over with no fight's end here. Its card said "Defeated"
+   of a raid the host went on to win: it's one left, and who only watched gets none */
+static int sCutShort;
+
 /* week, players: the host's (a guest under sync), or -1: this game's own */
 static void begin(int week, int players) {
     memset(&sSt, 0, sizeof(sSt));
     sSt.active = 1;
     sFightAsked = 0;
     sFromHost = 0;
+    sOwnFight = 0;
+    sWatched = portStateSyncWatcher();
     if (week < 0 && getenv("TTYD_RAID_TEST") != NULL && getenv("TTYD_RAID_WEEK") != NULL) {
         week = atoi(getenv("TTYD_RAID_WEEK")); /* tests: that week's raid (its boss: the week % the bosses) */
     }
@@ -485,6 +508,7 @@ static void begin(int week, int players) {
     snprintf(sReturnMap, sizeof(sReturnMap), "%s", gp->currentMapName);
     sReturnPos = marioGetPtr()->position;
     sReturnPosAsked = 0;
+    sReturnInside = (psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) != 0;
     lendLoadout();
     if (sSt.v2) {
         portRunStatsBegin(); /* (the shared results screen's battle numbers: this raid's fight) */
@@ -492,6 +516,20 @@ static void begin(int week, int players) {
     printf("[raid] week %d: %s (%s, %s), %d players%s\n", sSt.week, kBosses[sSt.boss].name,
            kBorrows[sSt.borrowA].name, kBorrows[sSt.borrowB].name, sSt.players, sSt.v2 ? ", Showdown (2.0)" : "");
     fflush(stdout);
+    if (strcmp(gp->currentMapName, kBosses[sSt.boss].map) == 0) {
+        /* (who comes to watch is in the boss's room, after the host, before the raid's word. Loaded again, the room lost the
+           enemy its script had just made. It has no way out: the way back is the plaza) */
+        sReturnMap[0] = '\0';
+        sReturnInside = 0;
+        if (!sWatched) {
+            /* (who plays along in the host's adventure is there after the host as well, their keys the sync's: a room's
+               change gives them back, and there is none. Without them their game asked no more to come into the host's
+               fight, and fought one of its own after 25 s) */
+            ssKeysGive();
+        }
+        fightHere();
+        return;
+    }
     /* (black from here: the boss's room is only the way into the fight, and it showed, its status bar sliding
        in, for the 20 frames before the fight's script took the hold. Faded in over the room, then the map
        change: asked at once, the room cut to black in one frame) */
@@ -510,7 +548,9 @@ static void showResultsV2(int how) {
     int a;
     unsigned retry;
     snprintf(key, sizeof(key), "raid.%d.%dp", sSt.boss, sSt.players);
-    portResultsBegin(key, "Raid boss", how == 1 ? PORT_RESULTS_WON : PORT_RESULTS_LOST, 0);
+    portResultsBegin(key, "Raid boss",
+                     how == 1 ? PORT_RESULTS_WON : sCutShort ? PORT_RESULTS_LEFT : PORT_RESULTS_LOST,
+                     sWatched ? PORT_RESULTS_NO_RECORDS : 0);
     portResultsSubtitle(kBosses[sSt.boss].name);
     portResultsTime((unsigned long long)sSt.frames * 1000ull / 60ull, how == 1 ? PORT_RESULTS_AUTO : 0);
     for (a = 1; a <= PORT_RAID_ACTS && a <= sSt.phase; a++) {
@@ -519,7 +559,7 @@ static void showResultsV2(int how) {
                          a < sSt.phase || how == 1);
     }
     portResultsStat("Reviews", kReview[sLast.stars < 0 ? 0 : sLast.stars > 3 ? 3 : sLast.stars]);
-    portResultsStatInt("Turns", sSt.turns, PORT_RESULTS_LOWER);
+    portResultsStatInt("Turns", sSt.turns, how == 1 ? PORT_RESULTS_LOWER : PORT_RESULTS_PLAIN);
     portResultsStatInt("Par", sSt.par, PORT_RESULTS_PLAIN);
     portResultsStatInt("Standing ovations", sSt.ovations, PORT_RESULTS_HIGHER);
     portResultsBattleStats(NULL);
@@ -571,13 +611,48 @@ static void playbill(int how) {
     }
 }
 
+/* The week's Star Piece is one a file, so the file says which week it was given last (its number + 1). The counter that
+   did was on the disk at once, and a Game Over or a quit before the next save took the piece alone: the week's was gone.
+   (A week given up to 0.7.1 is still the counter's) */
+#define WEEK_BITS (PORT_GSWF_RAID_WEEK_LAST - PORT_GSWF_RAID_WEEK_FIRST + 1)
+
+static int weekGiven(int week) {
+    int i, last = 0;
+    for (i = 0; i < WEEK_BITS; i++) {
+        last |= (swGet(PORT_GSWF_RAID_WEEK_FIRST + i) != 0) << i;
+    }
+    return last >= week + 1 || portAchievementCounter("raid_v2_week") >= week + 1;
+}
+
+static void weekGive(int week) {
+    int i;
+    for (i = 0; i < WEEK_BITS; i++) {
+        if (((week + 1) >> i) & 1) {
+            swSet(PORT_GSWF_RAID_WEEK_FIRST + i);
+        } else {
+            swClear(PORT_GSWF_RAID_WEEK_FIRST + i);
+        }
+    }
+}
+
+void portRaidWeekTaken(int week) {
+    const int now = portRaidWeek();
+    if (week >= now - 1 && week <= now + 1 && !weekGiven(week)) { /* (as another game says it: a year on, none came till then) */
+        weekGive(week);
+    }
+}
+
 /* the raid over: 1 won, 2 lost, fled or stopped */
 static void finish(int how) {
+    int pieces = 0, coins; /* paid into the file */
+    const int played = !sWatched; /* (who only watched it has won nothing, and has no result of their own) */
+    const PortRaidResult before = sLast;
     if (!sSt.active) {
         return;
     }
     portModeFadeToMapCancel(); /* (over before its room: no map change) */
     giveBack();
+    coins = how == 1 ? pouchGetPtr()->coins : 0;
     sLast.result = how;
     sLast.week = sSt.week;
     sLast.boss = sSt.boss;
@@ -613,29 +688,34 @@ static void finish(int how) {
            pouch went back: they stay) */
         static const int kCoins[4] = {0, 30, 60, 100};
         sLast.stars = portRaidStarsV2(sSt.turns, sSt.par);
-        sLast.coins = kCoins[sLast.stars];
+        sLast.coins = played ? kCoins[sLast.stars] : 0;
         pouchAddCoin(sLast.coins);
-        if (portAchievementCounter("raid_v2_week") < sSt.week + 1) {
-            portAchievementCounterMax("raid_v2_week", sSt.week + 1);
+        if (played && portFilePayable() && !weekGiven(sSt.week)) {
+            const int had = pouchGetPtr()->starPieceCount;
+            weekGive(sSt.week);
             pouchGetItem(ITEM_STAR_PIECE);
+            pieces = pouchGetPtr()->starPieceCount - had;
             sLast.starPiece = 1;
         }
-        if (sLast.stars >= 3) {
+        if (played && sLast.stars >= 3) {
             portAchievementCounterAdd("raid_v2_raves", 1);
         }
-        if (sSt.players == 1) {
+        if (played && sSt.players == 1) {
             portAchievementCounterAdd("raid_v2_solo", 1);
         }
         printf("[raid] reviews: %d star(s) in %d turns (par %d), %d ovation(s), %d coins%s\n", sLast.stars,
                sSt.turns, sSt.par, sSt.ovations, sLast.coins, sLast.starPiece ? ", a Star Piece" : "");
     }
-    if (sSt.v2) {
+    if (sSt.v2 && (played || (sFights != sFights0 && !sCutShort))) { /* (nor a card, of a fight they never saw) */
         showResultsV2(how);
     }
-    if (how == 1) {
+    if (how == 1 && played) {
         if (!sSt.v2) {
             pouchAddCoin(50); /* (after the lent pouch went back: the coins stay) */
         }
+        /* (the fight that every player shares pays each game the same coins; a guest who won one of its own is paid alone:
+           said as a gain too, or the host's counts took them back within seconds) */
+        portStateSyncPaid(pieces, sSt.week, sOwnFight ? pouchGetPtr()->coins - coins : 0);
         /* the achievements' counters: draw-only, kept beside the memory cards */
         portAchievementCounterAdd("raid_wins", 1);
         {
@@ -651,7 +731,11 @@ static void finish(int how) {
             portAchievementCounterMax("raid_full", 1);
         }
     }
-    playbill(how);
+    if (played) {
+        playbill(how);
+    } else {
+        sLast = before;
+    }
     printf("[raid] %s: week %d, %s, %u frames, %d turns\n", how == 1 ? "won" : "over", sSt.week,
            kBosses[sSt.boss].name, sSt.frames, sSt.turns);
     fflush(stdout);
@@ -660,8 +744,15 @@ static void finish(int how) {
     sBossUnit = -1;
 }
 
+static void finishCutShort(void) {
+    sCutShort = 1;
+    finish(2);
+    sCutShort = 0;
+}
+
 /* --- the fight's script ------------------------------------------------------------- */
 
+USER_FUNC(evt_raid_room);
 USER_FUNC(evt_raid_battle);
 USER_FUNC(evt_raid_rules);
 USER_FUNC(evt_raid_battle_end);
@@ -691,9 +782,28 @@ static EVT_BEGIN(raid_fight_evt)
 EVT_END()
 
 static EVT_BEGIN(raid_map_init)
+    CALL(evt_raid_room)
     SPAWN_EVENT(raid_fight_evt)
     RETURN
 EVT_END()
+
+/* a raid that begins with this game in the boss's room: its script has looked for one and gone, or is about to. The first
+   of the two that finds the raid on has the fight */
+static void fightHere(void) {
+    printf("[raid] in the boss's room already\n");
+    fflush(stdout);
+    evtEntry(raid_fight_evt, 0, 0);
+}
+
+/* the boss's room loads */
+USER_FUNC(evt_raid_room) {
+    (void)event;
+    (void)isFirstCall;
+    if (sFights == sFights0) {
+        sFightAsked = 0;
+    }
+    return EVT_RETURN_DONE;
+}
 
 /* out: the battle table's entry, or -1 (no raid, or not its map) */
 USER_FUNC(evt_raid_battle) {
@@ -727,6 +837,7 @@ USER_FUNC(evt_raid_rules) {
  * them (statesync_battle_pc.c); a guest's game doesn't start its own but joins the host's. */
 #define RAID_WAIT_FRAMES (15 * 60)
 #define RAID_JOIN_FRAMES (25 * 60)
+#define RAID_HOST_FRAMES (60 * 60) /* a slow host's 15 s, by a guest's frames */
 
 /* the host: the others' games here, or long enough */
 USER_FUNC(evt_raid_wait_others) {
@@ -747,12 +858,22 @@ USER_FUNC(evt_raid_wait_others) {
     return EVT_RETURN_BLOCK;
 }
 
+/* a guest: the host stands in the boss's room and its fight hasn't begun. Its 15 s are its own frames: 25 s and more on a
+   slow phone, and a guest who counted on had begun a fight of its own by then, which took the host in: the boss was
+   fought twice */
+static int hostWaitsThere(void) {
+    const SsPeer* host = ssPeerOf(1);
+    return host->valid && host->seq == SEQ_GAME && !host->inBattle &&
+           strncmp(host->map, kBosses[sSt.boss].map, sizeof(host->map)) == 0;
+}
+
 /* a guest: out 1 when the host's fight was joined and is over (its result is this game's), 0 when
    this game fights alone (not a guest, or no invitation came) */
 USER_FUNC(evt_raid_join_host) {
-    static int sFrames, sJoined;
+    static int sFrames, sHostFrames, sJoined;
     if (isFirstCall) {
         sFrames = 0;
+        sHostFrames = 0;
         sJoined = 0;
     }
     if (!sSt.active) {
@@ -788,24 +909,51 @@ USER_FUNC(evt_raid_join_host) {
         evtSetValue(event, event->args[0], 1);
         return EVT_RETURN_DONE;
     }
+    if (portStateSyncWatcher()) {
+        return EVT_RETURN_BLOCK; /* (never a fight of its own: the host's, or none till the host is out of it, hostRaidOver) */
+    }
+    if (hostWaitsThere() && ++sHostFrames < RAID_HOST_FRAMES) {
+        return EVT_RETURN_BLOCK;
+    }
     if (++sFrames >= RAID_JOIN_FRAMES) {
         printf("[raid] no invitation to the host's fight after 25 s: fighting alone\n");
         fflush(stdout);
+        sOwnFight = 1;
         evtSetValue(event, event->args[0], 0);
         return EVT_RETURN_DONE;
     }
     return EVT_RETURN_BLOCK;
 }
 
+/* the room the raid began in again. Out of a house he comes in by the room's first way: come back to without its door the
+ * house is shut, its inside hidden and its floor off, and Mario, put where he had stood, fell for ever */
+static void goBack(void) {
+    const char* map = sReturnMap[0] != '\0' ? sReturnMap : "gor_01";
+    marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
+    seqSetSeq(SEQ_MAP_CHANGE, map, sReturnInside ? portRoomFirstWay(map) : NULL);
+    sReturnPosAsked = sReturnMap[0] != '\0' && !sReturnInside;
+}
+
 /* in: the result (1 won, 3 lost, 4 fled) */
 USER_FUNC(evt_raid_battle_end) {
+    static int sWait;
     const s32 result = evtGetValue(event, event->args[0]);
-    (void)isFirstCall;
+    if (isFirstCall) {
+        sWait = 0;
+    }
+    if (portStateSyncSharedBattle() && ++sWait < 120) {
+        /* (the shared fight is over here with the next frame in the field, and gives a guest back what it had before it:
+           the raid's loadout. The file's own given back before that, and the next room asked for, the loadout came last
+           and was the file's for good: level 30, every Star Power, its items; and by the merge the host's too) */
+        return EVT_RETURN_BLOCK;
+    }
     if (sSt.active) {
-        finish(result == 1 ? 1 : 2);
-        marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-        seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "gor_01", NULL);
-        sReturnPosAsked = sReturnMap[0] != '\0';
+        if (result == 4) {
+            finishCutShort();
+        } else {
+            finish(result == 1 ? 1 : 2);
+        }
+        goBack();
     }
     return EVT_RETURN_DONE;
 }
@@ -921,6 +1069,7 @@ static int unitSetupPre(BOOL* result, BattleWork** wpp) {
         sDuoCounted = 0;
         sOvationTurn = -10;
         sRestlessSaid = 0;
+        sWords = 0;
         sStyleBase[0] = sStyleBase[1] = sStyleBase[2] = 0; /* (battlex's counts start again with the battle) */
         sSt.applause = 0;
         sSt.ovation = 0;
@@ -1187,20 +1336,9 @@ static void snapshot(void) {
     }
 }
 
-/* Showdown, each frame of its battle: the turn's cue, the applause meter from what the game counts (Stylish moves,
- * Superguards, guards; duo moves in damageV2), the standing ovation when it fills, the final curtain. All from the
- * game's own state and the week: every game of a session alike. */
-static void frameV2(void) {
-    BattleWork* wp = _battleWorkPointer;
+/* Showdown's applause meter, from what the game counts (Stylish moves, Superguards, guards; duo moves in damageV2) */
+static void countV2(void) {
     int counts[3] = {0, 0, 0};
-    int turn;
-    if (wp == NULL || !sBattleOn) {
-        return;
-    }
-    turn = wp->turnCount;
-    if (!portDuoActive()) {
-        sDuoCounted = 0;
-    }
     portBattlexStyleCounts(&counts[0], &counts[1], &counts[2]);
     if (counts[0] > sStyleBase[0] || counts[1] > sStyleBase[1] || counts[2] > sStyleBase[2]) {
         sSt.applause += 2 * (counts[0] - sStyleBase[0]) + 3 * (counts[1] - sStyleBase[1]) +
@@ -1211,38 +1349,150 @@ static void frameV2(void) {
     sStyleBase[0] = counts[0];
     sStyleBase[1] = counts[1];
     sStyleBase[2] = counts[2];
-    if (turn != sCueTurn && turn >= 1) {
+    if (sSt.applause > sSt.applauseNeed) {
+        sSt.applause = sSt.applauseNeed; /* (full: it waits for the ovation's turns to end) */
+    }
+}
+
+/* (past par: the crowd grows restless) */
+static void restlessSaid(int turn) {
+    if (turn > sSt.par && !sRestlessSaid) {
+        sRestlessSaid = 1;
+        BattleAudienceSoundBooing();
+    }
+}
+
+static void turnSaid(int turn) {
+    printf("[raid] turn %d: cue %d, applause %d/%d\n", turn, sSt.cue, sSt.applause, sSt.applauseNeed);
+    fflush(stdout);
+}
+
+/* a standing ovation: the boss dazed for this turn and the next, a Star Power bar, and a Life Shroom thrown on stage
+   (the lent pouch's: it revives the next hero who falls, by the game's own rule) */
+static void ovationBegin(int turn) {
+    sOvationTurn = turn;
+    sSt.ovation = 1;
+    sSt.ovations++;
+    sSt.applause = 0;
+    pouchAddAP(100);
+    if (pouchCheckItem(ITEM_LIFE_SHROOM) < V2_LIFE_SHROOMS) {
+        pouchGetItem(ITEM_LIFE_SHROOM);
+    }
+    BattleAudienceSoundCheer(180, 120);
+    BattleAudienceSoundWhistle();
+    printf("[raid] standing ovation %d at turn %d\n", sSt.ovations, turn);
+    fflush(stdout);
+}
+
+/* what Showdown decides from the game's own state and the week: the turn's cue, the final curtain, the standing ovation
+   when the meter fills */
+static void decideV2(int turn) {
+    const int turned = turn != sCueTurn && turn >= 1;
+    if (turned) {
         sCueTurn = turn;
         sSt.cue = rollCue(sSt.week, sSt.phase, turn);
         sSt.restless = turn >= V2_RESTLESS_FROM ? turn - V2_RESTLESS_FROM + 1 : 0;
         sSt.restless = sSt.restless > V2_RESTLESS_MAX ? V2_RESTLESS_MAX : sSt.restless;
-        if (turn > sSt.par && !sRestlessSaid) {
-            sRestlessSaid = 1;
-            BattleAudienceSoundBooing(); /* (past par: the crowd grows restless) */
-        }
-        printf("[raid] turn %d: cue %d, applause %d/%d\n", turn, sSt.cue, sSt.applause, sSt.applauseNeed);
-        fflush(stdout);
+        restlessSaid(turn);
     }
     sSt.ovation = turn <= sOvationTurn + 1;
     if (!sSt.ovation && sSt.applause >= sSt.applauseNeed) {
-        /* a standing ovation: the boss dazed for this turn and the next, a Star Power bar, and a Life Shroom
-           thrown on stage (the lent pouch's: it revives the next hero who falls, by the game's own rule) */
-        sOvationTurn = turn;
-        sSt.ovation = 1;
-        sSt.ovations++;
-        sSt.applause = 0;
-        pouchAddAP(100);
-        if (pouchCheckItem(ITEM_LIFE_SHROOM) < V2_LIFE_SHROOMS) {
-            pouchGetItem(ITEM_LIFE_SHROOM);
-        }
-        BattleAudienceSoundCheer(180, 120);
-        BattleAudienceSoundWhistle();
-        printf("[raid] standing ovation %d at turn %d\n", sSt.ovations, turn);
+        ovationBegin(turn);
+    }
+    if (turned) {
+        turnSaid(turn);
+    }
+}
+
+/* Showdown, each frame of its battle. In a shared online battle each game plays at its own pace, so nothing is decided
+   in a frame there, only at the battle's step gates, where every game is at the same point: by player 1's game, whose
+   words the others take (raid.h PortRaidWords; a 0.7.1 player 1 sends none, and each decides for itself as it did) */
+static void frameV2(void) {
+    BattleWork* wp = _battleWorkPointer;
+    if (wp == NULL || !sBattleOn) {
+        return;
+    }
+    if (!portDuoActive()) {
+        sDuoCounted = 0;
+    }
+    countV2();
+    if (!portStateSyncSharedBattle() || !(portStateSyncBattleIsA() || sWords)) {
+        decideV2(wp->turnCount);
+    }
+}
+
+int portRaidWordsMake(PortRaidWords* out) {
+    if (!sBattleOn || !sSt.active || _battleWorkPointer == NULL) {
+        return 0;
+    }
+    if (sSt.v2) {
+        countV2(); /* (all of this step's) */
+        decideV2(_battleWorkPointer->turnCount);
+    }
+    memset(out, 0, sizeof(*out));
+    out->magic = PORT_RAID_WORDS;
+    out->phase = (uint8_t)sSt.phase;
+    out->cue = (uint8_t)sSt.cue;
+    out->restless = (uint8_t)sSt.restless;
+    out->flags = (uint8_t)((sSt.v2 ? PORT_RAID_W_V2 : 0) | (sSt.ovation ? PORT_RAID_W_OVATION : 0) |
+                           (sShellBroken ? PORT_RAID_W_SHELL : 0) | (sStaggered ? PORT_RAID_W_STAGGERED : 0));
+    out->cueTurn = (int16_t)sCueTurn;
+    out->ovationTurn = (int16_t)sOvationTurn;
+    out->applause = (int16_t)sSt.applause;
+    out->ovations = (int16_t)sSt.ovations;
+    out->stylish = (int16_t)sSt.stylish;
+    out->superguards = (int16_t)sSt.superguards;
+    out->shellHits = (int16_t)sSt.shellHits;
+    out->guardTotal = (int16_t)sGuardTotal;
+    out->guarded[0] = (uint32_t)sGuarded;
+    out->guarded[1] = (uint32_t)(sGuarded >> 32);
+    return 1;
+}
+
+static int within(int v, int most) {
+    return v < 0 ? 0 : v > most ? most : v;
+}
+
+void portRaidWordsTake(const PortRaidWords* in) {
+    if (!sBattleOn || !sSt.active || in->magic != PORT_RAID_WORDS ||
+        ((in->flags & PORT_RAID_W_V2) != 0) != (sSt.v2 != 0) || in->phase < 1 || in->phase > phasesNow() ||
+        in->cue > PORT_RAID_CUE_COMBO) {
+        return;
+    }
+    if (!sWords) {
+        sWords = 1;
+        printf("[raid] this battle's applause, cues and acts are player 1's game's\n");
         fflush(stdout);
     }
-    if (sSt.applause > sSt.applauseNeed) {
-        sSt.applause = sSt.applauseNeed; /* (full: it waits for the ovation's turns to end) */
+    if (in->phase != sSt.phase) {
+        setPhase(in->phase);
     }
+    if (sSt.v2) {
+        const int turned = in->cueTurn != sCueTurn;
+        countV2(); /* (this game's own up to here: taken out by the words below, never counted again) */
+        if (in->ovations > sSt.ovations) {
+            ovationBegin(in->ovationTurn);
+        }
+        sOvationTurn = in->ovationTurn;
+        sCueTurn = in->cueTurn;
+        sSt.ovation = (in->flags & PORT_RAID_W_OVATION) != 0;
+        sSt.ovations = within(in->ovations, 999);
+        sSt.cue = in->cue;
+        sSt.restless = within(in->restless, V2_RESTLESS_MAX);
+        sSt.applause = within(in->applause, sSt.applauseNeed);
+        sSt.stylish = within(in->stylish, 9999);
+        sSt.superguards = within(in->superguards, 9999);
+        if (turned) {
+            restlessSaid(sCueTurn);
+            turnSaid(sCueTurn);
+        }
+        return;
+    }
+    sShellBroken = (in->flags & PORT_RAID_W_SHELL) != 0;
+    sStaggered = (in->flags & PORT_RAID_W_STAGGERED) != 0;
+    sSt.shellHits = within(in->shellHits, SHELL_HITS);
+    sGuardTotal = within(in->guardTotal, 9999);
+    sGuarded = (unsigned long long)in->guarded[1] << 32 | in->guarded[0];
 }
 
 /* a guest, its raid on, in the field: the host's game back in the field outside the boss's room for a while
@@ -1252,25 +1502,30 @@ static void frameV2(void) {
    "players 1 guest 0", while the host was back in the adventure). 1 when it ended the raid */
 #define HOST_AWAY_FRAMES 300
 #define HOST_UNSEEN_FRAMES 3600
+#define HOST_DROP_MS 10000 /* a link gone for less costs nothing (statesync_hold_pc.inc HOLD_GRACE_MS) */
 static int hostRaidOver(void) {
     static unsigned sNoHost;
+    static unsigned long long sNoHostAt;
     const SsPeer* host;
     if (sFromHost && portStateSyncPartyRole() != 2 && gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() &&
         !gp->inBattle) {
         /* a host's raid whose host is gone (the link down for good, or the room left): its end is never coming
            from there. Before, the guest's party role of 0 skipped every check here, and its raid's script started
            a fight of this game's own: a guest dropped mid-raid stood in the boss's room fighting alone after the
-           host had won (cov_online_party_drop_raid_pad). Two seconds on end, not a relink's blip */
-        if (++sNoHost < 120) {
+           host had won (cov_online_party_drop_raid_pad). Two seconds on end; while the link is being made again (a phone
+           from Wi-Fi to mobile data) ten: the host's fight is come into as it is back */
+        if (sNoHost++ == 0) {
+            sNoHostAt = ssNetMs();
+        }
+        if (sNoHost < 120 ||
+            (portStateSyncPhase() == PORT_SYNC_WAITING && ssNetMs() - sNoHostAt < HOST_DROP_MS)) {
             return 0;
         }
         sNoHost = 0;
         printf("[raid] the host's game is gone: this game's raid ends too\n");
         fflush(stdout);
-        finish(2);
-        marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-        seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "gor_01", NULL);
-        sReturnPosAsked = sReturnMap[0] != '\0';
+        finishCutShort();
+        goBack();
         return 1;
     }
     sNoHost = 0;
@@ -1289,7 +1544,7 @@ static int hostRaidOver(void) {
     if (host->seq != SEQ_GAME || host->inBattle || host->map[0] == '\0') {
         return 0;
     }
-    if (++sHostAway < (sHostSeen ? HOST_AWAY_FRAMES : HOST_UNSEEN_FRAMES)) {
+    if (++sHostAway < (sHostSeen || portStateSyncWatcher() ? HOST_AWAY_FRAMES : HOST_UNSEEN_FRAMES)) {
         return 0;
     }
     {
@@ -1297,7 +1552,11 @@ static int hostRaidOver(void) {
         snprintf(map, sizeof(map), "%.*s", (int)sizeof(host->map), host->map);
         printf("[raid] the host's game is back in %s, out of the boss's room: this game's raid ends too\n", map);
         fflush(stdout);
-        finish(2);
+        finishCutShort();
+        if (!portStateSyncCoopGuest() && !portStateSyncHostWorld()) {
+            goBack(); /* (in their own file: back in their own room. The host's may be one their story hasn't come to) */
+            return 1;
+        }
         if (!ssMapNameOk(map, sizeof(map))) {
             /* (the host's word is another program's: a name not of this game's world goes where a raid ends) */
             snprintf(map, sizeof(map), "%s", sReturnMap[0] != '\0' ? sReturnMap : "gor_01");
@@ -1327,6 +1586,8 @@ static void returnToSpot(void) {
     }
     sReturnPosAsked = 0;
     marioGetPtr()->position = sReturnPos;
+    /* (and for a fall later: the room's default entry has no place of its own) */
+    N_marioSetBottomlessRespawnPos(sReturnPos.x, sReturnPos.y + 10.0f, sReturnPos.z);
     for (i = 0; i < 2; i++) {
         if ((party = partyGetPtr(i == 0 ? partyCtrlNo : 1)) != NULL) {
             party->position = sReturnPos;
@@ -1805,9 +2066,14 @@ static void frameHook(void) {
         /* under sync, a guest: the host's raid is this game's too */
         int week, players;
         /* (a game still loading, changing rooms or in a battle takes it once it's free: portStateSyncRaidTake
-           keeps it 20 s) */
+           keeps it 20 s. Playing together this game goes along with the host's, wherever its own character stands. In
+           their own game the player is taken out of their own place, so it asks as any start here does: a scene left
+           in the middle never ends, and the chapter never goes on. Who watches goes where the host goes anyway, and has no
+           keys to stand free with) */
         if (gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle &&
-            portStateSyncRaidTake(&week, &players)) {
+            portStateSyncRaidTake(portStateSyncCoopGuest() || portStateSyncHostWorld() || portStateSyncWatcher() ||
+                                      (portPartyFieldReady() && portModeStartRefusal() == NULL),
+                                  &week, &players)) {
             if (week < 0 || week >= 1000000) {
                 week = portRaidWeek();
             }
@@ -1840,6 +2106,11 @@ static void frameHook(void) {
         return;
     }
     if (gp != NULL && gp->inBattle && sBattleOn) {
+        if (sFromHost && !portStateSyncSharedBattle()) {
+            /* (out of the host's fight: its start never came here, this game was too slow at its gate, or was left out on
+               the way. A shared one stays so until this game is back in the field) */
+            sOwnFight = 1;
+        }
         sSt.frames++;
         if (sSt.v2) {
             frameV2();

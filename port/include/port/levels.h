@@ -156,6 +156,8 @@ bool portLevelSave(const std::string& id, const PortLevel& level);
 bool portLevelRemove(const std::string& id);
 /* A new id for a level of this name (not one in use). */
 std::string portLevelNewId(const std::string& name);
+/* the same from a file's name: itself, or with a number when a level here has it, or one that was removed had */
+std::string portLevelFreeId(const std::string& base);
 /* The level's things into the map edits' level set, on (portMapEditsLevel*). */
 void portLevelPush(const PortLevel& level);
 PortLevelRules portLevelRulesOf(const PortLevel& level, const std::string& id);

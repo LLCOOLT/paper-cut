@@ -65,6 +65,26 @@ int portReplayStopAsked(void);
 /* the first frame whose fingerprint differed, or -1: in step so far */
 long portReplayOutOfStep(void);
 
+/* What is played isn't the player's own game: a replay's playback, or a race against its ghost, which begins from the
+ * recording's save with a memory card in a folder of its own (portReplayApartBegin, until this program ends). Asked
+ * before anything of the player's is written: his records, Save files, settings, shared storage. A recording is his own
+ * game: 0. */
+int portReplayApart(void);
+/* the folder of that memory card ("" while no recording's game is on) */
+const char* portReplayCardDir(void);
+void portReplayApartBegin(void);
+
+/* A file saved in a chapter played again goes on with it when it is loaded (chapters_aurora.c), from what this device keeps
+ * of its finished story, which no replay has. So a recording notes each file loaded: the chapter it went on in, 0 none
+ * (the replay's file has the list when any did). A playback asks for the next one's: 0 in a replay from before 1.0, which
+ * was recorded with the chapter off. */
+void portReplayChapterNote(int chapter);
+void portReplayChapterNoteIs(int chapter); /* the last one's, known only now (another program held what tells it) */
+int portReplayChapterNext(void);
+/* the recording's list (*count 0: no chapter in it), and a playback's, after portReplayPlayBegin */
+const unsigned char* portReplayChapters(size_t* count);
+void portReplayChaptersSet(const unsigned char* chapters, size_t count);
+
 /* Recording or playing: what would change this game alone (save states,
  * warps, the Tools tab's edits, fast travel, menu taps) is off. */
 int portReplayActive(void);
@@ -84,7 +104,7 @@ void portReplayApplyPad(struct PADStatus* pads);
 void portReplayStartup(void);
 /* before the mods: a playback's randomizer settings, for the start-up's randomizer */
 void portReplayEarly(void);
-void portReplaySaveIfRecording(void);
+int portReplaySaveIfRecording(void); /* 1: one was under way, and is over and saved */
 /* The game started again recording (as the Replays section's button), named
  * name, from quick resume's save (fromSave) or the title; 0 when it can't
  * here (phones, online co-op, a replay under way). */

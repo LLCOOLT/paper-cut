@@ -13,10 +13,10 @@
 #include "ap_client.h"
 #include "ap_enemies.h"
 #include "ap_native_session.h"
+#include "ap_place_flags.h"
 #include "papercut_ap.h"
 #include "papercut_ap_data.h"
 #include "../settings/file_util.h"
-#include "port/mode_leave.h"
 #include "port/labs.h"
 #include "port/pause_forms.h"
 #include "port/ap_native.h"
@@ -121,11 +121,17 @@ const TtydApLocation* locationByName(const std::string& name) {
 
 std::string sUserPath;
 std::string sSettingsPath;
+// (the launcher has the Archipelago page too, before portApInit names it)
+const std::string& userFolder() {
+  if (sUserPath.empty()) sUserPath = portSettingsUserPath();
+  return sUserPath;
+}
 
 // --- the seed ---
 struct Seed {
   bool loaded = false;
   bool builtIn = false; // the built-in randomizer's (ttyd_rando.h), not an .apttyd
+  bool classic = false; // and in the game's own story (no TTYD AP mod)
   std::string file, error;
   Json options;
   std::string seedName, playerName;
@@ -180,6 +186,8 @@ int romIdOf(const TtydApLocation& loc, int64_t item, int player) {
   }
   const TtydApItem* it = itemById(item);
   int rom = it != nullptr ? nativeRom(it->romId) : 0;
+  // (the classic randomizer: the game's coin, worth ten there. 0x53 is the TTYD AP mod's)
+  if (rom == 0x53 && sSeed.classic) rom = 0x79; // ITEM_COIN
   if (option("remote_items", 0) == 1 && rom != 0) {
     const bool shop = (loc.flags & TTYD_AP_SHOP) != 0;
     if (!(shop && repurchasable(rom, option("shop_purchase_limit", 1), it->cls))) {
@@ -231,6 +239,50 @@ bool readTarget(const TtydApTarget& t, long long& value) {
 // placed so, whose items the game gives itself.
 bool sNativePlace;
 std::set<int64_t> sNativePlaced;
+std::string sLastArea; // the area whose code is linked now
+
+// This slot's own items without the mod: never lost, never twice. Each comes one of two ways, from the game at its
+// place or from the server (its list has the slot's own finds too), and the file itself keeps which, in the words
+// saved with the pouch the item is in (port/include/port/save_words.h, a bit a place):
+//   AP_GIVEN   the game gave it there. Set in the frame its place is found, the seed's item placed there
+//              (noteGiven); the server's copy is then passed over, whenever it comes: this start or a later one
+//              (found with the connection down, the file saved, the program closed). One thrown away as it was found,
+//              the bag full, was given too (onPickup), though it may lie there again;
+//   AP_COPIED  the server gave it, its place still to be found on this file (the last find was undone by a Game Over
+//              or an older save, or it is a new file for the slot): the place then holds an AP item, not a second one
+//              (placedRom), and one lying there already goes into no pouch (onPickup).
+// Any other found place's item is the server's to give: one found before the seed's item was in it (the file played
+// before it was the slot's, a start with no connection, an item lying in the room as the session began), or one the
+// game had no room for (sNotGiven: this file's, since it was loaded; its AP_GIVEN bit is never set).
+std::set<int64_t> sNotGiven;
+// what came out of a place not found yet, by the pickups' own sources (onPickup): the seed's item (true, for good), or
+// so far only another one
+std::map<int64_t, bool> sCameOut;
+
+constexpr int64_t kFirstLocation = 78780000;
+constexpr int kKeptPlaces = 8 * (PORT_GSW_AP_GIVEN_LAST - PORT_GSW_AP_GIVEN_FIRST + 1);
+static_assert(PORT_GSW_AP_COPIED_LAST - PORT_GSW_AP_COPIED_FIRST == PORT_GSW_AP_GIVEN_LAST - PORT_GSW_AP_GIVEN_FIRST,
+              "a bit a place in both: port/include/port/save_words.h");
+
+// (a location past the words, a newer apworld's: never kept, so its copy from the server is given)
+bool kept(int first, int64_t id) {
+  const int64_t n = id - kFirstLocation;
+  return n >= 0 && n < kKeptPlaces && (portApGswGet(int(first + n / 8)) >> (n % 8) & 1);
+}
+
+void keep(int first, int64_t id, bool on) {
+  const int64_t n = id - kFirstLocation;
+  if (n < 0 || n >= kKeptPlaces) return;
+  const int at = int(first + n / 8), was = portApGswGet(at);
+  portApGswSet(at, on ? was | 1 << (n % 8) : was & ~(1 << (n % 8)));
+}
+
+bool givenHere(int64_t id) { return kept(PORT_GSW_AP_GIVEN_FIRST, id); }
+bool offlineOurs(); // (below: the slot's own file, its seed file played with no connection since the start)
+void tieFile(int no); // (below)
+bool copiedHere(int64_t id) { // (whose file first: the game's data is placed at the start too, before there is any)
+  return sNativePlace && (portApNativeOn() || offlineOurs()) && kept(PORT_GSW_AP_COPIED_FIRST, id);
+}
 
 // Whether a target may take an item: a script word only when the game's own script has an item
 // there (ttyd_rando::scriptWordIsItem). The apworld points some places at words the TTYD AP mod's
@@ -267,6 +319,21 @@ bool isScenePlace(const char* name);        // (below: kScenePlaces)
 void watchArea();                           // (below)
 void releaseRunHolds();                     // (below)
 bool locationDone(const TtydApLocation& l); // (below)
+
+// The game gives the seed's item at this place from here on. (Found already: with whatever was there before)
+void nowPlaced(const TtydApLocation& loc) {
+  if (sNativePlaced.insert(loc.id).second && (!sLastArea.empty() || portApInFile()) && !givenHere(loc.id) &&
+      locationDone(loc)) {
+    sNotGiven.insert(loc.id);
+  }
+}
+
+// The rom id at a place on this file: the placement's, or an AP item where the server gave it first (a shop's shelf
+// isn't one of these: ownCopies)
+int placedRom(const TtydApLocation& loc, int64_t item, int player) {
+  return copiedHere(loc.id) ? kRemoteItem : romIdOf(loc, item, player);
+}
+
 bool inPrologue();                          // (below: the prologue's way to the door)
 constexpr int kPrologueEnd = 21; // STORY_STG0_19_BLOOPER_BATTLE: the open world begins after the prologue
 constexpr const char* kPrologueKey = "Rogueport Sewers Black Key Room: Black Key";
@@ -282,8 +349,6 @@ void writeSeedTarget(const TtydApTarget& t, int value) {
   if (readTarget(t, now)) (t.area[0] == '\0' ? sTablesWere : sAreaWere).emplace(&t, now); // (the first's: the game's)
   writeTarget(t, value);
 }
-
-std::string sLastArea; // the area whose code is linked now
 
 void putBack() {
   const bool area = !sAreaWere.empty();
@@ -301,12 +366,15 @@ std::map<int64_t, int64_t> sShopStock;  // (a shelf's place id -> its stock once
 void place(const char* area) {
   int written = 0, kept = 0;
   if (area != nullptr) portApShelfAdd(area, nullptr, 0, 0); // (the story's shelves: this area's only)
+  if (area != nullptr) portOpenRunTenCoinsWord(nullptr);
   for (const auto& [name, p] : sSeed.placements) {
     const TtydApLocation* loc = locationByName(name);
     if (loc == nullptr) continue;
     // a scene's place given already by the apworld's rule (apScenePlaces): its scene, if it plays after all,
     // gives the game's own item, which its story goes on with
-    if (sNativePlace && area != nullptr && isScenePlace(loc->name) && locationDone(*loc)) continue;
+    if (sNativePlace && area != nullptr && isScenePlace(loc->name) && (locationDone(*loc) || copiedHere(loc->id))) {
+      continue;
+    }
     // the prologue's Black Key, the game's own while the prologue lasts (inPrologue: the way to the door)
     if (sNativePlace && area != nullptr && inPrologue() && std::strcmp(loc->name, kPrologueKey) == 0) {
       SDL_Log("archipelago: %s: the game's own while the prologue lasts (its black chest, the way to the door)",
@@ -314,7 +382,7 @@ void place(const char* area) {
       continue;
     }
     const auto [item, player, price] = p;
-    const int rom = romIdOf(*loc, item, player);
+    const int rom = placedRom(*loc, item, player);
     if (sSeed.builtIn && sShopFinds && (loc->flags & TTYD_AP_SHOP)) {
       // the built-in randomizer's shop finds: once, then the shelf's stock (port/include/port/ap_native.h)
       // (its words as they were, for putBack: portApShelfFind writes them itself)
@@ -358,7 +426,7 @@ void place(const char* area) {
           kept++;
           continue;
         }
-        sNativePlaced.insert(loc->id);
+        nowPlaced(*loc);
       }
       if (area != nullptr && t.kind == TTYD_AP_SCRIPT && !t.price && loc->gswType == 1 &&
           loc->gswOffset >= PORT_GSWF_AP_LOCATIONS_FIRST && loc->gswOffset <= PORT_GSWF_AP_LOCATIONS_LAST &&
@@ -400,6 +468,12 @@ void place(const char* area) {
         }
       }
       writeSeedTarget(t, t.price ? (rom == kRemoteItem ? 20 : price) : rom);
+      if (area != nullptr && sSeed.classic && !t.price && rom == 0x79) {
+        std::string why;
+        if (const uint8_t* base = static_cast<const uint8_t*>(portModsGameAddress(t.name, why))) {
+          portOpenRunTenCoinsWord(base + t.offset);
+        }
+      }
       written++;
     }
   }
@@ -587,6 +661,7 @@ void startBuiltIn() {
   sMoves.clear();
   sShopFinds = false;
   portRandoPoolRun(0, 0, 0, 0);
+  portOpenRunTenCoins(nullptr, 0);
   if (!portRandoStartRun(sUserPath.c_str(), run)) return;
   sPm64 = run.pm64;
   sMoves = run.moves;
@@ -612,6 +687,13 @@ void startBuiltIn() {
       if (l.gswType == 0 && l.gswOffset == 1726 && l.gswValue >= 1 && l.gswValue <= 15)
         dazzle[l.gswValue - 1] = short(romIdOf(l, item, 0));
     }
+    // (a place the seed left as it is has the game's own badge)
+    if (run.finds & ttyd_rando::kFindPit) {
+      for (const TtydApLocation& l : kTtydApLocations) {
+        if (l.gswType == 0 && l.gswOffset == 1726 && l.gswValue >= 1 && l.gswValue <= 15 && dazzle[l.gswValue - 1] == 0)
+          dazzle[l.gswValue - 1] = short(l.vanilla);
+      }
+    }
     portRandoPoolRunDazzle(dazzle);
   }
   if (!sMoves.empty()) SDL_Log("randomizer: the partners' moves wait at %d places", int(sMoves.size()));
@@ -620,6 +702,15 @@ void startBuiltIn() {
   sSeed = Seed{};
   sSeed.loaded = true;
   sSeed.builtIn = true;
+  sSeed.classic = !run.openWorld;
+  {
+    std::vector<int> ten; // (the places its 10 Coins wait at: port/open_world.h)
+    for (const auto& [loc, item] : run.placements) {
+      const TtydApLocation& l = kTtydApLocations[loc];
+      if (sSeed.classic && l.gswType == 1 && std::strcmp(ttyd_rando::itemName(item), "10 Coins") == 0) ten.push_back(l.gswOffset);
+    }
+    portOpenRunTenCoins(ten.data(), int(ten.size()));
+  }
   sSeed.seedName = run.seed;
   sSeed.playerName = "Mario";
   sSeed.player = 1;
@@ -721,7 +812,7 @@ constexpr StoryPlace kStoryPlaces[] = {
 };
 
 bool storyPlaceDone(const TtydApLocation& l) {
-  if (!sSession.native) return false;
+  if (!sNativePlace) return false; // (without the mod: a session's, or a seed file's before its first connection)
   for (const StoryPlace& p : kStoryPlaces) {
     if (std::strcmp(p.location, l.name) == 0) return portApNativeStoryRaw() >= p.story;
   }
@@ -737,14 +828,19 @@ bool storyPlaceDone(const TtydApLocation& l) {
 // the prologue's Plane Mode.
 // (kPrologueEnd, kPrologueKey, kPrologueChest: above, with place())
 
-bool inPrologue() { return sSession.native && portApNativeStoryRaw() < kPrologueEnd; }
+bool inPrologue() { return sNativePlace && portApNativeStoryRaw() < kPrologueEnd; }
+
+const ttyd_ap::PlaceSave kPlaceSave = {portApGswfGet, portApGswfSet, portApGswGet, portApGswSet};
+void markFound(const TtydApLocation& loc); // (below)
 
 // a location's check: the game's flag (or GSW) for it, a tattle's, or found by what the game gave
 bool locationDone(const TtydApLocation& l) {
   if (sSession.nativeFound.count(l.id)) return true;
+  // (one of a counter several share too: nothing else keeps it)
+  if (givenHere(l.id) && (sSession.native || offlineOurs())) return true;
   if (storyPlaceDone(l)) return true;
   // the prologue's chest, opened as the game has it (inPrologue): its own flag, the mod's, is never set then
-  if (sSession.native && std::strcmp(l.name, kPrologueChest) == 0 && portApGswfGet(kGswfBlackChestOpened)) return true;
+  if (sNativePlace && std::strcmp(l.name, kPrologueChest) == 0 && portApGswfGet(kGswfBlackChestOpened)) return true;
   if (l.gswOffset == 0) return false;
   if (l.flags & TTYD_AP_TATTLE) {
     for (const TtydApTattle& t : kTtydApTattles) {
@@ -752,7 +848,7 @@ bool locationDone(const TtydApLocation& l) {
     }
     return false;
   }
-  return l.gswType == 0 ? portApGswGet(l.gswOffset) >= l.gswValue : portApGswfGet(l.gswOffset) != 0;
+  return ttyd_ap::keptFound(l, kPlaceSave);
 }
 
 // the TTYD AP mod's own flags (port/include/port/save_words.h): without the mod nothing sets them
@@ -994,7 +1090,7 @@ int apOpenArm(char* seed, int seedMax, int* doorStars) {
     port_pcap::newFile();
     return 0;
   }
-  portApFileSlotSet(sRoom.key, 0);
+  tieFile(0);
   SDL_Log("archipelago: a new file: this slot's");
   if (!apOpenSession()) return 0;
   snprintf(seed, size_t(seedMax), "%s", apOpenSeed().c_str());
@@ -1028,7 +1124,7 @@ Tie fileTie() {
   if (slot == sRoom.key) return no ? Tie::No : Tie::Ours;
   if (portOpenApFile() && portOpenFileSeed() == apOpenSeed()) return Tie::Ours; // (0.6.0's and 0.7.0's files too)
   if (portApFileScripted()) {
-    portApFileSlotSet(sRoom.key, 0);
+    tieFile(0);
     SDL_Log("archipelago: a scripted run's own file: this slot's");
     return Tie::Ours;
   }
@@ -1042,8 +1138,20 @@ Tie fileTie() {
 // was placed at start)
 int sActing = -1;
 
+unsigned sBeforeRoom; // the file played before a room was known (portApFileSerial)
+size_t sCopiesSeen; // of the server's list, looked at by ownCopies on this file
+
+// Every place found by now was found with no item of the seed's in it (a file as it is loaded, or as it becomes the
+// slot's), but for those the file says the game gave
+void foundBefore() {
+  for (const TtydApLocation& l : kTtydApLocations) {
+    if (!(l.flags & TTYD_AP_TATTLE) && !givenHere(l.id) && locationDone(l)) sNotGiven.insert(l.id);
+  }
+}
+
 void setActing(int on) {
   if (sActing == on) return;
+  const bool placedAlready = sActing == -1 && !sServerSeed; // (a seed file's, from the start on)
   sActing = on;
   auto& s = sSession;
   portApNativeSet(on == 1 && s.native);
@@ -1054,6 +1162,7 @@ void setActing(int on) {
       } else {
         apEnemiesFromSeedFiles(sSeed.enemiesBin, sSeed.bossesBin, sSeed.options);
       }
+      if (!placedAlready) foundBefore();
       if (sSeed.loaded) {
         place(nullptr);
         if (!sLastArea.empty()) place(sLastArea.c_str());
@@ -1069,6 +1178,16 @@ void setActing(int on) {
   SDL_Log("archipelago: the file in play %s", on == 1 ? "is this slot's" : "isn't this slot's: nothing is sent or given on it");
 }
 
+// a place whose item is in the DOL's tables: placed once, for every file
+bool inTables(int64_t id) {
+  const TtydApLocation* loc = locationById(id);
+  for (int i = loc != nullptr ? loc->first : 0; loc != nullptr && i < loc->first + loc->count; i++) {
+    const TtydApTarget& t = kTtydApTargets[i];
+    if (t.area[0] == '\0' && !t.price && t.kind != TTYD_AP_LOWMEM) return true;
+  }
+  return false;
+}
+
 // a file loaded or started since the last look: what was found on the one before isn't this one's
 void fileChanged() {
   static unsigned sSerial;
@@ -1077,13 +1196,134 @@ void fileChanged() {
   port_ap_native::askFileOver(); // (it was about the one before)
   sSession.nativeFound.clear();
   sSession.pushedFlags.clear();
+  sNotGiven.clear();
+  sCameOut.clear();
+  sCopiesSeen = 0;
+  // (the areas' words are placed again as each is linked, by this file's own finds)
+  for (auto id = sNativePlaced.begin(); id != sNativePlaced.end();) {
+    id = inTables(*id) ? std::next(id) : sNativePlaced.erase(id);
+  }
+  foundBefore();
 }
+
+bool seedsFile(); // (below)
 
 Tie refreshTie() {
   fileChanged();
   const Tie tie = fileTie();
-  if (sRoom.known && !sRoom.pcap) setActing(tie == Tie::Ours && !sRoom.wrongSeed ? 1 : 0);
+  if (!sRoom.known) sBeforeRoom = portApFileSerial();
+  // (a file played with the seed file's items before the room was reached goes on with them, noted as they are found,
+  // until the player has said whose it is: put back at once, one lying in the room was taken unnoted and came again)
+  const bool asked = tie == Tie::Ask && !sRoom.wrongSeed && sActing == -1 && sBeforeRoom == portApFileSerial() &&
+                     seedsFile();
+  if (sRoom.known && !sRoom.pcap && !asked) setActing(tie == Tie::Ours && !sRoom.wrongSeed ? 1 : 0);
   return tie;
+}
+
+// the slot's seed file (.apttyd) is chosen, its items in the places since the start
+bool seedFile() { return sSeed.loaded && !sSeed.builtIn && !sServerSeed; }
+
+// No connection since the start: whether what is found on the file in play is noted (port/include/port/ap_native.h's
+// PORT_AP_OFFLINE_*). With a seed file chosen its items lie in the places of whatever file is played, one that says it
+// is no slot's or that has a world of its own left out; without one, a file that says it is a slot's (the disc's items
+// in its places). And the slot's file from the connection until the server has told what its places hold: the link may
+// drop before that
+int offlinePlay() {
+  if (sActing == 1 && sSession.native && !sSeed.loaded) return PORT_AP_OFFLINE_FOUND;
+  if (sActing != -1 || portStateSyncCoopGuest() || portReplayActive() || portPcApOtherSlots() ||
+      (portOpenOn() && !portOpenApFile())) {
+    return PORT_AP_OFFLINE_NO;
+  }
+  int no = 0;
+  const unsigned slot = portApFileSlot(&no);
+  if (no) return PORT_AP_OFFLINE_NO;
+  if (sNativePlace && seedFile()) return PORT_AP_OFFLINE_SEED;
+  return slot != 0 && portLabOn("archipelago") && !modInstalled() ? PORT_AP_OFFLINE_FOUND : PORT_AP_OFFLINE_NO;
+}
+
+// The file in play has this seed's items in its places: the connected slot's, or (a seed file, its server not reached
+// yet) one that says it is that slot's or doesn't say yet whose it is
+bool seedsFile() {
+  if (sActing != -1) return sActing == 1 && fileTie() == Tie::Ours;
+  if (offlinePlay() != PORT_AP_OFFLINE_SEED) return false;
+  const unsigned slot = portApFileSlot(nullptr);
+  return slot == 0 || slot == roomKey(sSeed.seedName, sSeed.player);
+}
+
+// ... no connection since the start yet: the game's side is off (portApNativeOn), the file's words are the slot's all
+// the same
+bool offlineOurs() { return sNativePlace && sActing == -1 && seedsFile(); }
+
+// The file in play becomes the room's slot's, or (no) the player says it isn't. What its places gave while it was no
+// slot's (AP_GIVEN) was this slot's own only from this slot's seed file
+void tieFile(int no) {
+  if (portApFileSlot(nullptr) == 0 && !(seedFile() && !sRoom.wrongSeed)) {
+    for (const TtydApLocation& l : kTtydApLocations) keep(PORT_GSW_AP_GIVEN_FIRST, l.id, false);
+  }
+  portApFileSlotSet(sRoom.key, no);
+}
+
+// the placement's item is this slot's own, given at the place itself (not an AP item there, as with remote_items)
+bool ownAt(const TtydApLocation& loc) {
+  const auto p = sSeed.placements.find(loc.name);
+  if (p == sSeed.placements.end() || (loc.flags & TTYD_AP_TATTLE)) return false;
+  const int rom = romIdOf(loc, std::get<0>(p->second), std::get<1>(p->second));
+  return rom > 0 && rom != kRemoteItem;
+}
+
+// found with the seed's own item in it, by the game
+bool foundWithOwn(const TtydApLocation& loc) {
+  if (!sNativePlaced.count(loc.id) || sNotGiven.count(loc.id) || !locationDone(loc)) return false;
+  const auto out = sCameOut.find(loc.id);
+  return (out == sCameOut.end() || out->second) && ownAt(loc);
+}
+
+// What a mode finds is the file's only as its words have it once the mode is over: a chapter replay's end puts them
+// back, and a place this session alone had as found would keep its item from coming (its check went out, so the
+// server gives it)
+void modeOver() {
+  static std::set<int64_t> sBefore;
+  static bool sHeld;
+  auto& found = sSession.nativeFound;
+  const bool held = port_ap_native::modeHolds();
+  if (held && !sHeld) sBefore = found;
+  if (sHeld && !held) std::erase_if(found, [](int64_t id) { return !sBefore.count(id); });
+  sHeld = held;
+}
+
+// Each frame, first of all (a save is whole frames later): the places found since the last one, kept in the file. Not
+// while a mode has the game: its finds may be undone with it, and what stays is seen once it's over
+void noteGiven() {
+  modeOver();
+  if (!sNativePlace || !portApInFile() || port_ap_native::modeHolds()) return;
+  fileChanged();
+  if (!seedsFile()) return;
+  for (const TtydApLocation& l : kTtydApLocations) {
+    if (givenHere(l.id) || !foundWithOwn(l)) continue;
+    keep(PORT_GSW_AP_GIVEN_FIRST, l.id, true);
+    SDL_Log("archipelago: %s: the game gave this slot's own item there", l.name);
+  }
+}
+
+// The server's copies this file has had (its index is past them), each of a place still to be found: that place gives
+// it no more. A shop's shelf is found with it: sold out, or selling its usual item again. A partner joins once,
+// however often he's given, and his place goes on with its scene
+void ownCopies() {
+  auto& s = sSession;
+  if (!sSeed.loaded) return; // (the server hasn't said yet what the places hold: looked at then)
+  const size_t had = std::min<size_t>(receivedIndex(), s.items.size());
+  for (; sCopiesSeen < had; sCopiesSeen++) {
+    const port_ap::NetworkItem& i = s.items[sCopiesSeen];
+    const TtydApLocation* loc = i.player == s.client->slot() && i.location > 0 ? locationById(i.location) : nullptr;
+    if (loc == nullptr || !ownAt(*loc) || locationDone(*loc)) continue;
+    if (portApPartnerOfRom(nativeRom(romOf(i))) != 0) continue;
+    if (loc->flags & TTYD_AP_SHOP) {
+      if (loc->gswType == 1 && modFlag(*loc)) portApGswfSet(loc->gswOffset);
+      continue;
+    }
+    keep(PORT_GSW_AP_COPIED_FIRST, loc->id, true);
+    SDL_Log("archipelago: %s: its item came from the server, so the place gives it no more", loc->name);
+  }
 }
 
 // whether the seed is placed in the game's data now
@@ -1091,7 +1331,7 @@ bool placesOn() { return sActing != 0 || !sSession.native || sSeed.builtIn; }
 
 void fileAnswer(bool yes) {
   port_ap_native::askFileOver(); // (said on the Archipelago page: the card over the field isn't to ask it again)
-  portApFileSlotSet(sRoom.key, yes ? 0 : 1);
+  tieFile(yes ? 0 : 1);
   SDL_Log("archipelago: the player says this file %s this slot's", yes ? "is" : "isn't");
   refreshTie();
 }
@@ -1191,13 +1431,107 @@ bool inRooms(const std::string& room, const char* rooms) {
 }
 
 int apPlaceGive(long long place); // (below)
+bool chapterDone(int chapter);
+
+// A chapter done whose Crystal Star place was never checked: a file 0.7.1 played past the star's scene, which gave the
+// chapter's own star whatever the seed had there (Star Shuffle's Stars Only and All) and checked nothing, or a chapter
+// ended before the file was the slot's. The scene never plays again, so the place's item, maybe another player's way
+// on, comes here once Mario is free. Its own star there, which that scene did give: only checked
+void lateStarPlaces() {
+  auto& s = sSession;
+  if (!s.native || !sSeed.loaded || !portApNativeCanGive()) return;
+  for (int chapter = 1; chapter <= 7; chapter++) {
+    const TtydApLocation* loc = locationByName(ttyd_ap::kStarPlaces[chapter - 1]);
+    if (loc == nullptr || !chapterDone(chapter) || locationDone(*loc) || !sSeed.placements.count(loc->name) ||
+        s.sent.count(loc->id) || !s.client->missingLocations().count(loc->id)) {
+      continue;
+    }
+    SDL_Log("archipelago: %s: chapter %d is done and its place was never checked: now", loc->name, chapter);
+    const auto [item, player, price] = sSeed.placements[loc->name];
+    if (romIdOf(*loc, item, player) == loc->vanilla && portOpenHeldCount(loc->vanilla) > 0) {
+      markFound(*loc);
+    } else {
+      apPlaceGive(loc->id);
+    }
+    return; // (one at a time: each has its notice; checkLocations sends it)
+  }
+}
+
+// The places the game gives in a scene that never plays again (a partner's joining, a black chest, the Boos' box, the
+// Whacka's eight bumps), passed with no check: played with no connection since the start, or on a file with the game's
+// own story, whose partners join as the disc has it. By the game's own words: the chapter's story from there on, or
+// the flag the scene leaves. An open-world file's story passes such a scene with an item from elsewhere too: there the
+// flag counts as well, and a scene with none has its place given in its own room or by its rule (open_world_pc.c's
+// eggFrame and latePlacesFrame; kScenePlaces). `room`: the scene's own, left first (what it hands over may lie there
+// still)
+struct LateScene {
+  const char* location;
+  int chapter, past; // that chapter's story (0: the flag alone)
+  int flag;          // the flag of the game's the scene leaves (0: none)
+  const char* room;
+};
+constexpr LateScene kLateScenes[] = {
+    {"Petal Meadows Bridge Room: Koops", 1, 33, 1781, "hei_01"},           // STORY_STG1_07_KOOPS_JOINS
+    {"Boggly Woods Flurrie's House: Flurrie", 2, 87, 2682, "win_04"},      // STORY_STG2_09_FLURRIE_JOINS
+    {"Glitzville Minor-League Room: Yoshi", 3, 138, 0, "tou_10"},          // STORY_STG3_20_MAJORS_10TH
+    {"Creepy Steeple Boo Chest Room: Ultra Shroom", 4, 196, 0, "jin_07"},  // STORY_STG4_09_02_BOO_BOX
+    {"Twilight Town Leftside: Vivian", 4, 206, 0, "usu_00"},               // STORY_STG4_13_VIVIAN_JOINS
+    {"Keelhaul Key Grotto Entrance: Bobbery", 5, 239, 0, "muj_05"},        // STORY_STG5_18_01_BOBBERY_JOINS
+    {"Rogueport Center: Ms. Mowz", 0, 0, 5390, "gor_01"},                  // GSWF_TROUBLE_16_SOLVED
+    {"Hooktail's Castle Prison Entrance: Paper Mode", 0, 0, 1493, "gon_06"}, // GSWF_GON06_BLACK_CHEST_OPENED
+    {"Twilight Town Rightside: Tube Mode", 0, 0, 1931, "usu_01"},          // GSWF_USU01_BLACK_CHEST_OPENED
+    {"Pirate's Grotto Chest Boat: Boat Mode", 0, 0, 2980, "dou_07"},       // GSWF_DOU07_BLACK_CHEST_OPENED
+};
+constexpr int kWhackaBumps = 721; // GSW_MUJ00_WHACKA_BUMPS: how many he has given
+
+// 1: that place was still to be checked, and is now. What it holds comes here; its own partner or curse, which the scene
+// did give, isn't given again
+bool lateScene(const std::string& name) {
+  auto& s = sSession;
+  const TtydApLocation* loc = locationByName(name);
+  const auto p = loc != nullptr ? sSeed.placements.find(loc->name) : sSeed.placements.end();
+  if (p == sSeed.placements.end() || locationDone(*loc) || s.sent.count(loc->id) ||
+      !s.client->missingLocations().count(loc->id)) {
+    return false;
+  }
+  SDL_Log("archipelago: %s: its scene was played and its place never checked: now", loc->name);
+  const int rom = romIdOf(*loc, std::get<0>(p->second), std::get<1>(p->second)), partner = portApPartnerOfRom(rom);
+  if (rom == loc->vanilla && (partner != 0 ? portOpenPartnerIn(partner) != 0
+                                           : rom >= 2 && rom <= 5 && portOpenHeldCount(rom) > 0)) {
+    markFound(*loc);
+    keep(PORT_GSW_AP_GIVEN_FIRST, loc->id, true);
+  } else {
+    apPlaceGive(loc->id);
+  }
+  return true;
+}
+
+void lateScenePlaces() {
+  auto& s = sSession;
+  if (!s.native || !sSeed.loaded || !portApNativeCanGive()) return;
+  const std::string room = portApMapName();
+  for (const LateScene& l : kLateScenes) {
+    const bool open = portOpenOn() != 0;
+    if (room == l.room || ((open || l.chapter == 0) && (l.flag == 0 || portApGswfGet(l.flag) == 0)) ||
+        (l.chapter != 0 && (open ? portOpenChapterStory(l.chapter) : portApGswGet(0)) < l.past)) {
+      continue;
+    }
+    if (lateScene(l.location)) return; // (one at a time: each has its notice)
+  }
+  for (int bump = 1; room != "muj_00" && bump <= std::min(portApGswGet(kWhackaBumps), 8); bump++) {
+    if (lateScene("Keelhaul Key Landing Site: Whacka Bump " + std::to_string(bump))) return;
+  }
+}
 
 void apScenePlaces() {
   auto& s = sSession;
   static Uint64 sNext;
   const Uint64 now = SDL_GetTicks();
-  if (!portOpenApFile() || !s.client || now < sNext) return;
+  if (!s.client || now < sNext) return;
   sNext = now + 500;
+  lateStarPlaces();
+  lateScenePlaces();
+  if (!portOpenApFile()) return;
   const std::string room = portApMapName();
   std::vector<int64_t> held, reached(s.sent.begin(), s.sent.end()), found;
   for (const port_ap::NetworkItem& i : s.items) held.push_back(i.item);
@@ -1241,7 +1575,55 @@ bool inArea(const TtydApLocation& loc) {
 
 // the item the game gives at a place: the seed's where it was written, else the disc's own
 int givenAt(const TtydApLocation& loc, int64_t placed, int player) {
-  return sNativePlaced.count(loc.id) ? romIdOf(loc, placed, player) : loc.vanilla;
+  return sNativePlaced.count(loc.id) ? placedRom(loc, placed, player) : loc.vanilla;
+}
+
+// a progressive item is picked up as the tier it gives now (itemdrv.c, GitHub #122)
+bool sameItem(int given, int item) { return given == item || portApProgressiveItem(given) == item; }
+
+// the seed's own item, lying at a place since before the server gave it (its place holds an AP item from the next
+// visit on). Not a scene's that is the game's own there: its story goes on with it
+bool lyingCopy(const TtydApLocation& loc, int64_t placed, int player, int item) {
+  const int rom = romIdOf(loc, placed, player);
+  return copiedHere(loc.id) && sNativePlaced.count(loc.id) && rom != kRemoteItem && sameItem(rom, item) &&
+         !(rom == loc.vanilla && isScenePlace(loc.name));
+}
+
+// a place found whose item the server had given: found on this file too now
+void copyFound(const TtydApLocation& loc) {
+  if (!copiedHere(loc.id)) return;
+  keep(PORT_GSW_AP_COPIED_FIRST, loc.id, false);
+  keep(PORT_GSW_AP_GIVEN_FIRST, loc.id, true);
+}
+
+// the item is the one at this place now, by its words in the area's data (the seed's, or the disc's own)
+bool liesAt(const TtydApLocation& loc, int item) {
+  if (item == PORT_AP_ROM_TEN_COINS && loc.vanilla == item) return true; // (paid by the scene: portApCoinsGive)
+  for (int i = loc.first; i < loc.first + loc.count; i++) {
+    const TtydApTarget& t = kTtydApTargets[i];
+    long long now = 0;
+    if (t.price || (t.area[0] != '\0' && sLastArea != t.area)) continue;
+    if (readTarget(t, now) && sameItem(int(now), item)) return true;
+  }
+  return false;
+}
+
+// An item found with no connection since the start: a place only the mod's flag or counter marks is kept in the save as
+// a connection's pickup keeps it, so the next connection sends its check. (The other places' own flags say it anyway; a
+// shop goes on selling, and what it sells once is marked as it is bought: portApOnceBought)
+void offlineFound(int item, long long source, int how) {
+  if (source < 0 || how == PORT_AP_NO_ROOM || offlinePlay() == PORT_AP_OFFLINE_NO) return;
+  const TtydApLocation* loc = locationById(source);
+  if (loc == nullptr || !modFlag(*loc) || (loc->flags & TTYD_AP_SHOP) || locationDone(*loc) || !liesAt(*loc, item)) {
+    return;
+  }
+  if (how == PORT_AP_LEFT && seedsFile() && sNativePlaced.count(loc->id) && ownAt(*loc)) {
+    keep(PORT_GSW_AP_GIVEN_FIRST, loc->id, true); // (thrown away as it was found: as onPickup has it)
+  } else {
+    ttyd_ap::keepFound(kTtydApLocations, *loc, kPlaceSave);
+    copyFound(*loc);
+  }
+  SDL_Log("archipelago: 0x%X found with no connection yet: %s", item, loc->name);
 }
 
 // The game gave an item (pouchGetItem) with no mod. Its place is the pickup's own source when the
@@ -1251,55 +1633,91 @@ int givenAt(const TtydApLocation& loc, int64_t placed, int player) {
 // shop's two Mushrooms), and the first by kind took the other's check. With no source, only an
 // item no other unchecked place in the area gives is taken by kind. A location whose check only
 // the mod's flag would show is found so; another world's item (the remote one) is nothing in the
-// pouch, and its finder is told whose it was.
-void onPickup(int item, long long source) {
+// pouch, and its finder is told whose it was. 1: nothing goes in, the file has the item from the server (AP_COPIED).
+// how (port/include/port/ap_native.h): only an item that goes in finds its place. With no room for it the bag's list
+// comes up, unless the file has it already; thrown away there, the place's item was given and its check goes out.
+int onPickup(int item, long long source, int how) {
   auto& s = sSession;
-  if (!sSeed.loaded || sLastArea.empty() || sActing != 1) return; // (another slot's file, or nobody's: none of ours)
+  // (a seed file played before its first connection: its AP items, another world's or one of the slot's own that the
+  // server gave this file before, put nothing in the pouch)
+  if (sActing == -1) {
+    offlineFound(item, source, how);
+    return item == kRemoteItem && sNativePlace && sSeed.loaded ? 1 : 0;
+  }
+  if (!sSeed.loaded) offlineFound(item, source, how); // (this slot's file, its places not told yet)
+  if (!sSeed.loaded || sLastArea.empty() || sActing != 1) return 0; // (another slot's file, or nobody's: none of ours)
+  if (how != PORT_AP_GOES_IN && source < 0) return 0; // (by its kind alone only what goes in is taken for a place's)
   const TtydApLocation* loc = nullptr;
   int64_t placed = 0;
   int player = 0;
   if (source >= 0) {
     const TtydApLocation* l = locationById(source);
     const auto p = l != nullptr ? sSeed.placements.find(l->name) : sSeed.placements.end();
-    if (p != sSeed.placements.end() && givenAt(*l, std::get<0>(p->second), std::get<1>(p->second)) == item) {
+    if (p != sSeed.placements.end() &&
+        (sameItem(givenAt(*l, std::get<0>(p->second), std::get<1>(p->second)), item) ||
+         lyingCopy(*l, std::get<0>(p->second), std::get<1>(p->second), item))) {
       loc = l;
       placed = std::get<0>(p->second);
       player = std::get<1>(p->second);
+      sCameOut[l->id] = true;
     } else if (l != nullptr) {
       SDL_Log("archipelago: 0x%X came from %s, whose item is another: not its check", item, l->name);
+      // (the disc's, lying there since before the session: found so, the seed's is the server's to give)
+      if (sNativePlaced.count(l->id) && !locationDone(*l)) sCameOut.emplace(l->id, false);
     }
   }
   if (loc == nullptr) {
     int matches = 0;
-    for (const auto& [name, p] : sSeed.placements) {
-      const TtydApLocation* l = locationByName(name);
-      if (l == nullptr || !modFlag(*l) || locationDone(*l) || s.sent.count(l->id) || !inArea(*l)) continue;
-      if (givenAt(*l, std::get<0>(p), std::get<1>(p)) != item) continue;
-      if (matches++ == 0) {
-        loc = l;
-        placed = std::get<0>(p);
-        player = std::get<1>(p);
+    // (first those the room has no check of; then those it has, found again on a file from before that)
+    for (const bool sent : {false, true}) {
+      for (const auto& [name, p] : sSeed.placements) {
+        const TtydApLocation* l = locationByName(name);
+        if (l == nullptr || !modFlag(*l) || locationDone(*l) || !inArea(*l)) continue;
+        if ((s.sent.count(l->id) != 0) != sent) continue;
+        if (!sameItem(givenAt(*l, std::get<0>(p), std::get<1>(p)), item)) continue;
+        if (matches++ == 0) {
+          loc = l;
+          placed = std::get<0>(p);
+          player = std::get<1>(p);
+        }
       }
+      if (matches > 0) break;
     }
     if (matches > 1) {
       SDL_Log("archipelago: 0x%X: %d places in %s give it and its source isn't known: none taken", item, matches,
               sLastArea.c_str());
-      return;
+      return 0;
     }
   }
-  if (loc == nullptr) return;
-  if (modFlag(*loc) && !locationDone(*loc) && !s.sent.count(loc->id)) {
+  if (loc == nullptr) return 0;
+  const bool had = lyingCopy(*loc, placed, player, item);
+  const bool copied = copiedHere(loc->id);
+  if (how == PORT_AP_NO_ROOM && !had) return 0;
+  if (how == PORT_AP_LEFT && sNativePlaced.count(loc->id) && ownAt(*loc)) {
+    // (its own flag left as it is: where the game makes the item again, it lies there once more)
+    if (modFlag(*loc) && !locationDone(*loc)) {
+      keep(PORT_GSW_AP_GIVEN_FIRST, loc->id, true);
+      SDL_Log("archipelago: 0x%X thrown away as it was found: %s", item, loc->name);
+    }
+    return 0;
+  }
+  // (its check sent before or not: it is found on this file now)
+  if (modFlag(*loc) && (!locationDone(*loc) || (loc->gswType == 1 && !portApGswfGet(loc->gswOffset)))) {
     if (loc->gswType == 1) {
       portApGswfSet(loc->gswOffset); // (kept in the save, as the mod keeps it)
     } else {
-      s.nativeFound.insert(loc->id); // (a counter the mod keeps: the server keeps the check)
+      markFound(*loc); // (a counter the mod keeps: in the save by its own flag, the link may be down)
     }
     SDL_Log("archipelago: picked up 0x%X: %s%s", item, loc->name, source >= 0 ? " (by its source)" : "");
   }
-  if (item == kRemoteItem && s.client) {
+  copyFound(*loc);
+  if (copied && (had || item == kRemoteItem) && s.client) {
+    port_ap_native::notice(portTrf("You already have %s.", s.client->itemName(placed, player).c_str()));
+  } else if (item == kRemoteItem && s.client) {
     port_ap_native::notice(portTrf("Found %s for %s.", s.client->itemName(placed, player).c_str(),
                                    s.client->playerName(player).c_str()));
   }
+  return had ? 1 : 0;
 }
 
 // --- where items come from (port/include/port/ap_native.h): the area's places by their words ---
@@ -1320,7 +1738,9 @@ long long placeByFlag(int gswf) {
 void watchArea() {
   sWatchAddr.clear();
   sWatchLoc.clear();
-  if (!portApNativeOn() || !sSeed.loaded) {
+  const int offline = offlinePlay();
+  portApNativeOffline(offline);
+  if ((!portApNativeOn() || !sSeed.loaded) && offline == PORT_AP_OFFLINE_NO) {
     portApNativeWatch(nullptr, nullptr, 0, nullptr);
     return;
   }
@@ -1357,7 +1777,9 @@ const char* remoteText(long long location, int help) {
   const std::string item = s.client->itemName(placed, player);
   const std::string who = s.client->playerName(player);
   std::string text;
-  if (help) {
+  if (help && copiedHere(loc->id)) {
+    text = portTrf("You already have %s.", item.c_str());
+  } else if (help) {
     const std::string game = s.client->slotGame(player);
     text = game.empty() ? portTrf("An item from another world: %s's. Picking it up sends it to them.", who.c_str())
                         : portTrf("An item from another world: %s's, for %s. Picking it up sends it to them.",
@@ -1380,15 +1802,11 @@ const char* remoteText(long long location, int help) {
   return kept.c_str();
 }
 
-// the game gave this location's item itself: its place is in the game's data, it was this
-// slot's own item (not the remote one) and the location is checked
+// the file has this location's own item already: the game gave it there, or the server did (the words past which a
+// newer apworld's place lies aside, noteGiven has kept every one of them by now)
 bool givenInGame(int64_t id) {
   const TtydApLocation* loc = locationById(id);
-  if (loc == nullptr || (loc->flags & TTYD_AP_TATTLE) || !locationDone(*loc)) return false;
-  const auto p = sSeed.placements.find(loc->name);
-  if (p == sSeed.placements.end()) return false;
-  const auto [placed, player, price] = p->second;
-  return romIdOf(*loc, placed, player) != kRemoteItem && sNativePlaced.count(loc->id) != 0;
+  return givenHere(id) || copiedHere(id) || (loc != nullptr && foundWithOwn(*loc));
 }
 
 // --- places the game gives in scenes of its own (port/include/port/ap_native.h, PortApPlaces) ---
@@ -1398,18 +1816,10 @@ bool givenInGame(int64_t id) {
 // apworld's (its names, rules and Data.py tables: Dazzle's dazzle_counts, the trunks' and recipes' rules) and the
 // decomp's (where the game gives them); nothing of the TTYD AP mod's.
 
-// A location's check, kept: its flag (a GSWF), or a GSW of its own (one no other location reads: the troubles'), or
-// only this session's (a counter several share, as the chapters' are: the server keeps the check)
+// A location's check, kept: in the save too, so one found while the link is down goes out later (ap_place_flags.h)
 void markFound(const TtydApLocation& loc) {
   sSession.nativeFound.insert(loc.id);
-  if (loc.gswOffset == 0) return;
-  if (loc.gswType == 1) {
-    portApGswfSet(loc.gswOffset);
-    return;
-  }
-  int sharing = 0;
-  for (const TtydApLocation& l : kTtydApLocations) sharing += l.gswType == 0 && l.gswOffset == loc.gswOffset;
-  if (sharing == 1 && portApGswGet(loc.gswOffset) < loc.gswValue) portApGswSet(loc.gswOffset, loc.gswValue);
+  ttyd_ap::keepFound(kTtydApLocations, loc, kPlaceSave);
 }
 
 // a chapter's story done (the trunks' rule: "can_reach Glitzville Arena: Gold Star", chapter 3's fight won)
@@ -1429,7 +1839,11 @@ const char* const kPartnerPlaces[8] = {"",
                                        "Rogueport Center: Ms. Mowz"};
 
 long long apPlaceOf(int kind, int key) {
-  if (!sSession.native || !sSeed.loaded) return -1;
+  // (Dazzle's are sold with the seed file alone too: Star Pieces he took for his own badges would be missing for them)
+  if (!sSeed.loaded ||
+      !(sSession.native || (kind == PORT_AP_PLACE_DAZZLE && offlinePlay() == PORT_AP_OFFLINE_SEED))) {
+    return -1;
+  }
   std::string name;
   switch (kind) {
   case PORT_AP_PLACE_DAZZLE:
@@ -1473,6 +1887,10 @@ long long apPlaceOf(int kind, int key) {
   case PORT_AP_PLACE_BOO:
     name = "Creepy Steeple Boo Chest Room: Ultra Shroom";
     break;
+  case PORT_AP_PLACE_STAR:
+    if (key < 1 || key > 7) return -1;
+    name = ttyd_ap::kStarPlaces[key - 1];
+    break;
   default:
     return -1;
   }
@@ -1489,8 +1907,8 @@ int apPlaceItem(long long place) {
   const auto p = sSeed.placements.find(loc->name);
   if (p == sSeed.placements.end()) return 0;
   const auto [item, player, price] = p->second;
-  sNativePlaced.insert(loc->id);
-  return romIdOf(*loc, item, player);
+  nowPlaced(*loc);
+  return placedRom(*loc, item, player);
 }
 
 int apPlaceGive(long long place) {
@@ -1498,7 +1916,9 @@ int apPlaceGive(long long place) {
   const int rom = apPlaceItem(place);
   if (loc == nullptr || rom <= 0) return 0;
   const auto [item, player, price] = sSeed.placements[loc->name];
+  const bool copied = copiedHere(loc->id);
   markFound(*loc);
+  copyFound(*loc);
   // (the server's name; this game's own item with none, never the bare id. Asked before the give: a progressive
   // item's tier)
   int icon = PORT_ICON_AP;
@@ -1514,14 +1934,17 @@ int apPlaceGive(long long place) {
     name = own[0] != '\0' ? std::string(own) : std::string(ttyd_rando::itemName(item));
     icon = ownIcon >= 0 ? ownIcon : PORT_ICON_AP;
   }
-  if (rom == kRemoteItem) {
+  if (copied) {
+    port_ap_native::notice(portTrf("You already have %s.", name.c_str()), PORT_ICON_AP);
+  } else if (rom == kRemoteItem) {
     port_ap_native::notice(portTrf("Found %s for %s.", name.c_str(),
                                    sSession.client ? sSession.client->playerName(player).c_str() : "?"),
                            PORT_ICON_AP);
   } else if (portApNativeGive(rom)) {
+    keep(PORT_GSW_AP_GIVEN_FIRST, loc->id, true);
     port_ap_native::notice(portTrf("Found %s.", name.c_str()), icon);
   } else {
-    sNativePlaced.erase(loc->id); // (the server's copy comes once there's room)
+    sNotGiven.insert(loc->id); // (the server's copy comes once there's room, on a later start too)
     port_ap_native::notice(portTrf("No room for %s: it comes once there's room.", name.c_str()), icon);
   }
   SDL_Log("archipelago: %s: the game gives 0x%X here (%s)", loc->name, unsigned(rom), name.c_str());
@@ -1543,6 +1966,7 @@ int apPlaceCoins(long long place) {
 int apPlaceFound(long long place) {
   const TtydApLocation* loc = locationById(place);
   if (loc == nullptr || apPlaceItem(place) <= 0) return 0;
+  if (!locationDone(*loc)) sCameOut[loc->id] = true;
   markFound(*loc);
   SDL_Log("archipelago: %s: its scene gives its own item", loc->name);
   return 1;
@@ -1554,7 +1978,15 @@ int apPlaceDone(long long place) {
   return loc != nullptr && locationDone(*loc) ? 1 : 0;
 }
 
-const PortApPlaces kPlaces = {apPlaceOf, apPlaceItem, apPlaceGive, apPlaceFlag, apPlaceCoins, apPlaceFound, apPlaceDone};
+// the seed's item there, only asked about: nothing is noted of the place (apPlaceItem)
+int apPlaceHolds(long long place) {
+  const TtydApLocation* loc = locationById(place);
+  const auto p = loc != nullptr ? sSeed.placements.find(loc->name) : sSeed.placements.end();
+  return p != sSeed.placements.end() ? romIdOf(*loc, std::get<0>(p->second), std::get<1>(p->second)) : 0;
+}
+
+const PortApPlaces kPlaces = {apPlaceOf,    apPlaceItem,  apPlaceGive, apPlaceFlag,
+                              apPlaceCoins, apPlaceFound, apPlaceDone, apPlaceHolds};
 
 // The file in play is one with Paper Mario 64 partners to find (begun in this run, or locked by 0.7.0: another file
 // is left alone, port/include/port/rando_pool.h): only they are gated (port/include/port/ap_native.h's
@@ -1717,7 +2149,42 @@ std::string sRunSeed;  // the seed file this start loaded ("" none): a new file'
 std::string sServer, sSlot, sPassword;
 bool sLeft; // the player pressed Disconnect: no connecting by itself at the next start
 
+bool sSettingsRead = false;
+// what of archipelago.json was set in this run (in the launcher too, before portApInit): the rest is the file's own.
+// (Not told by the values: an open room's password is empty, and a cleared seed or the slot's own DeathLink is a choice)
+enum { kSetSeed = 1, kSetRoom = 2, kSetLeft = 4, kSetDeathLink = 8 };
+unsigned sSetNow;
+
+// archipelago.json's values, but for what was set in this run; none when it can't be read now (sSettingsRead false:
+// another program holds it)
+void takeSettings() {
+  sSettingsPath = userFolder() + "/archipelago.json";
+  const std::string text = portfile::readKeptSoon(sSettingsPath, sSettingsRead);
+  if (!sSettingsRead) return;
+  Json settings;
+  std::string why;
+  if (!text.empty()) port_json::parseJson(std::vector<uint8_t>(text.begin(), text.end()), settings, why);
+  if (!(sSetNow & kSetSeed)) sNextSeed = settings.str("seed");
+  if (!(sSetNow & kSetRoom)) {
+    sServer = settings.str("server");
+    sSlot = settings.str("slot");
+    sPassword = settings.str("password");
+  }
+  if (const Json* left = settings.get("left"); left != nullptr && left->type == Json::Number && !(sSetNow & kSetLeft))
+    sLeft = left->n != 0;
+  if (const Json* d = settings.get("deathlink"); d != nullptr && d->type == Json::Number && !(sSetNow & kSetDeathLink))
+    sDeathLinkSetting = int(d->n);
+}
+
+// (asked for before the game's start too, by the launcher's pages: read then)
+void needSettings() {
+  if (!sSettingsRead) takeSettings();
+}
+
 void writeSettings(const std::string& server, const std::string& slot, const std::string& password) {
+  // (not read yet: what isn't written new here is still the file's own. The arguments are its three then, but for
+  // portApConnect's, which are new)
+  needSettings();
   sServer = server;
   sSlot = slot;
   sPassword = password;
@@ -1739,18 +2206,9 @@ void portApInit(const char* userPath) {
   portRandoBoot(); // (online's setup and replays: the classic randomizer applied, or not, now)
   sUserPath = userPath;
   portRandoApplySound(userPath); // (the randomizer's music and sound shuffle, the sound editor: cosmetic)
-  sSettingsPath = sUserPath + "/archipelago.json";
   portModeSetLocked(portPcApModeLocked); // (a Paper Cut slot's file: its modes once found, papercut_ap.h)
   // a seed by environment (tests) or the settings
-  Json settings;
-  std::vector<uint8_t> bytes;
-  size_t size = 0;
-  if (void* data = SDL_LoadFile(sSettingsPath.c_str(), &size)) {
-    bytes.assign(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + size);
-    SDL_free(data);
-    std::string why;
-    port_json::parseJson(bytes, settings, why);
-  }
+  takeSettings();
   if (getenv("TTYD_AP_VERIFY") != nullptr) {
     portApVerifyTargets(); // (ap_verify.cpp: headless too)
   }
@@ -1758,13 +2216,7 @@ void portApInit(const char* userPath) {
   portApNativeSetRemoteText(remoteText);
   portApNativeSetOpenArm(apOpenArm); // (a new file: this session's open world, chapters in any order)
   portApNativeSetPlaces(&kPlaces);    // (the places the game gives in scenes of its own)
-  if (const Json* d = settings.get("deathlink"); d != nullptr && d->type == Json::Number) sDeathLinkSetting = int(d->n);
-  std::string seed = settings.str("seed");
-  sNextSeed = seed;
-  sServer = settings.str("server");
-  sSlot = settings.str("slot");
-  sPassword = settings.str("password");
-  if (const Json* left = settings.get("left"); left != nullptr && left->type == Json::Number) sLeft = left->n != 0;
+  std::string seed = sNextSeed;
   if (const char* env = getenv("TTYD_AP_SEED")) seed = env;
   if (const char* own = portSaveFilesRunApSeed()) seed = own; // (a save file's own seed for this start; "": none)
   // a seed chosen in the game is a copy in the user folder, named from it (archipelago/seeds/...): a phone's app
@@ -1775,7 +2227,7 @@ void portApInit(const char* userPath) {
   }
   if (seed.empty()) {
     // no seed file: with a server, the seed is the server's (its placements by LocationScouts)
-    std::string server = sLeft ? std::string() : settings.str("server");
+    std::string server = sLeft ? std::string() : sServer;
     if (const char* env = getenv("TTYD_AP_SERVER")) server = env;
     if (!server.empty() && portLabOn("archipelago")) { // (a Lab: port/include/port/labs.h)
       sServerSeed = true;
@@ -1802,11 +2254,11 @@ void portApInit(const char* userPath) {
   lowerSellPrices();
   SDL_Log("archipelago: seed %s, %s (%d placements)", sSeed.seedName.c_str(), sSeed.playerName.c_str(),
           int(sSeed.placements.size()));
-  std::string server = sLeft ? std::string() : settings.str("server");
+  std::string server = sLeft ? std::string() : sServer;
   if (const char* env = getenv("TTYD_AP_SERVER")) server = env;
   if (!server.empty()) {
-    portApConnect(server.c_str(), settings.str("slot").empty() ? sSeed.playerName.c_str() : settings.str("slot").c_str(),
-                  settings.str("password").c_str());
+    const std::string slot = sSlot.empty() ? sSeed.playerName : sSlot;
+    portApConnect(server.c_str(), slot.c_str(), sPassword.c_str());
   }
 }
 
@@ -1838,6 +2290,7 @@ void portApConnect(const char* server, const char* slot, const char* password) {
     sServerSeed = true; // (no seed file in play: the server's seed, over the built-in randomizer's)
   }
   port_ap_native::reconnectReset();
+  port_ap_native::deathLinkReset();
   port_pcap::reset();
   port_ap::Client::Callbacks cb;
   cb.connected = [](const Json& data, const std::set<int64_t>& checked) {
@@ -1922,8 +2375,12 @@ void portApConnect(const char* server, const char* slot, const char* password) {
     s.deathLink = sDeathLinkSetting == 1 || (sDeathLinkSetting < 0 && dl != nullptr && dl->n != 0);
     if (s.deathLink) s.client->setTags({"AP", "DeathLink"});
     if (sServerSeed) {
-      // the seed is the server's: the slot's options, then every location's item (LocationInfo)
+      // the seed is the server's: the slot's options, then every location's item (LocationInfo). The same room's again:
+      // what it said before holds until then
+      auto told = again ? std::move(sSeed.placements) : decltype(sSeed.placements){};
       sSeed = Seed{};
+      sSeed.placements = std::move(told);
+      sSeed.loaded = !sSeed.placements.empty();
       sSeed.options = data;
       sSeed.player = s.client->slot();
       sSeed.playerName = s.settings.slot;
@@ -1958,7 +2415,10 @@ void portApConnect(const char* server, const char* slot, const char* password) {
   };
   cb.items = [](int index, const std::vector<port_ap::NetworkItem>& items) {
     auto& v = sSession.items;
-    if (index == 0) v.clear();
+    if (index == 0) {
+      v.clear();
+      sCopiesSeen = 0;
+    }
     if (size_t(index) <= v.size()) {
       v.resize(index);
       v.insert(v.end(), items.begin(), items.end());
@@ -2021,20 +2481,25 @@ void portApConnect(const char* server, const char* slot, const char* password) {
   settings.otherGames = {PCAP_GAME}; // (a slot of Paper Cut's own world: papercut_ap.h)
   settings.itemsHandling = 0b111;
   settings.tags = {"AP"};
-  settings.uuid = port_ap_native::uuid(sUserPath);
+  settings.uuid = port_ap_native::uuid(userFolder());
   s.settings = settings;
   port_ap_native::askFileOver(); // (it was about the room before)
   s.client->start(settings);
   sLeft = false;
+  sSetNow |= kSetRoom | kSetLeft;
   writeSettings(server, slot, password);
 }
 
 void portApSetSeed(const char* path) {
   sNextSeed = path;
+  sSetNow |= kSetSeed;
   writeSettings(sServer, sSlot, sPassword);
 }
 
-const char* portApSeedPath(void) { return sNextSeed.c_str(); }
+const char* portApSeedPath(void) {
+  needSettings();
+  return sNextSeed.c_str();
+}
 
 const char* portApRunSeed(void) { return sRunSeed.c_str(); }
 
@@ -2044,23 +2509,38 @@ void portApDisconnect(void) {
   sEverConnected = false;
   if (sSession.client) sSession.client->leave();
   port_ap_native::reconnectReset();
+  port_ap_native::deathLinkReset();
   port_ap_native::askFileOver();
   sLeft = true;
+  sSetNow |= kSetLeft;
   writeSettings(sServer, sSlot, sPassword);
 }
 
 void portApSetDeathLink(int mode) {
   sDeathLinkSetting = mode < 0 ? -1 : mode > 0 ? 1 : 0;
+  sSetNow |= kSetDeathLink;
   writeSettings(sServer, sSlot, sPassword);
 }
 
-int portApDeathLink(void) { return sDeathLinkSetting; }
+int portApDeathLink(void) {
+  needSettings();
+  return sDeathLinkSetting;
+}
 
-const char* portApServer(void) { return sServer.c_str(); }
+const char* portApServer(void) {
+  needSettings();
+  return sServer.c_str();
+}
 
-const char* portApSlot(void) { return sSlot.c_str(); }
+const char* portApSlot(void) {
+  needSettings();
+  return sSlot.c_str();
+}
 
-const char* portApPassword(void) { return sPassword.c_str(); }
+const char* portApPassword(void) {
+  needSettings();
+  return sPassword.c_str();
+}
 
 int portApConnected(void) {
   return sSession.client && sSession.client->status() == port_ap::Status::Connected ? 1 : 0;
@@ -2204,6 +2684,7 @@ void portApFrame(void) {
   auto& s = sSession;
   if (sSeed.builtIn) pm64Frame();
   movesFrame();
+  noteGiven(); // (with no connection too)
   if (!s.client) return;
   // $TTYD_AP_HOLD_MS (tests), "65000" or "70000@900": the game stands still that long before its first look here (as
   // Preparing graphics holds a start), or before its 900th (as a phone's app in the background)
@@ -2219,6 +2700,7 @@ void portApFrame(void) {
   }
   s.client->poll();
   testThen();
+  port_ap_native::linkFrame(*s.client, sEverConnected && !sLeft);
   // a dropped connection is made again by itself, and so is one that never was (a phone with no signal at the
   // start, a room not open yet), only a minute apart: tried every few seconds, it read "connecting" for good, its
   // reason up only between tries. A refused slot isn't tried again (reconnectDue): the player has to change it
@@ -2230,7 +2712,7 @@ void portApFrame(void) {
   if (s.client->status() != port_ap::Status::Connected || !s.native) releaseRunHolds(); // (the player's own again)
   if (s.client->status() != port_ap::Status::Connected) return;
   if (port_pcap::on()) {
-    port_ap_native::deathLinkFrame(*s.client, s.deathLink && port_pcap::fileOurs(), portModeLeaveLabel() == nullptr);
+    port_ap_native::deathLinkFrame(*s.client, s.deathLink && port_pcap::fileOurs(), !port_ap_native::modeHolds());
     port_pcap::frame(*s.client, s.items);
     return;
   }
@@ -2239,24 +2721,26 @@ void portApFrame(void) {
     // (SEQ_GAME_OVER is no file's), so behind that gate it was never seen: no death went out, and
     // a death taken in stayed "ours" and swallowed the next real one. While a mode of Paper Cut's
     // runs (a roguelike run, a challenge) its losses are its own: none goes out, none comes in.
-    port_ap_native::deathLinkFrame(*s.client, s.deathLink && sActing == 1, portModeLeaveLabel() == nullptr);
+    port_ap_native::deathLinkFrame(*s.client, s.deathLink && sActing == 1, !port_ap_native::modeHolds());
   }
   if (!saveLoaded()) return;
   if (sActing != 1) { // (not this slot's file: none of the slot's on it)
-    if (portModeLeaveLabel() == nullptr) tieNotice(tie);
+    if (!port_ap_native::modeHolds()) tieNotice(tie);
     return;
   }
   if (s.native) {
     port_ap_native::Lookups lookups;
     lookups.romOf = [](int64_t item) { return nativeRom(romOf(port_ap::NetworkItem{item, 0, 0, 0})); };
     lookups.givenInGame = givenInGame;
-    if (portModeLeaveLabel() == nullptr) { // (a mode's run lends its own pouch: items wait until it's over)
+    if (!port_ap_native::modeHolds()) { // (a mode's run lends its own pouch: items wait until it's over)
       apOpenFile();
       applyRules();
+      ownCopies(); // (a file from before 1.0, or as it was saved)
       port_ap_native::giveItems(*s.client, s.items, receivedIndex(), lookups);
+      ownCopies(); // (the one given now: in the frame it goes in)
     }
     checkLocations();
-    if (portModeLeaveLabel() == nullptr) apScenePlaces();
+    if (!port_ap_native::modeHolds()) apScenePlaces();
     checkGoalNative();
   } else {
     receiveItems();
