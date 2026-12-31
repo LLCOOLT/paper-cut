@@ -29,6 +29,9 @@ REGION("MAR", PORT_COSMETIC_OVERALLS, 230.f, 25.f, 10.f, 0.25f, 0.08f, 0.8f, 234
 INK("MAR", PORT_COSMETIC_MARIO_OUTLINE, 0.36f, 0.07f, 18.f, "Eye;#h158cb63ad1081eb9;#hb120c59e2bf5a27e",
     "60,46,26;66,30,30;75,77,85;24,30,54;36,18,24")
 
+REGION("MAR", PORT_COSMETIC_MARIO_HAIR, 230.f, 25.f, 10.f, 0.25f, 0.08f, 0.8f, 234.f, 0.84f, 0.57f,
+       "", "#hb120c59e2bf5a27e;Foot", "W", 1.f)
+
 // Luigi (LUG): cap, shirt and sleeves green with their dark rim; overalls blue (Body); nothing else is either
 REGION("LUG", PORT_COSMETIC_LUIGI_CAP, 118.f, 28.f, 10.f, 0.25f, 0.06f, 0.8f, 115.f, 0.55f, 0.45f, "", "", "", 1.f)
 REGION("LUG", PORT_COSMETIC_LUIGI_OVERALLS, 228.f, 20.f, 10.f, 0.4f, 0.08f, 0.8f, 234.f, 0.96f, 0.59f, "", "", "", 1.f)

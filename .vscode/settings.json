@@ -22,4 +22,6 @@
   },
   // Disable C/C++ IntelliSense, use clangd instead
   "C_Cpp.intelliSenseEngine": "disabled",
+  "editor.formatOnSave": false,
+  "twineTweeLanguage.project.create": false,
 }

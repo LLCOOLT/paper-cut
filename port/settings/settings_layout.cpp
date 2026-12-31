@@ -103,8 +103,8 @@ const Row kLayout[] = {
     FROM("Play as", "Enhancements").lab("play_as_060"),
     FROM("Luigi's higher jump", "Enhancements"),
     NEW_FROM("Super Paper Mario sprites", "Enhancements"), // (spm_playas.cpp: inside Play as's panel, while linked)
-    NEW("Luigi's partners").lab("luigi_partners"), // (luigi_partners.cpp)
-    NEW("Luigi's partners from the start"), // (luigi_partners.cpp: inside Luigi's partners' panel)
+    NEW("Luigi's partners").lab("luigi_partners"),         // (luigi_partners.cpp)
+    NEW("Luigi's partners from the start"),                // (luigi_partners.cpp: inside Luigi's partners' panel)
     // (a page holds 8 lines and a long name takes two, subtabs_b_dump_max: Helpers had 51 lines for its 6 pages)
     FROM("Spring Jump from standing only", "Enhancements"), // (rules.cpp: beside the other jump rule)
     // (pm64_link.cpp: no ROM needed since 0.6.0, so a move of the hero's beside the jump rules, not Paper Mario 64's)
@@ -126,9 +126,9 @@ const Row kLayout[] = {
     FROM("New Game+", "Enhancements"),
     FROM("New Game+ from file", "Enhancements"),
     FROM("Mirror mode", "Gameplay"),
-    NEW("Audience requests").lab("audience_requests"), // (battle_aids.cpp)
+    NEW("Audience requests").lab("audience_requests"),      // (battle_aids.cpp)
     NEW_FROM("Stat caps", "Enhancements").lab("stat_caps"), // (gameplus.cpp)
-    ITEM("Badge draft").lab("remix_parts"), // (play_modes.cpp: a row of its own on any file, outside Remix's panel)
+    ITEM("Badge draft").lab("remix_parts"),                 // (play_modes.cpp: a row of its own on any file, outside Remix's panel)
     FROM("Director's Cut", "Modes").lab("directors_cut_after"),
     // (0.6.0: Master Quest's and Remix: enemies' switches are Remix's presets and parts now: remix2.cpp)
     NEW_FROM("Remix", "Modes").lab("remix_v2"),
@@ -142,7 +142,7 @@ const Row kLayout[] = {
     GROUP("Challenges"),
     FROM("Rule sets", "Challenges"),
     NEW_FROM("Luigi's challenge", "Challenges").lab("luigi_challenge"), // (luigi_challenge.cpp: inside Rule sets' panel)
-    NEW("Challenge seals").lab("challenge_seals"), // (challenge_seals.cpp; port/include/port/seals.h)
+    NEW("Challenge seals").lab("challenge_seals"),                      // (challenge_seals.cpp; port/include/port/seals.h)
     FROM("One-hit KO", "Challenges"),
     FROM("Guarding", "Challenges"),
     FROM("Attack commands", "Challenges"),
@@ -153,13 +153,13 @@ const Row kLayout[] = {
     NEW_FROM("More rules", "Challenges").lab("more_rules"),
     GROUP("Randomizer"),
     FROM("Built-in randomizer", "Randomizer"),
-    NEW_FROM("More finds", "Randomizer"),    // (rando_more_finds.cpp; port/include/port/rando_pool.h)
-    NEW_FROM("More partners", "Randomizer"), // (the same)
+    NEW_FROM("More finds", "Randomizer"),                      // (rando_more_finds.cpp; port/include/port/rando_pool.h)
+    NEW_FROM("More partners", "Randomizer"),                   // (the same)
     NEW_FROM("Plan your own", "Randomizer").lab("rando_plan"), // (rando_plan.cpp)
     FROM("Archipelago", "Archipelago").lab("archipelago_tab"),
-    NEW("Merluvlee's readings").lab("rando_readings"), // (side_jobs.cpp; port/include/port/side_jobs.h)
+    NEW("Merluvlee's readings").lab("rando_readings"),                    // (side_jobs.cpp; port/include/port/side_jobs.h)
     NEW_FROM("Importance colours", "Randomizer").lab("rando_importance"), // (rando_seeds.cpp; port/rando_seeds.h)
-    NEW_FROM("Seeds you've played", "Randomizer").lab("seeds_played"),   // (rando_seeds.cpp; port/rando_seeds.h)
+    NEW_FROM("Seeds you've played", "Randomizer").lab("seeds_played"),    // (rando_seeds.cpp; port/rando_seeds.h)
     GROUP("Remake rules"),
     // the Remake rules: one choice, Off / On / Custom, and under Custom a switch a category; every
     // change folds into its category (its key an alias, never a row of its own), but for the few with a reason to
@@ -249,7 +249,7 @@ const Row kLayout[] = {
     FROM("Mail without stopping", "Enhancements").fold(),
     FROM("Prompts over things to check", "Enhancements").fold(),
     NEW_FROM("Place name on every area entry", "Enhancements").lab("place_names"), // (place_names.cpp, GitHub #84; its own Lab)
-    NEW_FROM("Remake place names", "Enhancements"), // (place_names.cpp: a switch of its own, no rule: drawn in Scenes and text)
+    NEW_FROM("Remake place names", "Enhancements"),                                // (place_names.cpp: a switch of its own, no rule: drawn in Scenes and text)
 
     // Paper Cut's helpers: less waiting, less walking, less losing
     TAB("Helpers"),
@@ -280,7 +280,7 @@ const Row kLayout[] = {
     FROM("Rewind key", "Gameplay"),
     FROM("Skip Peach's and Bowser's interludes", "Enhancements"),
     NEW("Skip the tutorials").lab("skip_tutorials"), // (tutorials.cpp)
-    NEW("Pause during scenes").lab("scene_pause"),     // (scene_pause.cpp)
+    NEW("Pause during scenes").lab("scene_pause"),   // (scene_pause.cpp)
     FROM("Start in Rogueport", "Enhancements"),
     FROM("Shorter Glitz Pit and train trips", "Enhancements"),
     GROUP("Travel and maps"),
@@ -301,9 +301,9 @@ const Row kLayout[] = {
     FROM("Storage at every Save Block", "Enhancements"),
     NEW_FROM("Shared storage", "Enhancements").lab("shared_storage"),
     FROM("Mark duplicates when selling", "Enhancements"),
-    NEW_FROM("Buy several at once", "Enhancements").lab("shop_qty"), // (shop_bag_badges.cpp)
+    NEW_FROM("Buy several at once", "Enhancements").lab("shop_qty"),      // (shop_bag_badges.cpp)
     NEW_FROM("Send it to storage", "Enhancements").lab("full_bag_store"), // (shop_bag_badges.cpp)
-    NEW("Tattle heads-up").lab("missable_headsup"), // (heads_up.cpp; port/include/port/heads_up.h)
+    NEW("Tattle heads-up").lab("missable_headsup"),                       // (heads_up.cpp; port/include/port/heads_up.h)
     FROM("Daily shop specials", "Modes").lab("daily_specials"),
     FROM("Daily shop specials: today's", "Modes").lab("daily_specials"),
     GROUP("Battle"),
@@ -312,7 +312,7 @@ const Row kLayout[] = {
     FROM("Battle recap", "Enhancements"),
     FROM("Tattle without a turn", "Enhancements"),
     NEW("Retry this battle").lab("battle_retry"), // (battle_aids.cpp)
-    NEW("Tactics extras"), // (battle_aids.cpp: Badges, Battle log and The crowd in Tactics, one switch)
+    NEW("Tactics extras"),                        // (battle_aids.cpp: Badges, Battle log and The crowd in Tactics, one switch)
     FROM("Retry on Game Over", "Enhancements"),
     FROM("Glitz Pit kindness", "Enhancements"),
     FROM("Pit of 100 Trials extras", "Enhancements"),
@@ -320,15 +320,15 @@ const Row kLayout[] = {
     GROUP("Partners and badges"),
     FROM("Partners never at 0 HP", "Enhancements"),
     FROM("Items heal every partner", "Enhancements"),
-    FROM("Shared partner HP", "Enhancements"), // (port/look_hp.h)
-    NEW_FROM("Legend rank", "Enhancements").lab("legend_rank"), // (legend_rank.cpp)
+    FROM("Shared partner HP", "Enhancements"),                       // (port/look_hp.h)
+    NEW_FROM("Legend rank", "Enhancements").lab("legend_rank"),      // (legend_rank.cpp)
     NEW_FROM("Rank-up moves", "Enhancements").lab("rankup_preview"), // (rankup_preview.cpp: inside Legend rank's panel, both at Merlon's)
     FROM("Badge loadouts", "Enhancements"),
-    NEW_FROM("Loadout codes", "Enhancements").lab("loadout_codes"), // (loadout_codes.cpp: inside Badge loadouts' panel)
-    NEW_FROM("Badge totals", "Enhancements").lab("badge_totals"), // (exact_numbers.cpp: inside Badge loadouts' panel, both on the Badges page)
-    NEW_FROM("Badge favourites", "Enhancements").lab("badge_favs"), // (shop_bag_badges.cpp: in Find on the Badges list)
+    NEW_FROM("Loadout codes", "Enhancements").lab("loadout_codes"),           // (loadout_codes.cpp: inside Badge loadouts' panel)
+    NEW_FROM("Badge totals", "Enhancements").lab("badge_totals"),             // (exact_numbers.cpp: inside Badge loadouts' panel, both on the Badges page)
+    NEW_FROM("Badge favourites", "Enhancements").lab("badge_favs"),           // (shop_bag_badges.cpp: in Find on the Badges list)
     NEW_FROM("Co-op players' own badges", "Enhancements").lab("coop_badges"), // (gameplus2.cpp)
-    FROM("Level up with the D-pad", "Enhancements"), // (with HP, FP and BP: moved from Battle, whose page holds 8)
+    FROM("Level up with the D-pad", "Enhancements"),                          // (with HP, FP and BP: moved from Battle, whose page holds 8)
 
     // Added content: what the game cut, new scenes, new badges, toys
     TAB("Extras"),
@@ -351,7 +351,7 @@ const Row kLayout[] = {
     FROM("Second-fight Tattles", "Modes"),
     FROM("Newsletter Trouble", "Modes"),
     NEW_FROM("Excess Express mysteries", "Modes"), // (express_mysteries.cpp; ballot 2 #5)
-    NEW("Journal's own books"), // (title_follows.cpp: Progress, Notes and Photos in the Journal)
+    NEW("Journal's own books"),                    // (title_follows.cpp: Progress, Notes and Photos in the Journal)
     // (what waits once the story is over, a page of its own)
     GROUP("After the story"),
     FROM("Boo quiz in Creepy Steeple", "Modes"),
@@ -360,21 +360,21 @@ const Row kLayout[] = {
     NEW_FROM("Champion's pass", "Modes"), // (glitz_champ_pass.cpp: the Glitz Pit's rooms after chapter 3, a tester's idea)
     FROM("Crane game prizes", "Modes"),
     NEW_FROM("Hide Toadsworth after the ending", "Modes").lab("hide_toadsworth"), // (postgame_extra.cpp, GitHub #85)
-    NEW("Field studies").lab("field_study"),     // (field_study.cpp; port/include/port/field_study.h)
-    NEW("Partners at home").lab("partners_home"), // (partners_home.cpp; port/include/port/partners_home.h)
-    NEW("Prince Mush").lab("prince_mush"), // (side_jobs.cpp; port/include/port/b2_adventure.h)
+    NEW("Field studies").lab("field_study"),                                      // (field_study.cpp; port/include/port/field_study.h)
+    NEW("Partners at home").lab("partners_home"),                                 // (partners_home.cpp; port/include/port/partners_home.h)
+    NEW("Prince Mush").lab("prince_mush"),                                        // (side_jobs.cpp; port/include/port/b2_adventure.h)
     GROUP("New badges and dishes"),
     NEW_FROM("Badge presets", "Enhancements").lab("badge_presets"), // (badge_presets.cpp: Original, New badges, New and balanced)
-    FROM("Balanced badges", "Enhancements"), // (rules.cpp: first of the rule wishes, as in 0.5.1)
+    FROM("Balanced badges", "Enhancements"),                        // (rules.cpp: first of the rule wishes, as in 0.5.1)
     FROM("Paper Cut badge set", "Enhancements"),
-    NEW_FROM("Fuse badges", "Enhancements").lab("badge_builder"), // (badge_builder.cpp)
-    NEW_FROM("The badge folder's stall", "Enhancements"), // (badge_presets.cpp: inside Badge presets under Custom, merge 12)
+    NEW_FROM("Fuse badges", "Enhancements").lab("badge_builder"),                // (badge_builder.cpp)
+    NEW_FROM("The badge folder's stall", "Enhancements"),                        // (badge_presets.cpp: inside Badge presets under Custom, merge 12)
     NEW_FROM("Where new badges come from", "Enhancements").lab("badge_sources"), // (battlex.cpp: each source, the set listed)
     FROM("Zess T.'s new dishes", "Enhancements"),
     NEW("Cook from the book").lab("recipe_cook"), // (recipe_cook.cpp; port/include/port/recipe_cook.h: at Zess T.'s, as her orders)
     FROM("Badge maker", "Enhancements"),
     NEW_FROM("Try badges first", "Enhancements").lab("badge_try"), // (badge_try.cpp: the badge shops' Try it first)
-    NEW("Star Finder"), // (star_finder.cpp, star_finder_pc.c: Dazzle's badge that chimes near a Star Piece or Shine Sprite)
+    NEW("Star Finder"),                                            // (star_finder.cpp, star_finder_pc.c: Dazzle's badge that chimes near a Star Piece or Shine Sprite)
     GROUP("Just for fun"),
     FROM("Big heads", "Modes"),
     FROM("Cool Mode", "Modes"),
@@ -382,18 +382,18 @@ const Row kLayout[] = {
     FROM("Spinning paper", "Modes"),
     FROM("Chaos mode", "Modes"),
     NEW("Title follows your file").lab("title_follows"), // (title_follows.cpp; port/include/port/title_cast.h)
-    NEW("Dress-up"), // (title_follows.cpp: the Start menu's Play as, Wardrobe and Looks keys)
+    NEW("Dress-up"),                                     // (title_follows.cpp: the Start menu's Play as, Wardrobe and Looks keys)
     // (side jobs in the world, each where the game's own people do it: side_jobs.cpp, port/include/port/side_jobs.h)
     GROUP("Side jobs"),
     NEW("Parlor league").lab("parlor_league"),
     FROM("Buy Pianta tokens", "Modes"), // (postgame_extra.cpp)
     NEW("Zess T.'s orders").lab("zess_orders"),
     NEW("Photo assignments").lab("photo_jobs"),
-    NEW("Field trials coach").lab("field_trials"), // (field_trials.cpp; port/include/port/field_trials.h: the trials' coach; the mode: Modes > Runs)
-    NEW("Several Troubles").lab("troubles_more"),     // (troubles_more.cpp; port/include/port/troubles_more.h)
+    NEW("Field trials coach").lab("field_trials"),   // (field_trials.cpp; port/include/port/field_trials.h: the trials' coach; the mode: Modes > Runs)
+    NEW("Several Troubles").lab("troubles_more"),    // (troubles_more.cpp; port/include/port/troubles_more.h)
     NEW("Troubles on the map").lab("trouble_notes"), // (the same)
-    NEW("Wanted posters").lab("wanted_posters"), // (side_jobs.cpp; port/include/port/b2_adventure.h)
-    NEW("Treasure maps").lab("treasure_maps"), // (side_jobs.cpp: a weekly dig)
+    NEW("Wanted posters").lab("wanted_posters"),     // (side_jobs.cpp; port/include/port/b2_adventure.h)
+    NEW("Treasure maps").lab("treasure_maps"),       // (side_jobs.cpp: a weekly dig)
 
     // Playing together (its party games are on the Modes tab)
     TAB("Multiplayer"),
@@ -401,10 +401,10 @@ const Row kLayout[] = {
     ITEM("Co-op").lab("online_core"),
     ITEM("Players").lab("online_core"),
     ITEM("Player colours"),
-    ITEM("Co-op camera"), // (coop_camera.cpp)
-    NEW("Split screen").lab("split_screen"), // (split_screen.cpp)
-    ITEM("Second window"), // (p2_window.cpp)
-    NEW("Buddy mode").lab("buddy_mode"), // (play_together.cpp: helpers who take no damage)
+    ITEM("Co-op camera"),                     // (coop_camera.cpp)
+    NEW("Split screen").lab("split_screen"),  // (split_screen.cpp)
+    ITEM("Second window"),                    // (p2_window.cpp)
+    NEW("Buddy mode").lab("buddy_mode"),      // (play_together.cpp: helpers who take no damage)
     NEW("Own partners").lab("coop_partners"), // (second_player.cpp: co-op players' own partners and levels)
     GROUP("Brothers and teams"),
     ITEM("Brothers mode"),
@@ -413,24 +413,24 @@ const Row kLayout[] = {
     ITEM("Team bonus"),
     ITEM("Idle players in the crowd"),
     NEW("Watchers in the crowd").lab("watch_crowd"), // (play_together.cpp: watchers cheer and throw in battles)
-    NEW("Four fighters"), // (coop_more.cpp: players 3 and 4 fight as extra units)
-    NEW("Moves for all"), // (coop_more.cpp: players 3 and 4's X runs their partner's own move)
+    NEW("Four fighters"),                            // (coop_more.cpp: players 3 and 4 fight as extra units)
+    NEW("Moves for all"),                            // (coop_more.cpp: players 3 and 4's X runs their partner's own move)
     GROUP("Notes and echoes"),
     ITEM("Co-op pings"),
     ITEM("Paper notes"),
-    NEW("Paper echoes").lab("echoes"), // (echoes.cpp: other players' walks as faint silhouettes)
-    NEW("Weekend goal").lab("weekend_goal"), // (community_goal.cpp: opt-in, the relay's /goal; its board at the Box Office)
-    NEW_FROM("Relay playthrough", "Saves").lab("relay_play"),        // (play_together.cpp: who played which chapter)
+    NEW("Paper echoes").lab("echoes"),                        // (echoes.cpp: other players' walks as faint silhouettes)
+    NEW("Weekend goal").lab("weekend_goal"),                  // (community_goal.cpp: opt-in, the relay's /goal; its board at the Box Office)
+    NEW_FROM("Relay playthrough", "Saves").lab("relay_play"), // (play_together.cpp: who played which chapter)
     GROUP("Online"),
-    ITEM("Direct connection"), // (online_direct.cpp; a plain setting, as 0.5.1 shipped it)
-    NEW("Show my room on this network").lab("lan_find"), // (lan_find.cpp: find games on your network)
+    ITEM("Direct connection"),                             // (online_direct.cpp; a plain setting, as 0.5.1 shipped it)
+    NEW("Show my room on this network").lab("lan_find"),   // (lan_find.cpp: find games on your network)
     NEW("Show other players' colours").lab("colour_sync"), // (cosmetics.cpp: their Wardrobe colours on the characters they play)
-    ITEM("Connection icon"),   // (online_status.cpp)
+    ITEM("Connection icon"),                               // (online_status.cpp)
     ITEM("Online diagnostics"),
-    NEW("Online recording"),   // (net_feel.cpp: how an online game felt, in numbers, kept on this device)
-    NEW("About online"),       // (online_privacy.cpp: what the relay keeps, docs/ONLINE_RELAY.md's Privacy)
+    NEW("Online recording"), // (net_feel.cpp: how an online game felt, in numbers, kept on this device)
+    NEW("About online"),     // (online_privacy.cpp: what the relay keeps, docs/ONLINE_RELAY.md's Privacy)
     GROUP("Online rooms"),
-    FROM("Online room", "General").lab("online_core"),          // Leave the room from anywhere (online_leave.cpp)
+    FROM("Online room", "General").lab("online_core"), // Leave the room from anywhere (online_leave.cpp)
 
     // The player's other games and mods: Your games first (each game's link and what it unlocks, a card each),
     // then a page per game with the same order of rows: its link, its partners (the Pixls, Kersti), its foes and
@@ -444,30 +444,30 @@ const Row kLayout[] = {
     GROUP("Remake"),
     NEW_FROM("Link the remake", "Enhancements").lab("remake_music"),
     NEW_FROM("Remake sound effects", "Audio").lab("remake_music"), // (music.cpp, remake_sfx_pc.c: inside Link the remake)
-    NEW_FROM("Art gallery", "Enhancements"), // (art_gallery.cpp: the remake's art on the trophy room's wall, ballot #74)
+    NEW_FROM("Art gallery", "Enhancements"),                       // (art_gallery.cpp: the remake's art on the trophy room's wall, ballot #74)
     // Paper Mario 64 (pm64_link.cpp, pm64_media.cpp): the link (your own save and its parcel inside its panel), the
     // one switch, the partners; then its bosses and foes, Rowf's and Tayce T.'s, its looks and its sounds
     GROUP("Paper Mario 64"),
     FROM("Link Paper Mario 64", "Enhancements"),
     NEW_FROM("A Paper Mario save", "Enhancements").lab("pm64_save"), // (pm64_save.cpp: the Star Rod Veteran plaque; inside the link)
     NEW_FROM("Rowf's parcel", "Enhancements").lab("pm64_save_gift"), // (shop_bag_badges.cpp: that save's badges; inside the link)
-    FROM("Everything Paper Mario 64", "Enhancements"), // the one switch (enhancement_presets.cpp)
+    FROM("Everything Paper Mario 64", "Enhancements"),               // the one switch (enhancement_presets.cpp)
     // (pm64_link.cpp: how they join, from the start, won from their bosses and around the world in one choice,
     // settings merge 3)
     FROM("Paper Mario 64 partners", "Enhancements").lab("pm64_extras"),
     FROM("Field abilities", "Enhancements"),
-    NEW_FROM("Stylish moves", "Enhancements"), // (pm64_link.cpp: Stylish presses in their attacks)
+    NEW_FROM("Stylish moves", "Enhancements"),     // (pm64_link.cpp: Stylish presses in their attacks)
     NEW_FROM("Star Spirit moves", "Enhancements"), // (pm64_media.cpp; port/pm64_spirits.h: their powers as Specials)
-    NEW_FROM("Star Beam", "Enhancements"), // (pm64_media.cpp; port/pm64_spirits.h: inside Star Spirit moves' panel)
+    NEW_FROM("Star Beam", "Enhancements"),         // (pm64_media.cpp; port/pm64_spirits.h: inside Star Spirit moves' panel)
     FROM("Paper Mario 64 Star Spirits", "Cosmetics"),
     NEW("PM64 reunions").lab("pm64_reunions"), // (pm64_reunions.cpp; port/include/port/inn_chats.h)
     GROUP("PM64: foes and more"),
     // (pm64_media.cpp: where they wait, from Modes' five rows and the "at home in the story" switch;
     // their music and level matching stay on)
     FROM("Paper Mario 64 bosses", "Enhancements").lab("pm64_extras"),
-    FROM("Paper Mario 64 bosses: list", "Enhancements"), // (pm64_media.cpp: each boss on its own; inside the row above)
-    NEW("PM64 dojo").lab("pm64_dojo"), // (pm64_dojo.cpp: Chan, Lee and The Master in Star Haven)
-    FROM("Paper Mario 64 enemies", "Enhancements").lab("pm64_extras"), // (pm64_media.cpp: the modes' and the story's, merge 3)
+    FROM("Paper Mario 64 bosses: list", "Enhancements"),                           // (pm64_media.cpp: each boss on its own; inside the row above)
+    NEW("PM64 dojo").lab("pm64_dojo"),                                             // (pm64_dojo.cpp: Chan, Lee and The Master in Star Haven)
+    FROM("Paper Mario 64 enemies", "Enhancements").lab("pm64_extras"),             // (pm64_media.cpp: the modes' and the story's, merge 3)
     NEW_FROM("Enemies in the modes: how many", "Enhancements").lab("pm64_extras"), // (inside its row's panel)
     FROM("Tattle Log: Paper Mario 64", "Enhancements"),
     NEW_FROM("Tattle Log: Paper Cut", "Enhancements").lab("tattles_plus"), // (tattles_plus.cpp: Paper Cut's own foes; inside the one above)
@@ -477,7 +477,7 @@ const Row kLayout[] = {
     NEW_FROM("TTYD look", "Cosmetics").lab("pm64_paper_look"),
     NEW_FROM("Sprites", "Cosmetics"), // (pm64_media.cpp: sharp pixels or smooth, ballot #76; inside TTYD look)
     NEW_FROM("PM64 sounds", "Audio"), // (pm64_media.cpp: its characters' and everyday actions', settings merge 3)
-    NEW_FROM("PM64 jump", "Audio"), // (pm64_media.cpp: Mario's jump on its own; inside PM64 sounds)
+    NEW_FROM("PM64 jump", "Audio"),   // (pm64_media.cpp: Mario's jump on its own; inside PM64 sounds)
     NEW_FROM("PM64 hammer", "Audio"), // (pm64_media.cpp: Mario's hammer on its own, 0.7.1; inside PM64 sounds)
     // Super Paper Mario: its link (spm_link.cpp: the disc, its music, the Pixls' picks), the Pixls (pixls.cpp: one
     // switch for the three Labs, in the field, as partners, in battle), Tippi's flip (flip3d.cpp), its bosses and foes
@@ -486,19 +486,19 @@ const Row kLayout[] = {
     NEW("Pixls"),
     NEW("Pixl moves"), // (pixls.cpp: their own moves or their partners'; inside Pixls)
     NEW("Flip to 3D").lab("flip_3d"),
-    NEW("Flip secrets").lab("flip_secrets"), // (flip_secrets.cpp; port/include/port/flip_secrets.h)
+    NEW("Flip secrets").lab("flip_secrets"),                                // (flip_secrets.cpp; port/include/port/flip_secrets.h)
     NEW_FROM("Super Paper Mario bosses", "Enhancements").lab("spm_bosses"), // (spm_bosses.cpp: eight of its bosses in Star Haven)
-    NEW_FROM("Pixls join", "Enhancements"), // (spm_bosses.cpp: won from those bosses or not; inside their row's panel)
-    NEW_FROM("Super Paper Mario foes", "Enhancements").lab("spm_foes"), // (spm_foes.cpp: its enemies in the modes' fights)
+    NEW_FROM("Pixls join", "Enhancements"),                                 // (spm_bosses.cpp: won from those bosses or not; inside their row's panel)
+    NEW_FROM("Super Paper Mario foes", "Enhancements").lab("spm_foes"),     // (spm_foes.cpp: its enemies in the modes' fights)
     // Paper Mario: Sticker Star: the link (your_games.cpp's card and form, ss_link.cpp's pickers), then each feature
     // its link gives (Experimental, each its own switch). Stashed (labs.h PORT_STICKER_STAR): every row's Lab off,
     // so the page has none and isn't shown
     GROUP("Sticker Star"),
     NEW_FROM("Link Sticker Star", "Enhancements").lab("ss_link"),
-    NEW_FROM("Kersti", "Enhancements").lab("ss_kersti"), // (ss_kersti.cpp: Sticker Star's Kersti beside Mario)
+    NEW_FROM("Kersti", "Enhancements").lab("ss_kersti"),              // (ss_kersti.cpp: Sticker Star's Kersti beside Mario)
     NEW_FROM("Sticker Star bosses", "Enhancements").lab("ss_bosses"), // (ss_bosses.cpp: eight of its bosses in Star Haven)
     NEW_FROM("Sticker Star Things", "Enhancements").lab("ss_things"), // (ss_things.cpp: its Things sold in Star Haven)
-    NEW_FROM("Sticker Star looks", "Enhancements").lab("ss_looks"), // (ss_looks.cpp: foes drawn as their Sticker Star cousins)
+    NEW_FROM("Sticker Star looks", "Enhancements").lab("ss_looks"),   // (ss_looks.cpp: foes drawn as their Sticker Star cousins)
     GROUP("Mods"),
     NEW_FROM("Use a character pack", "Enhancements").lab("char_packs"), // (char_packs.cpp)
     NEW_FROM("Character packs", "Enhancements").lab("char_packs"),
@@ -529,7 +529,7 @@ const Row kLayout[] = {
     FROM("Save states", "Practice"),
     NEW_FROM("Quick states", "Practice").lab("quick_states"), // (quick_states.cpp: the Start menu's Save state, Load state)
     FROM("Save warps", "Practice"),
-    FROM("Warp to a room", "Practice"), // (practice_more.cpp)
+    FROM("Warp to a room", "Practice"),  // (practice_more.cpp)
     FROM("Jump to chapter", "Practice"), // (practice.cpp)
     FROM("Replays", "Practice"),
     NEW_FROM("Turn replays", "Practice").lab("stylish_replay"), // (turn_replay.cpp)
@@ -552,9 +552,9 @@ const Row kLayout[] = {
     FROM("Party", "Practice"),
     FROM("Story and flags", "Practice"),
     NEW_FROM("Lottery editor", "Practice").lab("lottery_practice"), // (lottery_practice.cpp, GitHub #93)
-    NEW_FROM("PM64 Tattle Log", "Practice"), // (pm64_tattle_edit.cpp: the Tattle Log's Paper Mario 64 page to edit)
+    NEW_FROM("PM64 Tattle Log", "Practice"),                        // (pm64_tattle_edit.cpp: the Tattle Log's Paper Mario 64 page to edit)
     GROUP("Editors"),
-    FROM("Map editor", "Modes").lab("map_editor"), // (map_editor.cpp)
+    FROM("Map editor", "Modes").lab("map_editor"),  // (map_editor.cpp)
     NEW_FROM("Your levels", "Modes").lab("levels"), // (levels.cpp: the level editor)
     FROM("Your challenges", "Challenges"),
     FROM("Master Quest sets", "Challenges"),
@@ -579,12 +579,12 @@ const Row kLayout[] = {
     GROUP("Screen"),
     ITEM("Display mode"),
     ITEM("Window"),
-    NEW("Start on screen"), // (window.cpp: which screen the game opens on; RecompLauncher's page has it too)
-    ITEM("Second screen"), // (companion.cpp: Off, Menu, Menu with buttons, settings merge 8)
+    NEW("Start on screen"),          // (window.cpp: which screen the game opens on; RecompLauncher's page has it too)
+    ITEM("Second screen"),           // (companion.cpp: Off, Menu, Menu with buttons, settings merge 8)
     NEW("Second screen background"), // (companion.cpp: Purple, Black; GitHub #67)
     // (the window out of sight)
     FROM("Pause in the background", "General"),
-    GROUP("Handheld"), // (handhelds and phones: the screen's own matters)
+    GROUP("Handheld"),                        // (handhelds and phones: the screen's own matters)
     NEW("Handheld setup").lab("handheld_pc"), // (handheld_pc.cpp: only on an Ally, a Legion Go, a Claw...)
     ITEM("Orientation"),
     ITEM("Keep clear of the notch"),
@@ -604,7 +604,7 @@ const Row kLayout[] = {
     ITEM("Widest picture"),
     ITEM("Bars where a scene ends"),
     ITEM("Blurred side bars"),
-    NEW("Side bar info"), // (side_bars.cpp: the party, the map and the Trouble in the bars beside a 4:3 picture, ballot #83)
+    NEW("Side bar info"),                                       // (side_bars.cpp: the party, the map and the Trouble in the bars beside a 4:3 picture, ballot #83)
     NEW_FROM("Wide audience", "Graphics").lab("wide_audience"), // (wide_audience.cpp; port/include/port/wide_audience.h)
     ITEM("HDR output"),
     GROUP("HUD and pop-ups"),
@@ -670,7 +670,7 @@ const Row kLayout[] = {
     // being full)
     GROUP("Time of day"),
     NEW("Day and night"),
-    NEW("Day length"), // (Day and night's Cycle, shown with it)
+    NEW("Day length"),    // (Day and night's Cycle, shown with it)
     NEW("Set the time"),  // (Cycle only)
     NEW("Freeze time"),   // (Cycle only)
     NEW("Show the time"), // (the on-screen time: daynight_clock_aurora.c)
@@ -680,9 +680,9 @@ const Row kLayout[] = {
     ITEM("Paper physics"),
     ITEM("Smooth paper edges"),
     ITEM("Picture filter"),
-    NEW("Grain"), // (display.cpp: Paper grain's strength, shown while it is the Picture filter)
+    NEW("Grain"),                              // (display.cpp: Paper grain's strength, shown while it is the Picture filter)
     NEW("Theatre frame").lab("theatre_frame"), // (theatre_frame.cpp; port/include/port/theatre_frame.h)
-    FROM("Room transitions", "Display"), // (a paper page turn: with the paper looks)
+    FROM("Room transitions", "Display"),       // (a paper page turn: with the paper looks)
     ITEM("Stereoscopic 3D"),
     ITEM("3D depth"),
     ITEM("Screen distance"),
@@ -702,7 +702,7 @@ const Row kLayout[] = {
     ITEM("Ambience"),
     ITEM("Talk blips"),
     NEW("Partner voices").lab("partner_voices"), // (niceties.cpp)
-    NEW("Music dips").lab("music_duck"), // (access_more.cpp: under Read text aloud and the partner voices)
+    NEW("Music dips").lab("music_duck"),         // (access_more.cpp: under Read text aloud and the partner voices)
     GROUP("Output"),
     ITEM("Speakers"),
     ITEM("Output rate"),
@@ -713,7 +713,7 @@ const Row kLayout[] = {
     NEW("Other soundtracks").lab("more_music"), // (more_music.cpp: another Paper Mario's music, the player's own files)
     ITEM("Music folder"),
     NEW("Loop finder").lab("loop_finder"), // (loop_finder.cpp: inside Music folder's panel)
-    NEW("Places' music"), // (place_music.cpp: a track per place from another soundtrack, ballot #80)
+    NEW("Places' music"),                  // (place_music.cpp: a track per place from another soundtrack, ballot #80)
     ITEM("Battle music: Rogueport and its underground"),
     ITEM("Battle music: Petal Meadows and Hooktail Castle"),
     ITEM("Battle music: Boggly Woods and the Great Tree"),
@@ -724,8 +724,8 @@ const Row kLayout[] = {
     ITEM("Battle music: Fahr Outpost, the moon and the X-Naut Fortress"),
     ITEM("Battle music: The Palace of Shadow"),
     ITEM("Battle music: The Pit of 100 Trials"),
-    GROUP("Music"), // (Soundtrack was at 9 rows)
-    NEW("Nostalgic Tunes"), // (place_music.cpp, nostalgic_pc.c: Dazzle's badge for the game's own music, ballot #75)
+    GROUP("Music"),                                // (Soundtrack was at 9 rows)
+    NEW("Nostalgic Tunes"),                        // (place_music.cpp, nostalgic_pc.c: Dazzle's badge for the game's own music, ballot #75)
     NEW("Music carries on").lab("music_carry_on"), // (niceties.cpp)
     NEW("Music on the map").lab("music_map"),
     FROM("Jukebox", "Enhancements"),
@@ -771,12 +771,12 @@ const Row kLayout[] = {
     ITEM("Mouse in menus"),
     ITEM("Touchpad scrolls menus"),
     FROM("Hold to Spring Jump", "Controls"), // (hold_spring.cpp)
-    GROUP("Wheels"), // (the partner shortcuts beside the item wheel)
+    GROUP("Wheels"),                         // (the partner shortcuts beside the item wheel)
     FROM("Partner quick-swap", "Enhancements"),
     ITEM("Partner wheel"),
-    NEW("Wheel on L"), // (partner_wheel.cpp: the remake's partner switch button)
+    NEW("Wheel on L"),                             // (partner_wheel.cpp: the remake's partner switch button)
     NEW("Wheel abilities").lab("wheel_abilities"), // (explore_aids.cpp: inside Partner wheel's panel)
-    NEW("Item wheel").lab("item_wheel"), // (item_wheel.cpp)
+    NEW("Item wheel").lab("item_wheel"),           // (item_wheel.cpp)
 
     TAB("Accessibility"),
     GROUP("Seeing"),
@@ -787,21 +787,21 @@ const Row kLayout[] = {
     NEW("Shape cues").lab("shape_cues"),
     FROM("Less flashing", "Enhancements"),
     FROM("Less screen shake", "Enhancements"),
-    NEW("Calmer camera").lab("calm_camera"), // (battle_aids.cpp)
+    NEW("Calmer camera").lab("calm_camera"),      // (battle_aids.cpp)
     NEW("Hazard outlines").lab("hazard_outline"), // (access_more.cpp, hazard_view_aurora.c)
     GROUP("Hearing and reading"),
     ITEM("Read text aloud"),
     ITEM("Reading speed"),
     ITEM("Captions for sounds"),
     ITEM("Message log"),
-    NEW("Who's speaking").lab("who_speaks"), // (battle_aids.cpp)
-    NEW("Name tag").lab("who_speaks"), // (who_speaks_tag.cpp: inside Who's speaking's panel)
-    NEW("Own names").lab("who_speaks"), // (who_speaks_names.cpp: inside Who's speaking's panel)
-    NEW("Scene descriptions").lab("scene_describe"), // (scene_describe.cpp)
-    NEW("Auto-turn pages").lab("auto_pages"), // (access_more.cpp, auto_pages_pc.c)
+    NEW("Who's speaking").lab("who_speaks"),                        // (battle_aids.cpp)
+    NEW("Name tag").lab("who_speaks"),                              // (who_speaks_tag.cpp: inside Who's speaking's panel)
+    NEW("Own names").lab("who_speaks"),                             // (who_speaks_names.cpp: inside Who's speaking's panel)
+    NEW("Scene descriptions").lab("scene_describe"),                // (scene_describe.cpp)
+    NEW("Auto-turn pages").lab("auto_pages"),                       // (access_more.cpp, auto_pages_pc.c)
     NEW_FROM("Exact numbers", "Enhancements").lab("exact_numbers"), // (exact_numbers.cpp; port/include/port/badge_numbers.h)
-    NEW("Audience notes").lab("audience_notes"), // (battle_notes.cpp)
-    GROUP("Finding your way"), // (sound_guide.cpp: Find your way by sound)
+    NEW("Audience notes").lab("audience_notes"),                    // (battle_notes.cpp)
+    GROUP("Finding your way"),                                      // (sound_guide.cpp: Find your way by sound)
     NEW("Sound guide").lab("sound_guide"),
     NEW("Guide volume").lab("sound_guide"),
     NEW("Guide reach").lab("sound_guide"),
@@ -827,13 +827,13 @@ const Row kLayout[] = {
     NEW("Tap instead of holding").lab("tap_hold"),
     GROUP("Battle info"),
     NEW_FROM("See enemy HP", "Display").lab("see_enemy_hp"), // (niceties.cpp)
-    NEW("Turn order").lab("turn_order"), // (battle_order.cpp)
-    NEW("Damage preview").lab("damage_preview"), // (battle_aids.cpp)
-    NEW("Status odds").lab("status_odds"),          // (battle_aids.cpp)
-    NEW("Danger lines").lab("danger_lines"),        // (battle_aids.cpp)
+    NEW("Turn order").lab("turn_order"),                     // (battle_order.cpp)
+    NEW("Damage preview").lab("damage_preview"),             // (battle_aids.cpp)
+    NEW("Status odds").lab("status_odds"),                   // (battle_aids.cpp)
+    NEW("Danger lines").lab("danger_lines"),                 // (battle_aids.cpp)
     NEW("Fight preview").lab("fight_preview"),
-    NEW("Badges in battle").lab("battle_badges"),   // (battle_aids.cpp, battle_badges_pc.c)
-    NEW("Battle log").lab("battle_log"), // (battle_log.cpp: its row, and its reader's button)
+    NEW("Badges in battle").lab("battle_badges"), // (battle_aids.cpp, battle_badges_pc.c)
+    NEW("Battle log").lab("battle_log"),          // (battle_log.cpp: its row, and its reader's button)
     NEW("Read the battle log").lab("battle_log"),
     GROUP("Ways to play"),
     NEW("Battles that play themselves").lab("story_mode"),
@@ -841,7 +841,7 @@ const Row kLayout[] = {
     NEW("Scan speed").lab("one_switch"),
     ITEM("Game speed"),
     ITEM("Slower only in battle"),
-    NEW("Longer timers").lab("longer_timers"), // (niceties.cpp)
+    NEW("Longer timers").lab("longer_timers"),         // (niceties.cpp)
     NEW("Pianta Parlor speed").lab("minigame_parlor"), // (minigame_assists.cpp)
     NEW("Peach's dance speed").lab("minigame_dance"),
     NEW("Bowser's stages speed").lab("minigame_bowser"),
@@ -856,8 +856,8 @@ const Row kLayout[] = {
     ITEM("Keep every save file"),
     ITEM("Save files"),
     NEW("Mod notes").lab("mod_notes"), // (mod_notes.cpp: inside Save files' panel)
-    ITEM("Co-op copies"), // (save_files.cpp: a guest's copies of the host's adventure)
-    ITEM("Save folder"), // (settings_ui.cpp: the folder opened on a computer, where it is on a phone)
+    ITEM("Co-op copies"),              // (save_files.cpp: a guest's copies of the host's adventure)
+    ITEM("Save folder"),               // (settings_ui.cpp: the folder opened on a computer, where it is on a phone)
     GROUP("Backups and sync"),
     ITEM("Backups kept"),
     ITEM("Restore a backup"),
@@ -892,12 +892,12 @@ const Row kLayout[] = {
     NEW_FROM("Vivian's lines as in the remake", "Graphics").lab("remake_vivian"), // (remake_vivian.cpp; GitHub #99)
     FROM("Menu language", "Language"),
     NEW_FROM("Second language under the text", "Language").lab("second_text"), // (dual_text.cpp)
-    NEW_FROM("Translation", "Language").lab("translations"), // (translations.cpp: the player's own translation patch)
+    NEW_FROM("Translation", "Language").lab("translations"),                   // (translations.cpp: the player's own translation patch)
     FROM("Language packs", "Language"),
     FROM("Game text packs", "Language"),
     NEW_FROM("European text fixes", "Language"), // (eu_text.cpp: the US release only, from the player's European disc; in Game text packs' panel)
-    NEW_FROM("Grodus's reply", "Language"), // (grodus_reply.cpp: the original English game's swapped replies; in Game text packs' panel)
-    NEW_FROM("Text fixes", "Language"), // (text_fixes.cpp: the original English text's slips the remake corrected; in Game text packs' panel)
+    NEW_FROM("Grodus's reply", "Language"),      // (grodus_reply.cpp: the original English game's swapped replies; in Game text packs' panel)
+    NEW_FROM("Text fixes", "Language"),          // (text_fixes.cpp: the original English text's slips the remake corrected; in Game text packs' panel)
     GROUP("Starting"),
     FROM("Skip the intro", "Gameplay"),
     ITEM("Skip the launcher"),
@@ -920,11 +920,11 @@ const Row kLayout[] = {
     ITEM("Setup codes"),
     NEW_FROM("Try changes", "Display").lab("try_changes"), // Keep or Undo after a few seconds of play (try_changes.cpp)
     GROUP("Tips"),
-    NEW("Things to try"), // features not tried yet, each with Show me (discover.cpp; port/include/port/discover.h)
-    NEW("Feature notices"), // a feature ready: one line saying where it is (discover.cpp)
-    ITEM("Tips"), // Show tips again (launcher_onboard.cpp; port/include/port/tips.h)
-    NEW("Settings for now").lab("settings_moment"), // (settings_moment.cpp; port/include/port/settings_moment.h)
-    NEW_FROM("Check-in", "Accessibility").lab("checkin"), // the first hour's one question (checkin.cpp, checkin_aurora.c)
+    NEW("Things to try"),                                   // features not tried yet, each with Show me (discover.cpp; port/include/port/discover.h)
+    NEW("Feature notices"),                                 // a feature ready: one line saying where it is (discover.cpp)
+    ITEM("Tips"),                                           // Show tips again (launcher_onboard.cpp; port/include/port/tips.h)
+    NEW("Settings for now").lab("settings_moment"),         // (settings_moment.cpp; port/include/port/settings_moment.h)
+    NEW_FROM("Check-in", "Accessibility").lab("checkin"),   // the first hour's one question (checkin.cpp, checkin_aurora.c)
     NEW_FROM("Paper Cut guide", "Journal").lab("pc_guide"), // (pc_guide.cpp; port/include/port/pc_guide.h: Things to try in Rogueport)
     GROUP("More"),
     ITEM("Back to the launcher").home(2), // from the game (launcher_back.cpp; port/include/port/launcher_back.h)
@@ -957,10 +957,10 @@ const Row kLayout[] = {
     GROUP("Runs"),
     NEW_FROM("Race room", "Multiplayer").lab("ghost_races"), // (race_room.cpp: runners each in their own game, the board of their splits)
     ITEM("Leaderboards"),
-    NEW("Ghost races").lab("ghost_races"), // (replay.cpp: race a replay's ghost, a leaderboard run's among them)
-    NEW("Time trials").lab("ghost_races"), // (courses.cpp: short courses through the game's rooms against a paper ghost)
+    NEW("Ghost races").lab("ghost_races"),   // (replay.cpp: race a replay's ghost, a leaderboard run's among them)
+    NEW("Time trials").lab("ghost_races"),   // (courses.cpp: short courses through the game's rooms against a paper ghost)
     NEW("Field trials").lab("field_trials"), // (field_trials.cpp: each partner's field skill against the clock)
-    NEW("Roguelike").lab("rogue"), // (rogue.cpp: the run's start, the history; its three settings after it)
+    NEW("Roguelike").lab("rogue"),           // (rogue.cpp: the run's start, the history; its three settings after it)
     NEW("Roguelike difficulty").lab("rogue"),
     NEW("Roguelike floors").lab("rogue"),
     NEW("Roguelike seed").lab("rogue"),
@@ -969,20 +969,20 @@ const Row kLayout[] = {
     NEW("Roguelike Paper Mario 64 floors").lab("rogue"),
     NEW("Roguelike encore").lab("rogue"),
     NEW("Roguelike: seeds and online").lab("rogue"), // (rogue_online.cpp: seed codes, today's run, versus and race)
-    NEW("Pit of 1000").lab("pit1000"), // (pit1000.cpp: the run's start or continue, the rules, the history; its seed after it)
+    NEW("Pit of 1000").lab("pit1000"),               // (pit1000.cpp: the run's start or continue, the rules, the history; its seed after it)
     NEW("Pit of 1000 seed").lab("pit1000"),
     ITEM("The Paper Tower").lab("paper_tower2"), // (postgame.cpp: the playbill climb, tagged Experimental)
     ITEM("Paper Tower seed").lab("paper_tower_seed"),
     GROUP("Story"),
-    ITEM("Chapter select").lab("chapters2"), // (chapters_aurora.c: its stamp card, Stage kit and splits)
+    ITEM("Chapter select").lab("chapters2"),     // (chapters_aurora.c: its stamp card, Stage kit and splits)
     NEW("Chapter boards").lab("chapter_boards"), // (side_jobs.cpp: the chapters' leaderboards, the Playbill's race)
-    ITEM("Replay clock"), // (side_jobs.cpp: the clock and splits over a chapter replay; the Playbill has the same row)
+    ITEM("Replay clock"),                        // (side_jobs.cpp: the clock and splits over a chapter replay; the Playbill has the same row)
     ITEM("Trophy room"),
     NEW("Screening room").lab("screening_room"), // (screening.cpp; port/include/port/screening.h: off the trophy room)
-    ITEM("Gold Medal").lab("trophy_extras"), // (postgame_extra.cpp)
+    ITEM("Gold Medal").lab("trophy_extras"),     // (postgame_extra.cpp)
     ITEM("Gallery").lab("trophy_extras"),
     NEW("Curtain call and Wrapped").lab("curtain_call"), // (curtain_call.cpp)
-    NEW("Player Troubles").lab("troubles"), // (trouble_editor.cpp)
+    NEW("Player Troubles").lab("troubles"),              // (trouble_editor.cpp)
     NEW("Your Troubles").lab("troubles"),
     GROUP("Daily"),
     NEW("Box Office").lab("playbill"), // (playbill.cpp: tickets, ranks, goals, this week's bill and the counter, port/include/port/playbill.h)
@@ -997,23 +997,24 @@ const Row kLayout[] = {
     FROM("Notes", "Enhancements"),
     FROM("Recipe book", "Enhancements"),
     FROM("Glitz Pit roster", "Enhancements"),
-    NEW("Clue notebook").lab("clue_notebook"), // (clue_notebook.cpp; port/include/port/clue_notebook.h)
+    NEW("Clue notebook").lab("clue_notebook"),                   // (clue_notebook.cpp; port/include/port/clue_notebook.h)
     NEW_FROM("Guard notes", "Accessibility").lab("guard_notes"), // (guard_notes.cpp: on the Tattle Log's cards)
-    NEW("Defeat counts").lab("tattle_counts"), // (tlog_ledger.cpp; port/include/port/tlog_ledger.h: on the Tattle Log's pages)
-    NEW("Where sold").lab("shop_ledger"), // (tlog_ledger.cpp: shops and prices in item and badge descriptions)
+    NEW("Defeat counts").lab("tattle_counts"),                   // (tlog_ledger.cpp; port/include/port/tlog_ledger.h: on the Tattle Log's pages)
+    NEW("Where sold").lab("shop_ledger"),                        // (tlog_ledger.cpp: shops and prices in item and badge descriptions)
     GROUP("Progress"),
     FROM("Journal", "Enhancements"),
     NEW_FROM("Story recap", "Interface").lab("recap"), // (story_recap.cpp: the "Previously on..." switch and the days, merge 8)
     FROM("Achievements", "Achievements"),
     NEW_FROM("Recomp Achievements", "Achievements"), // (achievements.cpp, recomp_ach_pc.c: RecompLauncher's list)
-    FROM("This file", "Achievements"), // 0.5.0: grouped by category, with icons and progress bars
-    NEW("Postcards").lab("postcards"), // (postcards.cpp; port/include/port/scrapbook.h)
-    NEW("Album").lab("album"), // (album.cpp; port/include/port/album.h: the Progress book's Album tab)
+    FROM("This file", "Achievements"),               // 0.5.0: grouped by category, with icons and progress bars
+    NEW("Postcards").lab("postcards"),               // (postcards.cpp; port/include/port/scrapbook.h)
+    NEW("Album").lab("album"),                       // (album.cpp; port/include/port/album.h: the Progress book's Album tab)
 
     TAB("Wardrobe"),
     GROUP("Mario and Luigi"),
     FROM("Looks and colour picker", "Cosmetics"),
     FROM("Mario's cap and shirt", "Cosmetics"),
+    FROM("Mario's hair", "Cosmetics"),
     FROM("Mario's overalls", "Cosmetics"),
     FROM("Luigi's cap and shirt", "Cosmetics"),
     FROM("Luigi's overalls", "Cosmetics"),

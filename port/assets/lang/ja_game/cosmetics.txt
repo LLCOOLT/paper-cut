@@ -54,6 +54,9 @@ Mario's cap and shirt
 Mario's overalls
 マリオのオーバーオール
 
+Mario's hair
+Mario's hair
+
 HP banner
 ＨＰのおび
 
@@ -131,4 +134,3 @@ The Start menu's pages, all in one colour.
 
 Mario as his brother or his rivals in one press, every colour at random or back to the game's own, and each part's Custom colour. Only how things look. Online, the other players see the colours you picked on the characters you play.
 ワンタッチで　マリオを　弟や　ライバルの　すがたに　すべての　色を　ランダムに　または　ゲームの　色に　もどせます　パーツごとの　カスタム色も　ここで　みためだけです　オンラインでは　あなたの　えらんだ　色が　ほかの　プレイヤーにも　見えます
-

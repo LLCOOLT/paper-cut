@@ -2076,7 +2076,7 @@ int portPlayAsKeepsMario(const char* english) {
     static const char* const kWhole[] = {
         "Mario", "Luigi", "Peach", "Bowser", "Fire Mario", "Luigi green",
         /* the colour slots, each named after the one it dresses (cosmetics.cpp: all four's listed together) */
-        "Mario's cap and shirt", "Mario's overalls", "Luigi's cap and shirt", "Luigi's overalls", "Peach's dress",
+        "Mario's cap and shirt", "Mario's overalls", "Mario's hair","Luigi's cap and shirt", "Luigi's overalls", "Peach's dress",
         "Peach's crown", "Peach's hair", "Peach's gloves", "Peach's earrings", "Peach's shoes", "Bowser's shell",
         "Bowser's hair", "Bowser's skin", "Bowser's horns and spikes", "Bowser's bracelets",
         "Mario's outline", "Luigi's outline", "Peach's outline", "Bowser's outline",
