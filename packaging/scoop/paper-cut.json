@@ -1,19 +1,19 @@
 {
-    "version": "0.7.1",
+    "version": "0.7.2",
     "description": "Paper Mario: The Thousand-Year Door, played natively from your own disc image",
     "homepage": "https://github.com/LLCOOLT/paper-cut",
     "license": "MIT",
     "notes": "Paper Cut needs your own disc image of the GameCube game: nothing from the game comes with it.",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/LLCOOLT/paper-cut/releases/download/v0.7.1/papercut-0.7.1-windows-x64.zip",
-            "hash": "46736f239b3399c195c1fd946323c7214a149601bbc105ffb309f10a9f1de203",
-            "extract_dir": "papercut-0.7.1-windows-x64"
+            "url": "https://github.com/LLCOOLT/paper-cut/releases/download/v0.7.2/papercut-0.7.2-windows-x64.zip",
+            "hash": "b6244801abe682e9be82a5341fe4d3fd2509351ee96ed6b8055a02445546fdf7",
+            "extract_dir": "papercut-0.7.2-windows-x64"
         },
         "arm64": {
-            "url": "https://github.com/LLCOOLT/paper-cut/releases/download/v0.7.1/papercut-0.7.1-windows-arm64.zip",
-            "hash": "5514cf0d874bd5705c2d5629329f0027270c92666587e9e955c5107b3ab81fad",
-            "extract_dir": "papercut-0.7.1-windows-arm64"
+            "url": "https://github.com/LLCOOLT/paper-cut/releases/download/v0.7.2/papercut-0.7.2-windows-arm64.zip",
+            "hash": "04de8304f5294184f878263fbdb5e778efbf8bf69327ee55e6c22d710f938edc",
+            "extract_dir": "papercut-0.7.2-windows-arm64"
         }
     },
     "bin": [

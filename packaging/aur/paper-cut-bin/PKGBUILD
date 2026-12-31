@@ -1,7 +1,7 @@
 # Maintainer: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
 # Paper Cut needs your own disc image of the GameCube game: nothing from the game comes with it.
 pkgname=paper-cut-bin
-pkgver=0.7.1
+pkgver=0.7.2
 pkgrel=1
 pkgdesc="Paper Mario: The Thousand-Year Door, played natively from your own disc image"
 arch=('x86_64' 'aarch64')
@@ -17,12 +17,12 @@ conflicts=('paper-cut')
 options=('!strip' '!debug')
 source=("io.github.llcoolt.PaperCut-$pkgver.desktop::https://raw.githubusercontent.com/LLCOOLT/paper-cut/v$pkgver/port/linux/io.github.llcoolt.PaperCut.desktop"
         "io.github.llcoolt.PaperCut-$pkgver.metainfo.xml::https://raw.githubusercontent.com/LLCOOLT/paper-cut/v$pkgver/port/linux/io.github.llcoolt.PaperCut.metainfo.xml")
-sha256sums=('SKIP'
-            'SKIP')
+sha256sums=('b704fe6775a2cf4deba5b096b463dcf611627e8982627bb4261be43eb064c5a4'
+            'e80894128a5c629e496d4f77c674a817d6c422d44ff9cb983ffeb94ccd528d61')
 source_x86_64=("https://github.com/LLCOOLT/paper-cut/releases/download/v$pkgver/papercut-$pkgver-linux-x64.zip")
-sha256sums_x86_64=('e59d0c844318fd0fa26acec9c50196306f1e11fd4b3840f7690e10bb70255a75')
+sha256sums_x86_64=('1804925a8a13eb1d09e3dca64a9c6d6d546599c99871306d0601995155b71261')
 source_aarch64=("https://github.com/LLCOOLT/paper-cut/releases/download/v$pkgver/papercut-$pkgver-linux-arm64.zip")
-sha256sums_aarch64=('85f99613935e2ad57cfb9ecf74886dfdf3b045a9e99fefeb38d15f73ecacec42')
+sha256sums_aarch64=('aafa20f2ee7c42ba01d245645fb2664a41a5ae6df6cfa77a87560b35e517db52')
 
 package() {
   local dir="papercut-$pkgver-linux-x64"
