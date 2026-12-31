@@ -926,7 +926,7 @@ constexpr Hsl kKoopsBlue{212.f, 0.40f, 0.70f};
 constexpr Hsl kFlurriePurple{250.f, 0.58f, 0.66f};
 constexpr Hsl kBobberyBrown{33.f, 0.45f, 0.24f};
 constexpr Hsl kMowzRed{10.f, 1.0f, 0.40f};
-constexpr Hsl kMarioBrown{26,94,0.24};
+constexpr Hsl kMarioBrown{26., .86, 0.24f};
 
 // textures first..last of a file, whole
 std::vector<Area> span(std::vector<Area> a, int first, int last) {
@@ -1077,7 +1077,7 @@ std::vector<Set> makeSets() {
   // (and the cap's highlights, more orange: as light as no shoe is)
   const Region capLight{kCap, 19.5f, 5.5f, 3.f, 0.6f, 0.47f, kMarioRed};
   const Region overalls{kOveralls, 228.f, 22.f, 8.f, 0.35f, 0.12f, kMarioBlue};
-  const Region marioHair{kMarioHair, 20.f, 22.f, 8.f, 0.35f, 0.12f, kMarioBrown};
+  const Region marioHair{kMarioHair, 20.f, 22.f, 6.f, 0.24f, 0.14f, kMarioBrown};
   const Region hair{kPartner, 40.f, 9.f, 5.f, 0.55f, 0.25f, kGoombellaHair};
   const Region vivian{kVivian, 290.f, 22.f, 8.f, 0.30f, 0.10f, kVivianPurple};
   // The partners (each measured over all of its file's textures, the parts
@@ -3714,12 +3714,12 @@ constexpr Preset kLuigiPresetsNoMrL[] = {{"Original", "Original", "Original"},
 struct Looks {
   const Preset* presets;
   int count;
-  int cap, overalls;
+  int cap, overalls, hair;
 };
 
 static Looks looksOf(int who) {
   switch (who) {
-  case PORT_PLAY_AS_MARIO: return Looks{kPresets, kPresetCount, kCap, kOveralls};
+  case PORT_PLAY_AS_MARIO: return Looks{kPresets, kPresetCount, kCap, kOveralls, kMarioHair};
   case PORT_PLAY_AS_LUIGI:
     if (!portLabOn("mr_l")) {
       return Looks{kLuigiPresetsNoMrL, int(sizeof(kLuigiPresetsNoMrL) / sizeof(kLuigiPresetsNoMrL[0])), kLuigiCap,
